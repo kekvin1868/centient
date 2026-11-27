@@ -33,6 +33,27 @@ export function money(minor: number, currency: string): string {
  * The reminders for `today`: every bill (not paused) and every card bill with money left that is due today or
  * in three days. The tag names the bill and its due date, so a reminder sent twice replaces itself on the phone.
  */
+/**
+ * A project's payout due today (slice-earnings: one push, on the due day only; Home shows it late after that).
+ */
+export function payoutNotes(
+  projects: {
+    id: string;
+    name: string;
+    currency: string;
+    current: { id: string; dueOn: string; expected: number } | null;
+  }[],
+  today: string,
+): Note[] {
+  return projects
+    .filter(p => p.current?.dueOn === today)
+    .map(p => ({
+      title: `${p.name} payout due today`,
+      body: `About ${money(p.current!.expected, p.currency)}`,
+      tag: `payout:${p.current!.id}`,
+    }));
+}
+
 export function dueNotes(bills: Bill[], cards: Card[], today: string, soon: string): Note[] {
   const when = (due: string) =>
     due === today ? 'is due today' : `is due in ${REMIND_DAYS_AHEAD} days`;

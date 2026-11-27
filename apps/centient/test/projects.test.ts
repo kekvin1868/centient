@@ -1,5 +1,6 @@
 // Projects (slice-earnings): round maths, and the service end to end on the owner's examples (2026-11-27).
 import { describe, expect, it } from 'vitest';
+import { payoutNotes } from '../src/domain/reminders';
 import { dayOf, dueOf, expectedOf, lateDays, payoutOf } from '../src/domain/rounds';
 import { migrationsSql, testD1 } from './d1shim';
 import { world } from './world';
@@ -213,6 +214,17 @@ describe('projects', () => {
     expect((await t.svc().projects.list()).totals).toEqual([
       { currency: 'IDR', out: 5_000_000, earnedMonth: 0 },
     ]);
+  });
+
+  it('reminds a payout on its due day only', async () => {
+    const t = await workspace('2026-11-10');
+    await t.make();
+    t.clock.now = at('2026-11-24');
+    const { items } = await t.svc().projects.list();
+    expect(payoutNotes(items, '2026-11-24')).toEqual([
+      expect.objectContaining({ title: 'Project 1 payout due today', body: 'About Rp250.000' }),
+    ]);
+    expect(payoutNotes(items, '2026-11-25')).toEqual([]);
   });
 
   it('migration 0029 seeds Returns once in an old workspace', async () => {

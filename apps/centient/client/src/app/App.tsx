@@ -88,7 +88,11 @@ export function App() {
           <div key={screen} className={fx ? `fx-in-${fx}` : ''}>
             <Suspense fallback={null}>
               {screen === 'home' && (
-                <Home onGoMoney={() => setScreen('money')} onGoBills={() => setScreen('bills')} />
+                <Home
+                  onGoMoney={() => setScreen('money')}
+                  onGoBills={() => setScreen('bills')}
+                  onGoProjects={() => setScreen('projects')}
+                />
               )}
               {screen === 'money' && <Money onShowAccount={() => setScreen('home')} />}
               {screen === 'bills' && <Bills />}

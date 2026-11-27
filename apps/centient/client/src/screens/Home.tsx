@@ -10,6 +10,7 @@ import { NotSent } from '../features/entries/NotSent';
 import { Recent } from '../features/entries/Recent';
 import { InboxNotice } from '../features/inbox/InboxNotice';
 import { PhotoButton } from '../features/inbox/PhotoButton';
+import { Payouts } from '../features/projects/Payouts';
 import { ComingUp } from '../features/recurring/ComingUp';
 import { Page } from '../layouts/Page';
 import { lazySheet } from '../ui/lazySheet';
@@ -32,7 +33,15 @@ const EntrySheet = lazySheet(() =>
   ),
 );
 
-export function Home({ onGoMoney, onGoBills }: { onGoMoney: () => void; onGoBills: () => void }) {
+export function Home({
+  onGoMoney,
+  onGoBills,
+  onGoProjects,
+}: {
+  onGoMoney: () => void;
+  onGoBills: () => void;
+  onGoProjects: () => void;
+}) {
   const [open, setOpen] = useState<Entry | null>(null);
   const [all, setAll] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -52,6 +61,7 @@ export function Home({ onGoMoney, onGoBills }: { onGoMoney: () => void; onGoBill
       <PhotoButton onCaptured={() => setInbox(true)} />
       <InboxNotice onOpen={() => setInbox(true)} />
       <ComingUp onOpen={onGoBills} />
+      <Payouts onOpen={onGoProjects} />
       <Recent onOpen={setOpen} onSeeAll={() => setAll(true)} />
       <AccountPicker open={picking} onClose={() => setPicking(false)} />
       <Inbox open={inbox} onClose={() => setInbox(false)} />

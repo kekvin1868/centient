@@ -4,6 +4,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Block, Button } from 'konsta/react';
 import { useState } from 'react';
+import { HistorySheet } from '../features/projects/HistorySheet';
 import { PaidSheet } from '../features/projects/PaidSheet';
 import { NewProjectSheet } from '../features/projects/NewProjectSheet';
 import { ProjectCard } from '../features/projects/ProjectCard';
@@ -61,7 +62,7 @@ function Key({
 }
 
 function ProjectPage({ p, back }: { p: Project; back: Back }) {
-  const [sheet, setSheet] = useState<'paid' | 'withdraw' | 'undo' | null>(null);
+  const [sheet, setSheet] = useState<'paid' | 'withdraw' | 'undo' | 'history' | null>(null);
   const money = (n: number) => formatMoney(n, p.currency);
   const lastPaid = p.rounds.find(r => r.paidOn && !r.history);
   return (
@@ -96,7 +97,16 @@ function ProjectPage({ p, back }: { p: Project; back: Back }) {
               {r.paidOn ? `+${money(r.share ?? 0)}` : `~+${money(r.expected)}`}
             </span>
             <span className="text-[13px] text-muted">
-              {r.history && <span className="mr-1 bg-raised-2 px-1 text-ink">HISTORY</span>}
+              {r.history && (
+                <button
+                  type="button"
+                  aria-label={`Remove round ${r.no}`}
+                  className="mr-1 bg-raised-2 px-1 text-ink active:opacity-60"
+                  onClick={() => void persist(() => projectApi.removeHistory(p.id, r.id))}
+                >
+                  HISTORY ✕
+                </button>
+              )}
               {dayShort(r.startsOn)} →{' '}
               {r.paidOn ? `paid ${dayShort(r.paidOn)}` : `due ${dayShort(r.dueOn)}`}
               {r.withdrawn ? ` · withdrew ${money(r.withdrawn)}` : ''}
@@ -109,6 +119,17 @@ function ProjectPage({ p, back }: { p: Project; back: Back }) {
           </li>
         ))}
       </ul>
+      <Block>
+        <Button large rounded tonal onClick={() => setSheet('history')}>
+          + Add past round
+        </Button>
+      </Block>
+      <HistorySheet
+        key={`history:${sheet === 'history'}`}
+        p={p}
+        open={sheet === 'history'}
+        onClose={() => setSheet(null)}
+      />
       {lastPaid && (
         <Block>
           <Button large rounded tonal onClick={() => setSheet('undo')}>

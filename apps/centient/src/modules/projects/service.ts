@@ -363,13 +363,6 @@ export function createProjectsService({
           expectedOf(open.principal, rate),
         );
     },
-
-    /** Today's payouts, for the daily reminder: open rounds due today. */
-    async dueToday() {
-      const day = today();
-      const { items } = await this.list();
-      return items.filter(p => p.current && p.current.dueOn === day);
-    },
   };
 }
 
