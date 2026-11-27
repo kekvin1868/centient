@@ -24,6 +24,7 @@ export const ACCOUNT_KINDS: Record<string, string> = {
   PAYLATER: 'Pay later',
   EXCHANGE: 'Crypto exchange',
   IOU: 'Friends owe you',
+  PROJECT: 'Project',
 };
 
 /** Day of the month for a card's bill days; 31 lands on the month's last day (Feb 28, Apr 30). */

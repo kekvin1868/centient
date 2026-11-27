@@ -1,4 +1,5 @@
 // Users and workspaces, including the first sign-in seed.
+import { RETURNS_CATEGORY } from '../domain/categories';
 import { ADJUSTMENT_CATEGORY, FEES_CATEGORY, OPENING_CATEGORY } from '../domain/ledger';
 import { accountInserts } from './accounts';
 import { uid } from './sql';
@@ -28,6 +29,7 @@ const SEED_INCOME = [
   'Salary',
   'Angpao & THR',
   'Interest & cashback',
+  RETURNS_CATEGORY,
   OPENING_CATEGORY,
   ADJUSTMENT_CATEGORY,
   'Other income',

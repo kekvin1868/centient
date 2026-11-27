@@ -1,0 +1,230 @@
+// Projects (slice-earnings): round maths, and the service end to end on the owner's examples (2026-11-27).
+import { describe, expect, it } from 'vitest';
+import { dayOf, dueOf, expectedOf, lateDays, payoutOf } from '../src/domain/rounds';
+import { migrationsSql, testD1 } from './d1shim';
+import { world } from './world';
+
+// 10:00 in Jakarta on the given day.
+const at = (day: string) => Date.parse(`${day}T03:00:00Z`);
+
+async function workspace(today: string) {
+  const clock = { now: at(today) };
+  const w = world({ now: () => clock.now });
+  const { workspaceId: ws } = await w.repos.workspaces.ensure('projects@test');
+  const svc = () => w.svc(ws);
+  const bca = (
+    await svc().accounts.create({ name: 'BCA', kind: 'BANK', openingBalance: 20_000_000 })
+  ).id;
+  const balance = async (id: string) =>
+    (await svc().ledger.balances()).accounts.find(a => a.id === id)!.balance;
+  const project = async (id: string) => (await svc().projects.list()).items.find(p => p.id === id)!;
+  const make = (o: object = {}) =>
+    svc().projects.create({
+      name: 'Project 1',
+      amount: 5_000_000,
+      fromAccountId: bca,
+      ratePct: 5,
+      roundDays: 14,
+      mode: 'RECURRING',
+      paysIntoId: bca,
+      startedOn: '2026-11-10',
+      ...o,
+    });
+  return { w, ws, svc, bca, balance, project, make, clock };
+}
+
+describe('round maths', () => {
+  it('works out due day, day of round, lateness and the expected share', () => {
+    expect(dueOf('2026-11-10', 14)).toBe('2026-11-24');
+    expect(dayOf('2026-11-10', 14, '2026-11-13')).toBe(4);
+    expect(dayOf('2026-11-10', 14, '2026-12-01')).toBe(14);
+    expect(lateDays('2026-11-24', '2026-11-23')).toBe(0);
+    expect(lateDays('2026-11-24', '2026-11-26')).toBe(2);
+    expect(expectedOf(4_000_000, 375)).toBe(150_000);
+  });
+
+  it('pays a withdraw back with the share on the full amount; all of it or a fixed project closes', () => {
+    expect(
+      payoutOf({
+        principal: 5_000_000,
+        rateBp: 500,
+        mode: 'RECURRING',
+        share: 250_000,
+        withdraw: 2_500_000,
+      }),
+    ).toMatchObject({
+      closes: false,
+      back: 2_500_000,
+      total: 2_750_000,
+      next: 2_500_000,
+      nextExpected: 125_000,
+    });
+    expect(
+      payoutOf({
+        principal: 5_000_000,
+        rateBp: 500,
+        mode: 'RECURRING',
+        share: 250_000,
+        withdraw: 5_000_000,
+      }),
+    ).toMatchObject({ closes: true, back: 5_000_000, next: 0 });
+    expect(
+      payoutOf({ principal: 5_000_000, rateBp: 500, mode: 'FIXED', share: 250_000 }),
+    ).toMatchObject({
+      closes: true,
+      total: 5_250_000,
+    });
+    expect(
+      payoutOf({
+        principal: 2_500_000,
+        rateBp: 500,
+        mode: 'RECURRING',
+        share: 125_000,
+        topUp: 2_500_000,
+      }),
+    ).toMatchObject({ next: 5_000_000, nextExpected: 250_000 });
+  });
+});
+
+describe('projects', () => {
+  it("runs the owner's withdraw example: 5jt at 5%, ask 2.5jt back on 13 Nov, paid on 24 Nov", async () => {
+    const t = await workspace('2026-11-10');
+    const id = await t.make();
+    expect(await t.balance(t.bca)).toBe(15_000_000);
+    expect(await t.balance(id)).toBe(5_000_000);
+
+    t.clock.now = at('2026-11-13');
+    await t.svc().projects.withdraw(id, { amount: 2_500_000 });
+    let p = await t.project(id);
+    expect(p.current).toMatchObject({ day: 4, dueOn: '2026-11-24', expected: 250_000 });
+    expect(p.current!.withdrawal).toEqual({ amount: 2_500_000, requestedOn: '2026-11-13' });
+
+    t.clock.now = at('2026-11-24');
+    await t.svc().projects.paid(id, { paidOn: '2026-11-24', share: 250_000 });
+    expect(await t.balance(t.bca)).toBe(17_750_000);
+    expect(await t.balance(id)).toBe(2_500_000);
+    p = await t.project(id);
+    expect(p.current).toMatchObject({
+      startsOn: '2026-11-24',
+      dueOn: '2026-12-08',
+      principal: 2_500_000,
+      expected: 125_000,
+      withdrawal: null,
+    });
+    expect(p.earned).toBe(250_000);
+    expect(p.rounds[1]).toMatchObject({ no: 1, share: 250_000, withdrawn: 2_500_000 });
+    const returns = (await t.w.repos.categories.list(t.ws)).find(c => c.name === 'Returns')!;
+    const income = await t.svc().ledger.listEntries({ categoryId: returns.id, limit: 50 });
+    expect(income.items).toHaveLength(1);
+  });
+
+  it('starts the next round on the payout day when paid early; late counts days past due', async () => {
+    const t = await workspace('2026-11-10');
+    const id = await t.make();
+    t.clock.now = at('2026-11-20');
+    await t.svc().projects.paid(id, { paidOn: '2026-11-20', share: 240_000 });
+    expect((await t.project(id)).current).toMatchObject({
+      startsOn: '2026-11-20',
+      dueOn: '2026-12-04',
+    });
+    t.clock.now = at('2026-12-07');
+    expect((await t.project(id)).current!.lateDays).toBe(3);
+  });
+
+  it('tops up inside PAID for the next round', async () => {
+    const t = await workspace('2026-11-27');
+    const id = await t.make({ amount: 2_500_000, fromAccountId: null, startedOn: '2026-11-13' });
+    // Already running: an opening balance, BCA untouched.
+    expect(await t.balance(t.bca)).toBe(20_000_000);
+    await t.svc().projects.paid(id, {
+      paidOn: '2026-11-27',
+      share: 125_000,
+      topUp: { amount: 2_500_000, fromAccountId: t.bca },
+    });
+    expect(await t.balance(id)).toBe(5_000_000);
+    expect(await t.balance(t.bca)).toBe(20_000_000 + 125_000 - 2_500_000);
+    expect((await t.project(id)).current).toMatchObject({
+      principal: 5_000_000,
+      expected: 250_000,
+    });
+  });
+
+  it('closes a fixed project with everything back, and takes a payout back', async () => {
+    const t = await workspace('2026-11-24');
+    const id = await t.make({ mode: 'FIXED' });
+    await t.svc().projects.paid(id, { paidOn: '2026-11-24', share: 250_000 });
+    let p = await t.project(id);
+    expect(p.closedOn).toBe('2026-11-24');
+    expect(p.current).toBeNull();
+    expect(await t.balance(id)).toBe(0);
+    await expect(t.svc().projects.paid(id, { paidOn: '2026-11-24', share: 1 })).rejects.toThrow(
+      'closed',
+    );
+
+    await t.svc().projects.unpaid(id);
+    p = await t.project(id);
+    expect(p.closedOn).toBeNull();
+    expect(p.current).toMatchObject({ startsOn: '2026-11-10', paidOn: null });
+    expect(await t.balance(id)).toBe(5_000_000);
+    expect(await t.balance(t.bca)).toBe(15_000_000);
+  });
+
+  it('keeps past rounds as history only: totals see them, balances do not', async () => {
+    const t = await workspace('2026-11-27');
+    const id = await t.make({
+      amount: 4_000_000,
+      fromAccountId: null,
+      startedOn: '2026-11-19',
+      ratePct: 4,
+    });
+    await t
+      .svc()
+      .projects.addHistory(id, { startsOn: '2026-11-05', paidOn: '2026-11-19', share: 160_000 });
+    const p = await t.project(id);
+    expect(p.rounds.map(r => [r.no, r.history])).toEqual([
+      [2, false],
+      [1, true],
+    ]);
+    expect(p.earned).toBe(160_000);
+    expect(p.earnedMonth).toBe(0);
+    expect(await t.balance(t.bca)).toBe(20_000_000);
+    await expect(
+      t.svc().projects.addHistory(id, { startsOn: '2026-11-20', paidOn: '2026-11-25', share: 1 }),
+    ).rejects.toThrow('before the tracked rounds');
+  });
+
+  it('is kind PROJECT, never a tab, and refuses what makes no sense', async () => {
+    const t = await workspace('2026-11-27');
+    const id = await t.make();
+    const row = (await t.svc().ledger.balances()).accounts.find(a => a.id === id)!;
+    expect(row.kind).toBe('PROJECT');
+    await expect(t.svc().projects.withdraw(id, { amount: 6_000_000 })).rejects.toThrow('more than');
+    await expect(t.svc().projects.paid(id, { paidOn: '2026-11-01', share: 1 })).rejects.toThrow(
+      'before this round',
+    );
+    await expect(t.make({ name: 'P2', startedOn: '2026-12-01' })).rejects.toThrow('after today');
+    await expect(
+      t.svc().pockets.create({ accountId: id, name: 'X', kind: 'SPENDING' }),
+    ).rejects.toThrow();
+    await expect(t.svc().accounts.update(id, { kind: 'BANK' })).rejects.toThrow('keeps its type');
+    // The phone's id again = a repeat, nothing new.
+    expect(await t.make({ id })).toBe(id);
+    expect((await t.svc().projects.list()).items).toHaveLength(1);
+    expect((await t.svc().projects.list()).totals).toEqual([
+      { currency: 'IDR', out: 5_000_000, earnedMonth: 0 },
+    ]);
+  });
+
+  it('migration 0029 seeds Returns once in an old workspace', async () => {
+    const [before, after] = migrationsSql().split('-- Projects (slice-earnings');
+    const seed = `INSERT INTO workspaces (id, name) VALUES ('w', 'Old'), ('v', 'Has it');
+      INSERT INTO categories (id, workspace_id, name, kind) VALUES ('r', 'v', 'Returns', 'INCOME');`;
+    const db = testD1(`${before}\n${seed}\n-- Projects (slice-earnings${after}`);
+    const rows = (
+      await db
+        .prepare("SELECT workspace_id FROM categories WHERE name = 'Returns' ORDER BY 1")
+        .all()
+    ).results;
+    expect(rows).toEqual([{ workspace_id: 'v' }, { workspace_id: 'w' }]);
+  });
+});

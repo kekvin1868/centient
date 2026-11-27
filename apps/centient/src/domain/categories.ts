@@ -6,7 +6,9 @@ export const FEES_CATEGORY = 'Fees & Interests';
 export const OPENING_CATEGORY = 'Opening balance';
 /** An uncategorised balance correction (an income category, signed). */
 export const ADJUSTMENT_CATEGORY = 'Balance adjustment';
+/** A project's share each round (slice-earnings; an income category). */
+export const RETURNS_CATEGORY = 'Returns';
 /** Bookkeeping, not real income: never offered to pick, and Insights leave them out. */
 export const BOOKKEEPING_CATEGORIES = [OPENING_CATEGORY, ADJUSTMENT_CATEGORY];
 /** Categories the app finds by name: they can't be deleted (or renamed, on the web app). */
-export const BUILT_IN_CATEGORIES = [FEES_CATEGORY, ...BOOKKEEPING_CATEGORIES];
+export const BUILT_IN_CATEGORIES = [FEES_CATEGORY, RETURNS_CATEGORY, ...BOOKKEEPING_CATEGORIES];

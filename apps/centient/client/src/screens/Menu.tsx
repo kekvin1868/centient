@@ -1,5 +1,6 @@
 // Menu: the tab bar's last seat, a NieR list of everything that has no seat of its own. Inbox and Import open
-// their dialogs; Accounts & pockets, Security & Data and Settings are pages inside it (useSubPage).
+// their dialogs; Insights (its seat went to Projects), Accounts & pockets, Security & Data and Settings are pages
+// inside it (useSubPage).
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ImportSheet } from '../features/inbox/ImportSheet';
@@ -9,10 +10,12 @@ import { inboxQueries } from '../models/inbox';
 import { NightList, type NightRow } from '../ui/night/NightList';
 import { AccountsPage } from './AccountsPage';
 import { Inbox } from './Inbox';
+import { Insights } from './Insights';
 import { SecurityPage } from './SecurityPage';
 import { Settings } from './Settings';
 
 const ROWS = [
+  { key: 'insights', label: 'Insights' },
   { key: 'inbox', label: 'Inbox' },
   { key: 'import', label: 'Import a spreadsheet' },
   { key: 'accounts', label: 'Accounts & pockets' },
@@ -31,6 +34,7 @@ export function Menu() {
   const { data: waiting } = useQuery(inboxQueries.count());
 
   const toMenu = { label: 'Menu', onBack: back };
+  if (sub === 'insights') return <Insights back={toMenu} />;
   if (sub === 'accounts') return <AccountsPage back={toMenu} />;
   if (sub === 'security') return <SecurityPage back={toMenu} />;
   if (sub === 'settings') return <Settings back={toMenu} />;

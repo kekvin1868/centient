@@ -507,7 +507,8 @@ describe('migration 0004', () => {
       .filter(c => !c.archived_at)
       .map(c => c.name)
       .sort();
-    expect(live).toEqual(['Food & Drink', 'Home & Bills', 'Snacks']);
+    // Returns comes from migration 0029 (every workspace gets it).
+    expect(live).toEqual(['Food & Drink', 'Home & Bills', 'Returns', 'Snacks']);
     expect(
       cats
         .filter(c => c.archived_at)

@@ -22,15 +22,17 @@ export function AccountsPage({ back }: { back: Back }) {
   return (
     <Page title="Accounts & pockets" back={back}>
       <Group label="Accounts">
-        {active(cat.accounts).map(a => (
-          <Row
-            key={a.id}
-            title={a.name}
-            sub={`${ACCOUNT_KINDS[a.kind]}${a.currency_code !== 'IDR' ? ` · ${a.currency_code}` : ''}`}
-            chevron
-            onClick={() => setAccount(a)}
-          />
-        ))}
+        {active(cat.accounts)
+          .filter(a => a.kind !== 'PROJECT')
+          .map(a => (
+            <Row
+              key={a.id}
+              title={a.name}
+              sub={`${ACCOUNT_KINDS[a.kind]}${a.currency_code !== 'IDR' ? ` · ${a.currency_code}` : ''}`}
+              chevron
+              onClick={() => setAccount(a)}
+            />
+          ))}
         <Row
           title={<span className="text-primary">Add account</span>}
           onClick={() => setAdd('account')}

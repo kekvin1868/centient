@@ -106,7 +106,8 @@ export function totalOf(accounts: Held[], p: Prices) {
     cryptoIdr = 0;
   const unpriced = new Map<string, number>();
   const priced = new Set<string>();
-  for (const a of accounts.filter(a => !isCard(a.kind))) {
+  // Money in projects is yours but not to spend: the Projects tab totals it (slice-earnings Q12).
+  for (const a of accounts.filter(a => !isCard(a.kind) && a.kind !== 'PROJECT')) {
     const v = idrValue(a.balance, a.currency_code, p);
     if (v === null) unpriced.set(a.currency_code, (unpriced.get(a.currency_code) ?? 0) + a.balance);
     else {

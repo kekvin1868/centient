@@ -44,6 +44,8 @@
   --color-warn: var(--warn);
   --color-bad: var(--bad);
   --color-on-tone: var(--on-tone);
+  --color-violet: var(--violet);
+  --color-on-violet: var(--on-violet);
 }
 
 /* Miku palette: teal #39c5bb (hair), aqua #86cecb, deep teal #137a7f, pink #e12885 (ties), silver #bec8d1, charcoal #373b3e. */
@@ -66,6 +68,10 @@
   --warn: #f4c43a;
   --bad: #ff6b6b;
   --on-tone: #1a1712;
+  /* A project's NEXT ROUND box (features/projects/PaidSheet): the new plan, in a colour no button uses (owner,
+     2026-11-27: no box and no button share a colour). Same in both themes; --on-violet is 10:1 on it. */
+  --violet: #b3a8ff;
+  --on-violet: #150f33;
   /* Home's stacked budget bar (features/budgets/HomeBudgets): one colour per budget, bright in both themes. */
   --slice-1: #1ff0dc;
   --slice-2: #e12885;
@@ -180,6 +186,16 @@ body::after {
 }
 .text-negative {
   color: var(--negative);
+}
+/* Money coming in (a project's share): deep teal on paper, bright teal at night. */
+.text-gain {
+  color: var(--color-brand-primary);
+}
+.dark .text-gain {
+  color: var(--miku);
+}
+.border-negative {
+  border-color: var(--negative);
 }
 
 /* ---- The kit ------------------------------------------------------------------------------------------- */
