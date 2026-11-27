@@ -197,6 +197,22 @@ body::after {
 .border-negative {
   border-color: var(--negative);
 }
+/* Home's PAYOUTS box (features/projects/Payouts): money coming in, green so it never reads as a bill. */
+.payouts {
+  border-color: #2f9d57;
+  background: #e3eedd;
+  color: #1a1712;
+}
+.payouts-amount {
+  color: #1f6e3c;
+}
+.dark .payouts {
+  background: #10261a;
+  color: var(--ink);
+}
+.dark .payouts-amount {
+  color: var(--ok);
+}
 
 /* ---- The kit ------------------------------------------------------------------------------------------- */
 

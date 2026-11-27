@@ -4,10 +4,9 @@
 import { Block, Button } from 'konsta/react';
 import { useState } from 'react';
 import { formatMoney } from '../../lib/format';
-import { everyday } from '../../lib/state';
 import { dayWords, jakartaToday } from '../../models/dates';
 import { persist } from '../../models/query';
-import { bpOf, dueOf, expectedOf, projectApi } from '../../models/project';
+import { bpOf, dueOf, expectedOf, payAccounts, projectApi } from '../../models/project';
 import { AmountField } from '../../ui/AmountField';
 import { DateRow, InputRow, PickerRow } from '../../ui/Fields';
 import { Group } from '../../ui/List';
@@ -30,8 +29,11 @@ function Choice({ title, sub, onPick }: { title: string; sub: string; onPick: ()
 }
 
 export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const accounts = everyday().filter(a => a.kind !== 'CREDIT_CARD' && a.kind !== 'PAYLATER');
-  const first = accounts[0]?.id ?? null;
+  const accounts = payAccounts();
+  // The new account's id, made once per sheet: a double tap or a retry is one project.
+  const [id] = useState(() => crypto.randomUUID());
+  // Shares usually land in a bank account: the first one, else the first account.
+  const first = (accounts.find(a => a.kind === 'BANK') ?? accounts[0])?.id ?? null;
   const [running, setRunning] = useState<boolean | null>(null);
   const [name, setName] = useState('');
   const [amount, setAmount] = useState<number | null>(null);
@@ -63,7 +65,7 @@ export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () 
     if (error) return;
     const ok = await persist(() =>
       projectApi.create({
-        id: crypto.randomUUID(),
+        id,
         name: name.trim(),
         amount: amount!,
         fromAccountId: running ? null : from,
@@ -118,7 +120,7 @@ export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () 
               value={rate}
               onInput={setRate}
               placeholder="4"
-              inputMode="numeric"
+              inputMode="decimal"
             />
             <InputRow label="Round (days)" value={days} onInput={setDays} inputMode="numeric" />
             <DateRow

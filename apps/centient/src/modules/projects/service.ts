@@ -338,7 +338,10 @@ export function createProjectsService({
       await repos.projects.deleteRound(ws, roundId);
     },
 
-    /** New terms count from the open round's expected share on (dates of the open round stay). */
+    /**
+     * New terms. A new rate re-prices the open round's expected share; a new length moves its due day too (the due
+     * day is always start + length); mode and pays into count from the next payout.
+     */
     async update(
       projectId: string,
       i: { name?: string; ratePct?: number; roundDays?: number; mode?: Mode; paysIntoId?: string },

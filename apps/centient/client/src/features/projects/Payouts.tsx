@@ -18,7 +18,7 @@ export function Payouts({ onOpen }: { onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="mx-4 mt-3 flex w-[calc(100%-2rem)] flex-col gap-1.5 rounded-md border-2 border-[#2f9d57] bg-[#e3eedd] p-3 text-left text-[#1a1712] active:opacity-70 dark:bg-[#10261a] dark:text-[#e6dcc0]"
+      className="payouts mx-4 mt-3 flex w-[calc(100%-2rem)] flex-col gap-1.5 rounded-md border-2 p-3 text-left active:opacity-70"
     >
       <span className="text-[13px] tracking-wide">PAYOUTS · {due.length}</span>
       {due.map(p => {
@@ -33,7 +33,7 @@ export function Payouts({ onOpen }: { onOpen: () => void }) {
                 <span className="text-[13px] opacity-75">· {dayShort(r.dueOn)}</span>
               )}
             </span>
-            <span className="font-bold tabular-nums text-[#1f6e3c] dark:text-[#4fd67a]">
+            <span className="payouts-amount font-bold tabular-nums">
               ~+{formatMoney(r.expected, p.currency)}
             </span>
           </span>

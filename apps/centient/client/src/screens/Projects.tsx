@@ -13,6 +13,7 @@ import { Page, type Back } from '../layouts/Page';
 import { useSubPage } from '../layouts/useSubPage';
 import { formatMoney } from '../lib/format';
 import { catalog, nameOf } from '../lib/state';
+import { dayWords } from '../models/dates';
 import { persist } from '../models/query';
 import {
   dayShort,
@@ -63,6 +64,7 @@ function Key({
 
 function ProjectPage({ p, back }: { p: Project; back: Back }) {
   const [sheet, setSheet] = useState<'paid' | 'withdraw' | 'undo' | 'history' | null>(null);
+  const [dropping, setDropping] = useState<string | null>(null);
   const money = (n: number) => formatMoney(n, p.currency);
   const lastPaid = p.rounds.find(r => r.paidOn && !r.history);
   return (
@@ -102,7 +104,7 @@ function ProjectPage({ p, back }: { p: Project; back: Back }) {
                   type="button"
                   aria-label={`Remove round ${r.no}`}
                   className="mr-1 bg-raised-2 px-1 text-ink active:opacity-60"
-                  onClick={() => void persist(() => projectApi.removeHistory(p.id, r.id))}
+                  onClick={() => setDropping(r.id)}
                 >
                   HISTORY ✕
                 </button>
@@ -129,6 +131,16 @@ function ProjectPage({ p, back }: { p: Project; back: Back }) {
         p={p}
         open={sheet === 'history'}
         onClose={() => setSheet(null)}
+      />
+      <ConfirmSheet
+        open={dropping !== null}
+        message="Remove this past round? It is only a record: no money moves."
+        confirmLabel="REMOVE"
+        onConfirm={async () => {
+          if (dropping && (await persist(() => projectApi.removeHistory(p.id, dropping))))
+            setDropping(null);
+        }}
+        onCancel={() => setDropping(null)}
       />
       {lastPaid && (
         <Block>
@@ -177,7 +189,7 @@ export function Projects() {
   const { open: running, closed } = sortProjects(data?.items ?? []);
   const t = data?.totals.find(x => x.currency === 'IDR') ?? data?.totals[0];
   const cur = t?.currency ?? 'IDR';
-  const month = dayShort(`${data?.today ?? '2026-01-01'}`).split(' ')[1];
+  const month = data ? dayWords(data.today, { month: 'short' }).toUpperCase() : '';
   return (
     <Page title="Projects">
       <Hero

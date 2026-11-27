@@ -5,6 +5,7 @@
 // ponytail: queue them in the outbox when PAID offline turns out to matter.
 import { queryOptions } from '@tanstack/react-query';
 import { call, client, type Req, type Res } from './api';
+import { everyday } from '../lib/state';
 import { dayWords } from './dates';
 
 export { bpOf, dueOf, expectedOf, payoutOf } from '../../../src/domain/rounds';
@@ -35,17 +36,31 @@ export const projectApi = {
   create: (json: NewProject & { id: string }) =>
     call(client.api.projects.$post({ json }, ticket(`project:${json.id}`))),
   update: (id: string, json: Patch) => call(one.$patch({ param: { id }, json })),
-  /** PAID for the open round `roundId`: one ticket per round, so it is paid once. */
-  paid: (id: string, roundId: string, json: Paid) =>
-    call(one.paid.$post({ param: { id }, json }, ticket(`project-paid:${roundId}`))),
+  /**
+   * PAID. The ticket is the share entry's id, made once per PAID sheet: a double tap or a retry is one payout, and
+   * paying the round again after Take back (a new sheet, a new id) is a new save, not a reused ticket.
+   */
+  paid: (id: string, json: Paid & { id: string }) =>
+    call(one.paid.$post({ param: { id }, json }, ticket(`project-paid:${json.id}`))),
   unpaid: (id: string) => call(one.paid.$delete({ param: { id } })),
   withdraw: (id: string, amount: number) =>
     call(one.withdraw.$put({ param: { id }, json: { amount } })),
   cancelWithdraw: (id: string) => call(one.withdraw.$delete({ param: { id } })),
-  addHistory: (id: string, json: History) => call(one.history.$post({ param: { id }, json })),
+  /** `key` is made once per sheet, so a double tap adds one round. */
+  addHistory: (id: string, json: History, key: string) =>
+    call(one.history.$post({ param: { id }, json }, ticket(`project-history:${key}`))),
   removeHistory: (id: string, roundId: string) =>
     call(one.history[':roundId'].$delete({ param: { id, roundId } })),
 };
+
+/** Where a project's money comes from and its shares go: your own accounts, not a card or a tab. */
+export const payAccounts = (currency?: string) =>
+  everyday().filter(
+    a =>
+      a.kind !== 'CREDIT_CARD' &&
+      a.kind !== 'PAYLATER' &&
+      (!currency || a.currency_code === currency),
+  );
 
 /** A day as the cards print it: "3 DEC". */
 export const dayShort = (d: string) =>

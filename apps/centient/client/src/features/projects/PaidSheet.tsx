@@ -5,10 +5,16 @@
 import { Block, Button } from 'konsta/react';
 import { useState, type ReactNode } from 'react';
 import { formatMoney } from '../../lib/format';
-import { everyday } from '../../lib/state';
 import { jakartaToday } from '../../models/dates';
 import { persist } from '../../models/query';
-import { dayShort, payoutOf, projectApi, type Project } from '../../models/project';
+import {
+  bpOf,
+  dayShort,
+  payAccounts,
+  payoutOf,
+  projectApi,
+  type Project,
+} from '../../models/project';
 import { AmountField } from '../../ui/AmountField';
 import { DateRow, PickerRow } from '../../ui/Fields';
 import { Group } from '../../ui/List';
@@ -66,9 +72,9 @@ export function PaidSheet({
   const r = p.current!;
   const money = (n: number) => formatMoney(n, p.currency);
   const short = (n: number) => money(n).replace(/^Rp/, '');
-  const accounts = everyday().filter(
-    a => a.currency_code === p.currency && a.kind !== 'CREDIT_CARD' && a.kind !== 'PAYLATER',
-  );
+  const accounts = payAccounts(p.currency);
+  // The share entry's id and this payout's ticket: once per sheet (models/project.ts paid).
+  const [entryId] = useState(() => crypto.randomUUID());
   const [share, setShare] = useState<number | null>(r.expected);
   const [on, setOn] = useState(jakartaToday());
   const [into, setInto] = useState(p.paysIntoId);
@@ -89,7 +95,7 @@ export function PaidSheet({
           : 0;
   const out = payoutOf({
     principal: r.principal,
-    rateBp: Math.round(p.ratePct * 100),
+    rateBp: bpOf(p.ratePct),
     mode: p.mode,
     share: share ?? 0,
     withdraw: withdraw || undefined,
@@ -104,14 +110,16 @@ export function PaidSheet({
       ? 'Enter the share'
       : on < r.startsOn
         ? 'That day is before this round started'
-        : topPick === 'other' && !other
-          ? 'Enter the top up'
-          : null;
+        : on > jakartaToday()
+          ? "The payout day can't be after today"
+          : topPick === 'other' && !other
+            ? 'Enter the top up'
+            : null;
 
   const save = async () => {
     const ok = await persist(() =>
-      projectApi.paid(p.id, r.id, {
-        id: crypto.randomUUID(),
+      projectApi.paid(p.id, {
+        id: entryId,
         paidOn: on,
         share: share ?? 0,
         paysIntoId: into,

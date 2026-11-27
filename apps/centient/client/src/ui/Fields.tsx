@@ -81,7 +81,7 @@ export function InputRow({
   onInput: (v: string) => void;
   placeholder?: string;
   type?: string;
-  inputMode?: 'numeric' | 'text';
+  inputMode?: 'numeric' | 'decimal' | 'text';
   /** Id of a `<datalist>` whose options the phone offers while typing. */
   list?: string;
   /** The server's limit, so a long text stops at the field instead of failing on save. */

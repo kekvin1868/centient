@@ -24,6 +24,7 @@ export function HistorySheet({
   const [paidOn, setPaidOn] = useState(first.startsOn);
   const [startsOn, setStartsOn] = useState(addDays(first.startsOn, -p.roundDays));
   const [share, setShare] = useState<number | null>(null);
+  const [key] = useState(() => crypto.randomUUID());
   const error =
     share === null
       ? 'Enter the share'
@@ -35,7 +36,7 @@ export function HistorySheet({
   const save = async () => {
     if (
       !error &&
-      (await persist(() => projectApi.addHistory(p.id, { startsOn, paidOn, share: share! })))
+      (await persist(() => projectApi.addHistory(p.id, { startsOn, paidOn, share: share! }, key)))
     )
       onClose();
   };
