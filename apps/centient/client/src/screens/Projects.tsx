@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { PaidSheet } from '../features/projects/PaidSheet';
 import { NewProjectSheet } from '../features/projects/NewProjectSheet';
 import { ProjectCard } from '../features/projects/ProjectCard';
+import { WithdrawSheet } from '../features/projects/WithdrawSheet';
 import { Page, type Back } from '../layouts/Page';
 import { useSubPage } from '../layouts/useSubPage';
 import { formatMoney } from '../lib/format';
@@ -60,7 +61,7 @@ function Key({
 }
 
 function ProjectPage({ p, back }: { p: Project; back: Back }) {
-  const [sheet, setSheet] = useState<'paid' | 'undo' | null>(null);
+  const [sheet, setSheet] = useState<'paid' | 'withdraw' | 'undo' | null>(null);
   const money = (n: number) => formatMoney(n, p.currency);
   const lastPaid = p.rounds.find(r => r.paidOn && !r.history);
   return (
@@ -72,6 +73,9 @@ function ProjectPage({ p, back }: { p: Project; back: Back }) {
           <>
             <div className="flex gap-2">
               <Key label="PAID" main onClick={() => setSheet('paid')} />
+              {p.mode === 'RECURRING' && (
+                <Key label="WITHDRAW" onClick={() => setSheet('withdraw')} />
+              )}
               <Key label="TOP UP" off />
             </div>
             <p className="text-[13px] text-muted">
@@ -112,7 +116,22 @@ function ProjectPage({ p, back }: { p: Project; back: Back }) {
           </Button>
         </Block>
       )}
-      {p.current && <PaidSheet p={p} open={sheet === 'paid'} onClose={() => setSheet(null)} />}
+      {p.current && (
+        <PaidSheet
+          key={`${p.current.id}:${sheet === 'paid'}`}
+          p={p}
+          open={sheet === 'paid'}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {p.current && (
+        <WithdrawSheet
+          key={String(sheet === 'withdraw')}
+          p={p}
+          open={sheet === 'withdraw'}
+          onClose={() => setSheet(null)}
+        />
+      )}
       <ConfirmSheet
         open={sheet === 'undo'}
         message={`Take back round ${lastPaid?.no}'s payout? Its entries are deleted and the round is open again.`}
