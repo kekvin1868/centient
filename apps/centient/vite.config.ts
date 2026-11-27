@@ -60,6 +60,22 @@ export default defineConfig({
     }),
   ],
   publicDir: 'client/public',
+  // Home's first paint needs these anyway; left to itself the bundler splits each into its own file once a lazy
+  // screen shares them (the Projects tab did: 30 -> 34 files, ~150 ms on slow 4G). One file = one round trip.
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'home-shared',
+              test: /node_modules[\\/](konsta|@tanstack[\\/](react-)?query)|client[\\/]src[\\/](models[\\/](api|dates)|features[\\/]budgets[\\/]forecast)\./,
+            },
+          ],
+        },
+      },
+    },
+  },
   // A new id per build: the device's saved query cache is dropped when the app changes (models/query.ts).
   define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },
   // 8787 keeps the README, the spec and the ngrok steps valid; host: true serves the LAN for phone testing.
