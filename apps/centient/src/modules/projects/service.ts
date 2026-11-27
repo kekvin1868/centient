@@ -346,8 +346,13 @@ export function createProjectsService({
       projectId: string,
       i: { name?: string; ratePct?: number; roundDays?: number; mode?: Mode; paysIntoId?: string },
     ) {
-      const { project, open } = await load(projectId);
+      const { project, open, withdrawal } = await load(projectId);
       if (i.paysIntoId) await ownAccount(i.paysIntoId, 'Pays into');
+      if (i.mode === 'FIXED' && withdrawal)
+        throw new DomainError(
+          'PROJECT_FIXED',
+          'Cancel the withdraw first: a fixed project pays it all back',
+        );
       if (i.name) {
         await accounts.update(projectId, { name: i.name });
       }

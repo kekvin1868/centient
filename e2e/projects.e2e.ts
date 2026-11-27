@@ -118,6 +118,17 @@ test('take back the last payout', async () => {
   expect((await balances())['Project 1']).toBe(2_500_000);
 });
 
+test('edit terms: a new % re-prices this round', async () => {
+  await page.getByRole('button', { name: 'Edit terms ›' }).tap();
+  const e = sheet('Edit project');
+  await e.getByLabel('Expected % a round').fill('4.5');
+  await e.getByRole('button', { name: 'SAVE' }).tap();
+  await expect(e).toBeHidden();
+  // Round 2 holds 2.5jt: 4.5% = 112.500.
+  await expect(page.getByRole('main').getByText('4.5%')).toBeVisible();
+  await expect(page.getByRole('main').getByText('~+Rp112.500').first()).toBeVisible();
+});
+
 test('a past round is history only: totals see it, balances do not', async () => {
   const before = (await balances())['Main Account'];
   await page.getByRole('button', { name: '+ Add past round' }).tap();

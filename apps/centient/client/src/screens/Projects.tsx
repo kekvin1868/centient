@@ -4,6 +4,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Block, Button } from 'konsta/react';
 import { useState } from 'react';
+import { EditProjectSheet } from '../features/projects/EditProjectSheet';
 import { HistorySheet } from '../features/projects/HistorySheet';
 import { PaidSheet } from '../features/projects/PaidSheet';
 import { NewProjectSheet } from '../features/projects/NewProjectSheet';
@@ -63,7 +64,9 @@ function Key({
 }
 
 function ProjectPage({ p, back }: { p: Project; back: Back }) {
-  const [sheet, setSheet] = useState<'paid' | 'withdraw' | 'undo' | 'history' | null>(null);
+  const [sheet, setSheet] = useState<'paid' | 'withdraw' | 'undo' | 'history' | 'edit' | null>(
+    null,
+  );
   const [dropping, setDropping] = useState<string | null>(null);
   const money = (n: number) => formatMoney(n, p.currency);
   const lastPaid = p.rounds.find(r => r.paidOn && !r.history);
@@ -90,6 +93,19 @@ function ProjectPage({ p, back }: { p: Project; back: Back }) {
           </>
         )}
       </div>
+      <button
+        type="button"
+        className="mx-4 mt-3 min-h-9 text-[14px] text-muted underline active:opacity-60"
+        onClick={() => setSheet('edit')}
+      >
+        Edit terms ›
+      </button>
+      <EditProjectSheet
+        key={`edit:${sheet === 'edit'}`}
+        p={p}
+        open={sheet === 'edit'}
+        onClose={() => setSheet(null)}
+      />
       <h3 className="section-title mx-4 mt-6">History</h3>
       <ul className="mx-4 flex flex-col">
         {p.rounds.map(r => (

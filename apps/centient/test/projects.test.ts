@@ -216,6 +216,19 @@ describe('projects', () => {
     ]);
   });
 
+  it('edits terms: a new % re-prices the open round, a new length moves its due day', async () => {
+    const t = await workspace('2026-11-20');
+    const id = await t.make();
+    await t.svc().projects.update(id, { name: 'Kopi', ratePct: 4.5, roundDays: 7 });
+    const p = await t.project(id);
+    expect(p).toMatchObject({ name: 'Kopi', ratePct: 4.5, roundDays: 7 });
+    expect(p.current).toMatchObject({ expected: 225_000, dueOn: '2026-11-17', lateDays: 3 });
+    await t.svc().projects.withdraw(id, { amount: 1_000_000 });
+    await expect(t.svc().projects.update(id, { mode: 'FIXED' })).rejects.toThrow(
+      'Cancel the withdraw',
+    );
+  });
+
   it('reminds a payout on its due day only', async () => {
     const t = await workspace('2026-11-10');
     await t.make();
