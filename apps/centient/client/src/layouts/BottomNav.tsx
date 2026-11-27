@@ -1,7 +1,7 @@
 // Five seats in a game-menu tab bar (the last is the Menu, where pages without a seat live, Insights too): icon over a display-font label, the current screen on a slanted
 // Miku plate (Borderlands menu tabs). Every tab has the same box, so nothing shifts between screens.
 import { type Icon } from '@phosphor-icons/react';
-import { CalendarDots, Coins, House, List, Wallet } from '../ui/icons';
+import { CalendarDots, House, List, TrendUp, Wallet } from '../ui/icons';
 import { buzz } from '../lib/motion';
 
 export type Screen = 'home' | 'money' | 'bills' | 'projects' | 'menu';
@@ -10,7 +10,7 @@ const TABS: { screen: Screen; label: string; icon: Icon }[] = [
   { screen: 'home', label: 'Home', icon: House },
   { screen: 'money', label: 'Money', icon: Wallet },
   { screen: 'bills', label: 'Bills', icon: CalendarDots },
-  { screen: 'projects', label: 'Projects', icon: Coins },
+  { screen: 'projects', label: 'Projects', icon: TrendUp },
   { screen: 'menu', label: 'Menu', icon: List },
 ];
 
