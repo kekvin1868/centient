@@ -1,14 +1,13 @@
 // Home (UI round U6): its own green PAYOUTS box under Coming up, for project payouts due within 7 days or late.
 // Bills' Coming up stays money going out; a tap here opens the Projects tab. Hidden when none.
-import { useQuery } from '@tanstack/react-query';
 import { formatMoney } from '../../lib/format';
 import { daysBetween } from '../../models/dates';
-import { dayShort, projectQueries } from '../../models/project';
+import { dayShort, useProjects } from '../../models/project';
 
 const AHEAD = 7;
 
 export function Payouts({ onOpen }: { onOpen: () => void }) {
-  const { data } = useQuery(projectQueries.list());
+  const { data } = useProjects();
   if (!data) return null;
   const due = data.items
     .filter(p => p.current && daysBetween(data.today, p.current.dueOn) <= AHEAD)

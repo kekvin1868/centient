@@ -3,12 +3,16 @@
 // Saves are direct, like a bill's Mark paid: each carries a ticket, so a double tap or a retry saves once; offline
 // they fail at once ("No connection") instead of waiting in the outbox (which holds entries only).
 // ponytail: queue them in the outbox when PAID offline turns out to matter.
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { call, client, type Req, type Res } from './api';
 import { everyday } from '../lib/state';
 import { dayWords } from './dates';
 
-export { bpOf, dueOf, expectedOf, payoutOf } from '../../../src/domain/rounds';
+import { bpOf, dayOf, dueOf, expectedOf, lateDays, payoutOf } from '../../../src/domain/rounds';
+import { outbox, outboxItems, type OutboxItem, type ProjectOp } from './outbox';
+
+export { bpOf, dueOf, expectedOf, payoutOf };
 
 type List = Res<typeof client.api.projects.$get>;
 export type Project = List['items'][number];
@@ -32,25 +36,71 @@ export const projectQueries = {
 const ticket = (key: string) => ({ headers: { 'Idempotency-Key': key } });
 
 export const projectApi = {
-  /** `json.id` is made here, so a retry of the same create is one project. */
-  create: (json: NewProject & { id: string }) =>
-    call(client.api.projects.$post({ json }, ticket(`project:${json.id}`))),
   update: (id: string, json: Patch) => call(one.$patch({ param: { id }, json })),
-  /**
-   * PAID. The ticket is the share entry's id, made once per PAID sheet: a double tap or a retry is one payout, and
-   * paying the round again after Take back (a new sheet, a new id) is a new save, not a reused ticket.
-   */
-  paid: (id: string, json: Paid & { id: string }) =>
-    call(one.paid.$post({ param: { id }, json }, ticket(`project-paid:${json.id}`))),
+  /** Takes the last payout back. Direct (online only), like editing terms and past rounds. */
   unpaid: (id: string) => call(one.paid.$delete({ param: { id } })),
-  withdraw: (id: string, amount: number) =>
-    call(one.withdraw.$put({ param: { id }, json: { amount } })),
-  cancelWithdraw: (id: string) => call(one.withdraw.$delete({ param: { id } })),
   /** `key` is made once per sheet, so a double tap adds one round. */
   addHistory: (id: string, json: History, key: string) =>
     call(one.history.$post({ param: { id }, json }, ticket(`project-history:${key}`))),
   removeHistory: (id: string, roundId: string) =>
     call(one.history[':roundId'].$delete({ param: { id, roundId } })),
+};
+
+const plus = (moves: Record<string, number>, id: string, amount: number) => {
+  if (amount) moves[id] = (moves[id] ?? 0) + amount;
+  return moves;
+};
+
+/**
+ * New project, PAID and Withdraw wait on the phone and are sent in order (follow-up F2): they show at once, with
+ * signal or not, and a refusal later lands under Not sent. Each carries the money it moves for the balances.
+ */
+export const projectQueue = {
+  create(json: NewProject & { id: string; fromAccountId: string | null }, currency: string) {
+    outbox.project({
+      kind: 'create',
+      label: `New project ${json.name}`,
+      currency,
+      json,
+      moves: json.fromAccountId
+        ? plus(plus({}, json.fromAccountId, -json.amount), json.id, json.amount)
+        : plus({}, json.id, json.amount),
+    });
+  },
+  /** `out` is the sheet's own payout (payoutOf), so what is queued is what the three boxes showed. */
+  paid(
+    p: Project,
+    json: Paid & { id: string; paysIntoId: string; topUp: Paid['topUp'] | null },
+    out: ReturnType<typeof payoutOf>,
+  ) {
+    const moves = plus({}, json.paysIntoId, json.share + out.back);
+    plus(moves, p.id, out.topUp - out.back);
+    if (json.topUp) plus(moves, json.topUp.fromAccountId, -out.topUp);
+    outbox.project({
+      kind: 'paid',
+      label: `${p.name} · PAID`,
+      projectId: p.id,
+      json: { ...json, topUp: json.topUp ?? null },
+      moves,
+    });
+  },
+  withdraw(p: Project, amount: number) {
+    outbox.project({
+      kind: 'withdraw',
+      label: `${p.name} · Withdraw`,
+      projectId: p.id,
+      amount,
+      moves: {},
+    });
+  },
+  cancelWithdraw(p: Project) {
+    outbox.project({
+      kind: 'cancelWithdraw',
+      label: `${p.name} · Cancel withdraw`,
+      projectId: p.id,
+      moves: {},
+    });
+  },
 };
 
 /** Where a project's money comes from and its shares go: your own accounts, not a card or a tab. */
@@ -86,4 +136,135 @@ export function sortProjects(items: Project[]) {
       b.current!.lateDays - a.current!.lateDays || a.current!.dueOn.localeCompare(b.current!.dueOn),
   );
   return { open, closed: items.filter(p => !p.current) };
+}
+
+/** A project as the screens show it: `waiting` while a change of it is still on the phone (its card shows ⏳). */
+export type ShownProject = Project & {
+  waiting?: boolean;
+  /** Made on this phone and not on the server yet: what needs the server (edit, past rounds, take back) waits. */
+  local?: boolean;
+};
+type Shown = { today: string; items: ShownProject[]; totals: ProjectTotals[] };
+
+/** A round as the list sends it, made on the phone for a change the server has not seen yet. */
+function roundOn(p: ShownProject, no: number, startsOn: string, principal: number, today: string) {
+  const dueOn = dueOf(startsOn, p.roundDays);
+  return {
+    no,
+    id: `waiting:${p.id}:${no}`,
+    startsOn,
+    dueOn,
+    principal,
+    expected: expectedOf(principal, bpOf(p.ratePct)),
+    paidOn: null,
+    share: null,
+    history: false,
+    withdrawn: null,
+    day: dayOf(startsOn, p.roundDays, today),
+    lateDays: lateDays(dueOn, today),
+    withdrawal: null,
+  };
+}
+
+/** One waiting change on top of the list, as the server will make it (same round maths: src/domain/rounds.ts). */
+function apply(items: ShownProject[], op: ProjectOp, today: string): ShownProject[] {
+  if (op.kind === 'create') {
+    const j = op.json;
+    const p: ShownProject = {
+      id: j.id,
+      name: j.name,
+      currency: op.currency,
+      balance: j.amount,
+      ratePct: j.ratePct,
+      roundDays: j.roundDays,
+      mode: j.mode,
+      paysIntoId: j.paysIntoId,
+      startedOn: j.startedOn,
+      closedOn: null,
+      earned: 0,
+      earnedMonth: 0,
+      current: null,
+      rounds: [],
+      waiting: true,
+      local: true,
+    };
+    const first = roundOn(p, 1, j.startedOn, j.amount, today);
+    return [...items, { ...p, current: first, rounds: [first] }];
+  }
+  return items.map(p => {
+    if (p.id !== op.projectId || !p.current) return p;
+    const r = p.current;
+    if (op.kind === 'withdraw')
+      return {
+        ...p,
+        waiting: true,
+        current: { ...r, withdrawal: { amount: op.amount, requestedOn: today } },
+      };
+    if (op.kind === 'cancelWithdraw')
+      return { ...p, waiting: true, current: { ...r, withdrawal: null } };
+    const j = op.json;
+    const out = payoutOf({
+      principal: r.principal,
+      rateBp: bpOf(p.ratePct),
+      mode: p.mode,
+      share: j.share,
+      withdraw: r.withdrawal?.amount,
+      topUp: j.topUp?.amount,
+    });
+    const paid = {
+      ...r,
+      paidOn: j.paidOn,
+      share: j.share,
+      withdrawn: r.withdrawal?.amount ?? null,
+    };
+    const next = out.closes ? null : roundOn(p, r.no + 1, j.paidOn, out.next, today);
+    const month = today.slice(0, 7);
+    return {
+      ...p,
+      waiting: true,
+      balance: p.balance - out.back + out.topUp,
+      closedOn: out.closes ? j.paidOn : null,
+      earned: p.earned + j.share,
+      earnedMonth: p.earnedMonth + (j.paidOn.startsWith(month) ? j.share : 0),
+      current: next,
+      rounds: [...(next ? [next] : []), paid, ...p.rounds.filter(x => x.id !== r.id)],
+    };
+  });
+}
+
+/**
+ * The list with the phone's waiting project changes laid on top, in the order they were made (a refused one is
+ * left out: it sits under Not sent). Totals are worked out again from the cards.
+ */
+export function withWaitingProjects(data: List, outbox: OutboxItem[], fetchedAt: number): Shown {
+  // A sent change counts until data fetched after it holds it (as entries do: models/useWaiting).
+  const ops = outbox.filter(
+    i =>
+      i.op === 'project' &&
+      i.state !== 'refused' &&
+      i.state !== 'clash' &&
+      !(i.sentAt && i.sentAt <= fetchedAt),
+  );
+  if (!ops.length) return data;
+  let items: ShownProject[] = data.items;
+  for (const i of ops) items = apply(items, i.project!, data.today);
+  const totals = new Map<string, ProjectTotals>();
+  for (const p of items) {
+    const t = totals.get(p.currency) ?? { currency: p.currency, out: 0, earnedMonth: 0 };
+    if (!p.closedOn) t.out += p.balance;
+    t.earnedMonth += p.earnedMonth;
+    totals.set(p.currency, t);
+  }
+  return { ...data, items, totals: [...totals.values()] };
+}
+
+/** The projects every screen shows: the server's list with the phone's waiting changes on top. */
+export function useProjects() {
+  const q = useQuery(projectQueries.list());
+  const items = outboxItems.value;
+  const data = useMemo(
+    () => q.data && withWaitingProjects(q.data, items, q.dataUpdatedAt),
+    [q.data, items, q.dataUpdatedAt],
+  );
+  return { ...q, data };
 }

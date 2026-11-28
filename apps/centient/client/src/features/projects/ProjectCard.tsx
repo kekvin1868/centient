@@ -3,7 +3,7 @@
 // REQUESTED stamp (CLOSING when it is all of it) and what stays vs what comes back (U5). The list and the
 // project's page draw the same card.
 import { formatMoney } from '../../lib/format';
-import { roundChip, type Project } from '../../models/project';
+import { roundChip, type ShownProject } from '../../models/project';
 
 const CHIP = {
   due: 'bg-raised-2 text-ink',
@@ -34,7 +34,7 @@ export function RoundBar({ days, lit, late }: { days: number; lit: number; late:
   );
 }
 
-export function ProjectCard({ p, onOpen }: { p: Project; onOpen?: () => void }) {
+export function ProjectCard({ p, onOpen }: { p: ShownProject; onOpen?: () => void }) {
   const r = p.current;
   const chip = roundChip(p);
   const wd = r?.withdrawal;
@@ -42,7 +42,14 @@ export function ProjectCard({ p, onOpen }: { p: Project; onOpen?: () => void }) 
   const body = (
     <>
       <span className="flex items-baseline justify-between gap-2">
-        <span className="truncate text-[17px]">{p.name}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-[17px]">{p.name}</span>
+          {p.waiting && (
+            <span className="shrink-0 text-[12px] text-muted" title="Waiting to be sent">
+              ⏳ WAITING
+            </span>
+          )}
+        </span>
         <span className="money tabular-nums">{formatMoney(p.balance, p.currency)}</span>
       </span>
       {wd && (

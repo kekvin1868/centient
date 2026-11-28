@@ -5,8 +5,7 @@ import { Block, Button } from 'konsta/react';
 import { useState } from 'react';
 import { formatMoney } from '../../lib/format';
 import { dayWords, jakartaToday } from '../../models/dates';
-import { persist } from '../../models/query';
-import { bpOf, dueOf, expectedOf, payAccounts, projectApi } from '../../models/project';
+import { bpOf, dueOf, expectedOf, payAccounts, projectQueue } from '../../models/project';
 import { AmountField } from '../../ui/AmountField';
 import { DateRow, InputRow, PickerRow } from '../../ui/Fields';
 import { Group } from '../../ui/List';
@@ -61,10 +60,10 @@ export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () 
               ? "The start day can't be after today"
               : null;
 
-  const save = async () => {
+  const save = () => {
     if (error) return;
-    const ok = await persist(() =>
-      projectApi.create({
+    projectQueue.create(
+      {
         id,
         name: name.trim(),
         amount: amount!,
@@ -74,9 +73,10 @@ export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () 
         mode,
         paysIntoId: into!,
         startedOn: started,
-      }),
+      },
+      currency,
     );
-    if (ok) onClose();
+    onClose();
   };
 
   const options = accounts.map(a => ({ value: a.id, label: a.name }));

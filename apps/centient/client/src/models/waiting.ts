@@ -44,6 +44,8 @@ export type Overlay = {
   problems: number;
   /** Card statements the server refused ("Enter statement"): listed under Not sent, with their reason. */
   statements: OutboxItem[];
+  /** Project changes the server refused (New project, PAID, Withdraw): listed under Not sent. */
+  projects: OutboxItem[];
   /** Each account's waiting money moves by day (YYYY-MM-DD): a card's bill counts them (models/recurring). */
   moves: Move[];
 };
@@ -220,6 +222,7 @@ export function overlay(items: OutboxItem[], cat: Catalog): Overlay {
     count: 0,
     problems: 0,
     statements: [],
+    projects: [],
     moves: [],
   };
   if (!cat.accounts.length) return out;
@@ -233,6 +236,26 @@ export function overlay(items: OutboxItem[], cat: Catalog): Overlay {
         out.problems++;
         out.statements.push(i);
       } else if (i.state !== 'sent') out.count++;
+      continue;
+    }
+    // A project change: no entry row here (the Projects tab shows it), but its money counts at once.
+    if (i.op === 'project') {
+      if (i.state === 'refused' || i.state === 'clash') {
+        out.problems++;
+        out.projects.push(i);
+        continue;
+      }
+      if (i.state !== 'sent') out.count++;
+      for (const [id, amount] of Object.entries(i.project!.moves)) {
+        add(out.accounts, id, amount);
+        const main = cat.accounts.find(a => a.id === id)?.default_envelope_id;
+        if (main) add(out.envelopes, main, amount);
+        out.moves.push({
+          accountId: id,
+          day: new Date(i.at + 7 * 3600e3).toISOString().slice(0, 10),
+          amount,
+        });
+      }
       continue;
     }
     byEntry.set(i.entryId, [...(byEntry.get(i.entryId) ?? []), i]);

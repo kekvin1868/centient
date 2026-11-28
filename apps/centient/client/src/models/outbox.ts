@@ -20,12 +20,50 @@ export type SavedEntry = Omit<EntryItem, 'people'> & { people?: EntryItem['peopl
 /** What quick add learns from an entry: the word typed and the merchant it was read as. */
 export type Learn = { rawMerchant?: string; suggestedMerchant?: string };
 export type OutboxState = 'waiting' | 'sending' | 'sent' | 'refused' | 'clash';
+/**
+ * A project change (slice-earnings, follow-up F2): sent to /api/projects in order. `moves` is what it does to each
+ * account's balance, worked out on the phone when it was queued (the PAID sheet's own numbers), so balances show it
+ * at once; `label` names it under Not sent.
+ */
+export type ProjectOp = { label: string; moves: Record<string, number> } & (
+  | {
+      kind: 'create';
+      /** The new project's currency (its pays-into account's), for the card before the server has it. */
+      currency: string;
+      json: {
+        id: string;
+        name: string;
+        amount: number;
+        fromAccountId: string | null;
+        ratePct: number;
+        roundDays: number;
+        mode: 'RECURRING' | 'FIXED';
+        paysIntoId: string;
+        startedOn: string;
+      };
+    }
+  | {
+      kind: 'paid';
+      projectId: string;
+      json: {
+        id: string;
+        paidOn: string;
+        share: number;
+        paysIntoId: string;
+        topUp: { amount: number; fromAccountId: string } | null;
+      };
+    }
+  | { kind: 'withdraw'; projectId: string; amount: number }
+  | { kind: 'cancelWithdraw'; projectId: string }
+);
 export type OutboxItem = {
   /** The ticket this save carries. A new one whenever the item's content changes. */
   key: string;
   /** The entry it is about. For a new entry the phone makes it. */
   entryId: string;
-  op: 'create' | 'edit' | 'remove' | 'statement';
+  op: 'create' | 'edit' | 'remove' | 'statement' | 'project';
+  /** A project change (op 'project'). `entryId` is `project:<what>:<id>`. */
+  project?: ProjectOp;
   command?: Command;
   learn?: Learn;
   /**
@@ -290,6 +328,24 @@ export function createOutbox(d: OutboxDeps) {
       void flush();
     },
 
+    /**
+     * Queues a project change. A withdraw (or its cancel) still waiting for the same project is replaced; a new
+     * project and each PAID are their own items, sent in the order they were made.
+     */
+    project(op: ProjectOp) {
+      const entryId =
+        op.kind === 'create'
+          ? `project:create:${op.json.id}`
+          : op.kind === 'paid'
+            ? `project:paid:${op.json.id}`
+            : `project:withdraw:${op.projectId}`;
+      const prev =
+        op.kind === 'withdraw' || op.kind === 'cancelWithdraw' ? last(entryId) : undefined;
+      if (prev) patch(prev.key, { ...fresh(), project: op });
+      else set([...items, { ...fresh(), entryId, op: 'project', project: op, at: d.now() }]);
+      void flush();
+    },
+
     /** Queues an edit. `entry` is the entry as the screen shows it (the server's, or a waiting one). */
     edit(entry: SavedEntry, command: Command, paybacks?: PaybackMode) {
       fold(entry.id, { op: 'edit', command, paybacks }, entry);
@@ -359,6 +415,19 @@ async function send(i: OutboxItem): Promise<{ version?: number }> {
         headers(i),
       ),
     );
+    return {};
+  }
+  if (i.op === 'project') {
+    const p = i.project!;
+    const one = client.api.projects[':id'];
+    if (p.kind === 'create') await call(client.api.projects.$post({ json: p.json }, headers(i)));
+    else if (p.kind === 'paid')
+      await call(one.paid.$post({ param: { id: p.projectId }, json: p.json }, headers(i)));
+    else if (p.kind === 'withdraw')
+      await call(
+        one.withdraw.$put({ param: { id: p.projectId }, json: { amount: p.amount } }, headers(i)),
+      );
+    else await call(one.withdraw.$delete({ param: { id: p.projectId } }, headers(i)));
     return {};
   }
   if (i.op === 'create' && i.interest) {

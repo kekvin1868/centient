@@ -3,8 +3,7 @@
 import { Block, Button } from 'konsta/react';
 import { useState } from 'react';
 import { formatMoney } from '../../lib/format';
-import { persist } from '../../models/query';
-import { dayShort, projectApi, type Project } from '../../models/project';
+import { dayShort, projectQueue, type Project } from '../../models/project';
 import { AmountField } from '../../ui/AmountField';
 import { Group } from '../../ui/List';
 import { Sheet } from '../../ui/Sheet';
@@ -29,11 +28,14 @@ export function WithdrawSheet({
       ? 'More than the project holds'
       : null;
 
-  const save = async () => {
-    if (!error && (await persist(() => projectApi.withdraw(p.id, amount)))) onClose();
+  const save = () => {
+    if (error) return;
+    projectQueue.withdraw(p, amount);
+    onClose();
   };
-  const cancel = async () => {
-    if (await persist(() => projectApi.cancelWithdraw(p.id))) onClose();
+  const cancel = () => {
+    projectQueue.cancelWithdraw(p);
+    onClose();
   };
 
   return (

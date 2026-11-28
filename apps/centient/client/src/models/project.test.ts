@@ -36,3 +36,64 @@ describe('project cards', () => {
     expect(closed.map(p => p.id)).toEqual(['gone']);
   });
 });
+
+describe('waiting project changes on the list', () => {
+  it('a new project, its withdraw and PAID show as the server will make them', async () => {
+    const { withWaitingProjects } = await import('./project');
+    const item = (project: object, n: number) =>
+      ({
+        key: `k${n}`,
+        entryId: `e${n}`,
+        op: 'project',
+        project,
+        at: n,
+        state: 'waiting',
+      }) as never;
+    const list = { today: '2026-11-24', items: [], totals: [] };
+    const shown = withWaitingProjects(
+      list,
+      [
+        item(
+          {
+            kind: 'create',
+            currency: 'IDR',
+            json: {
+              id: 'p1',
+              name: 'P1',
+              amount: 5_000_000,
+              fromAccountId: null,
+              ratePct: 5,
+              roundDays: 14,
+              mode: 'RECURRING',
+              paysIntoId: 'bca',
+              startedOn: '2026-11-10',
+            },
+          },
+          1,
+        ),
+        item({ kind: 'withdraw', projectId: 'p1', amount: 2_500_000 }, 2),
+        item(
+          {
+            kind: 'paid',
+            projectId: 'p1',
+            json: { id: 's', paidOn: '2026-11-24', share: 250_000, paysIntoId: 'bca', topUp: null },
+          },
+          3,
+        ),
+      ],
+      0,
+    );
+    const [p] = shown.items;
+    expect(p).toMatchObject({ waiting: true, local: true, balance: 2_500_000, earned: 250_000 });
+    expect(p.current).toMatchObject({
+      no: 2,
+      startsOn: '2026-11-24',
+      dueOn: '2026-12-08',
+      principal: 2_500_000,
+      expected: 125_000,
+      withdrawal: null,
+    });
+    expect(p.rounds[1]).toMatchObject({ no: 1, share: 250_000, withdrawn: 2_500_000 });
+    expect(shown.totals).toEqual([{ currency: 'IDR', out: 2_500_000, earnedMonth: 250_000 }]);
+  });
+});

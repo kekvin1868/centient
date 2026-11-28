@@ -33,6 +33,8 @@ const balances = async () =>
       }[]
     ).map(a => [a.name, a.balance]),
   );
+/** A saved balance once the phone has sent what waits (sheets queue their save, models/outbox). */
+const settled = (name: string) => expect.poll(async () => (await balances())[name]);
 const card = (name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) });
 
 test('add a project already running: no transfer, kept off Home and Money', async () => {
@@ -56,6 +58,8 @@ test('add a project already running: no transfer, kept off Home and Money', asyn
   await expect(card('Project 1')).toContainText('DAY 1/14');
   await expect(card('Project 1')).toContainText('~+Rp250.000');
   // Already running = an opening balance on the project; Main Account untouched, Home's total too.
+  await expect(page.getByText('⏳ WAITING')).toHaveCount(0);
+  await settled('Project 1').toBe(5_000_000);
   expect((await balances())['Main Account']).toBe(20_000_000);
   await tab('Home').tap();
   await expect(page.getByRole('region', { name: 'Your money' })).toContainText('Rp20.000.000');
@@ -90,9 +94,8 @@ test('PAID with the withdraw paid out and a top up for the next round', async ()
   await paid.getByRole('button', { name: 'PAID', exact: true }).tap();
   await expect(paid).toBeHidden();
 
-  const b = await balances();
-  expect(b['Main Account']).toBe(20_000_000 + 250_000 + 2_500_000 - 1_000_000);
-  expect(b['Project 1']).toBe(3_500_000);
+  await settled('Main Account').toBe(20_000_000 + 250_000 + 2_500_000 - 1_000_000);
+  expect((await balances())['Project 1']).toBe(3_500_000);
   const screen = page.getByRole('main');
   await expect(screen.getByText('REQUESTED')).toHaveCount(0);
   await expect(screen.getByText('~+Rp175.000').first()).toBeVisible();
@@ -104,9 +107,8 @@ test('take back the last payout', async () => {
   await page.getByRole('button', { name: 'Take back the last payout' }).tap();
   await page.getByRole('button', { name: 'TAKE BACK', exact: true }).tap();
   await expect(page.getByRole('button', { name: 'Take back the last payout' })).toHaveCount(0);
-  const b = await balances();
-  expect(b['Main Account']).toBe(20_000_000);
-  expect(b['Project 1']).toBe(5_000_000);
+  await settled('Main Account').toBe(20_000_000);
+  expect((await balances())['Project 1']).toBe(5_000_000);
   // The ask is back on the open round.
   await expect(page.getByRole('main').getByText('REQUESTED')).toBeVisible();
 
@@ -115,7 +117,7 @@ test('take back the last payout', async () => {
   const again = sheet('Paid · Round 1');
   await again.getByRole('button', { name: 'PAID', exact: true }).tap();
   await expect(again).toBeHidden();
-  expect((await balances())['Project 1']).toBe(2_500_000);
+  await settled('Project 1').toBe(2_500_000);
 });
 
 test('edit terms: a new % re-prices this round', async () => {
@@ -165,4 +167,35 @@ test("Home's PAYOUTS box shows a late payout and opens Projects", async () => {
   await box.tap();
   await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
   await expect(card('Project 2')).toContainText('2 DAYS LATE');
+});
+
+test('offline: PAID and a new project show at once and are sent when the signal is back', async () => {
+  await tab('Projects').tap();
+  await page.context().setOffline(true);
+  await card('Project 2').tap();
+  await page.getByRole('button', { name: 'PAID', exact: true }).tap();
+  const paid = sheet('Paid · Round 1');
+  await paid.getByRole('button', { name: 'PAID', exact: true }).tap();
+  await expect(paid).toBeHidden();
+  // Shown at once: the next round, marked waiting; take back waits for the server.
+  await expect(page.getByText('⏳ WAITING').first()).toBeVisible();
+  await expect(page.getByRole('main').getByText('Round 2')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Take back the last payout' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Back to Projects' }).tap();
+  await page.getByRole('button', { name: '+ New project' }).tap();
+  const form = sheet('New project');
+  await form.getByRole('button', { name: /ALREADY RUNNING/ }).tap();
+  await form.getByLabel('Name').fill('Project 3');
+  await form.getByRole('textbox', { name: 'In the project now' }).fill('4500000');
+  await form.getByLabel('Expected % a round').fill('3');
+  await form.getByRole('button', { name: 'ADD PROJECT' }).tap();
+  await expect(card('Project 3')).toContainText('⏳ WAITING');
+
+  await page.context().setOffline(false);
+  await expect(page.getByText('⏳ WAITING')).toHaveCount(0, { timeout: 15_000 });
+  await settled('Project 3').toBe(4_500_000);
+  const list = await (await page.request.get('/api/projects')).json();
+  const p2 = list.items.find((p: { name: string }) => p.name === 'Project 2');
+  expect(p2.current.no).toBe(2);
 });

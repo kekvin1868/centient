@@ -22,6 +22,7 @@ export const NOTHING: Overlay = {
   count: 0,
   problems: 0,
   statements: [],
+  projects: [],
   moves: [],
 };
 

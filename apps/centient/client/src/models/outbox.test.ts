@@ -401,3 +401,63 @@ describe('card statements', () => {
     expect(box.items()).toEqual([]);
   });
 });
+
+describe('project changes (slice-earnings F2)', () => {
+  const create = {
+    kind: 'create' as const,
+    label: 'New project P1',
+    currency: 'IDR',
+    moves: { bca: -5_000_000, p1: 5_000_000 },
+    json: {
+      id: 'p1',
+      name: 'P1',
+      amount: 5_000_000,
+      fromAccountId: 'bca',
+      ratePct: 5,
+      roundDays: 14,
+      mode: 'RECURRING' as const,
+      paysIntoId: 'bca',
+      startedOn: '2026-11-10',
+    },
+  };
+
+  it('offline: kept in order; a withdraw asked again replaces the waiting one; money counts at once', async () => {
+    const { box, state } = setup({ online: false });
+    box.project(create);
+    box.project({ kind: 'withdraw', label: 'w', projectId: 'p1', amount: 1, moves: {} });
+    box.project({ kind: 'withdraw', label: 'w', projectId: 'p1', amount: 2, moves: {} });
+    expect(state()).toEqual([
+      'project:project:create:p1:waiting',
+      'project:project:withdraw:p1:waiting',
+    ]);
+    const { overlay } = await import('./waiting');
+    const o = overlay(box.items(), {
+      accounts: [{ id: 'bca', default_envelope_id: 'bca:main' }],
+      envelopes: [],
+      categories: [],
+    } as never);
+    expect(o).toMatchObject({ count: 2, problems: 0, entries: [] });
+    expect(o.accounts).toEqual({ bca: -5_000_000, p1: 5_000_000 });
+    expect(o.envelopes).toEqual({ 'bca:main': -5_000_000 });
+  });
+
+  it('a refused one waits under Not sent; Send again tries it once more', async () => {
+    const { box, world } = setup();
+    world.answers.push(refusal('PROJECT_ACCOUNT', 'Pays into must be one of your accounts'));
+    box.project(create);
+    await box.idle();
+    const { overlay } = await import('./waiting');
+    const o = overlay(box.items(), {
+      accounts: [{ id: 'bca' }],
+      envelopes: [],
+      categories: [],
+    } as never);
+    expect(o).toMatchObject({ problems: 1, count: 0 });
+    expect(o.accounts).toEqual({});
+    expect(o.projects.map(i => i.reason)).toEqual(['Pays into must be one of your accounts']);
+    box.resend('project:create:p1');
+    await box.idle();
+    expect(world.sent).toHaveLength(2);
+    expect(box.items()).toEqual([]);
+  });
+});

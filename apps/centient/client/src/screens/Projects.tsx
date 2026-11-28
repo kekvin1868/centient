@@ -1,7 +1,6 @@
 // Projects tab (slice-earnings): money in other people's projects that pays a share each round. The list (UI round
 // U1): OUT (money in projects) + EARNED this month, then a card per project; closed ones folded at the bottom. A
 // card opens its page (U2): the same card, PAID · WITHDRAW · TOP UP keys, then the rounds, newest first.
-import { useQuery } from '@tanstack/react-query';
 import { Block, Button } from 'konsta/react';
 import { useState } from 'react';
 import { EditProjectSheet } from '../features/projects/EditProjectSheet';
@@ -19,9 +18,9 @@ import { persist } from '../models/query';
 import {
   dayShort,
   projectApi,
-  projectQueries,
   sortProjects,
-  type Project,
+  type ShownProject,
+  useProjects,
 } from '../models/project';
 import { ConfirmSheet } from '../ui/ConfirmSheet';
 
@@ -63,7 +62,7 @@ function Key({
   );
 }
 
-function ProjectPage({ p, back }: { p: Project; back: Back }) {
+function ProjectPage({ p, back }: { p: ShownProject; back: Back }) {
   const [sheet, setSheet] = useState<'paid' | 'withdraw' | 'undo' | 'history' | 'edit' | null>(
     null,
   );
@@ -93,13 +92,19 @@ function ProjectPage({ p, back }: { p: Project; back: Back }) {
           </>
         )}
       </div>
-      <button
-        type="button"
-        className="mx-4 mt-3 min-h-9 text-[14px] text-muted underline active:opacity-60"
-        onClick={() => setSheet('edit')}
-      >
-        Edit terms ›
-      </button>
+      {p.local ? (
+        <p className="mx-4 mt-3 text-[13px] text-muted">
+          Waiting to be sent: edit, past rounds and take back open once it is saved.
+        </p>
+      ) : (
+        <button
+          type="button"
+          className="mx-4 mt-3 min-h-9 text-[14px] text-muted underline active:opacity-60"
+          onClick={() => setSheet('edit')}
+        >
+          Edit terms ›
+        </button>
+      )}
       <EditProjectSheet
         key={`edit:${sheet === 'edit'}`}
         p={p}
@@ -137,11 +142,13 @@ function ProjectPage({ p, back }: { p: Project; back: Back }) {
           </li>
         ))}
       </ul>
-      <Block>
-        <Button large rounded tonal onClick={() => setSheet('history')}>
-          + Add past round
-        </Button>
-      </Block>
+      {!p.local && (
+        <Block>
+          <Button large rounded tonal onClick={() => setSheet('history')}>
+            + Add past round
+          </Button>
+        </Block>
+      )}
       <HistorySheet
         key={`history:${sheet === 'history'}`}
         p={p}
@@ -158,7 +165,7 @@ function ProjectPage({ p, back }: { p: Project; back: Back }) {
         }}
         onCancel={() => setDropping(null)}
       />
-      {lastPaid && (
+      {lastPaid && !p.waiting && (
         <Block>
           <Button large rounded tonal onClick={() => setSheet('undo')}>
             Take back the last payout
@@ -195,7 +202,7 @@ function ProjectPage({ p, back }: { p: Project; back: Back }) {
 }
 
 export function Projects() {
-  const { data } = useQuery(projectQueries.list());
+  const { data } = useProjects();
   const [id, open, back] = useSubPage<string>();
   const [adding, setAdding] = useState(false);
   const [showClosed, setShowClosed] = useState(false);

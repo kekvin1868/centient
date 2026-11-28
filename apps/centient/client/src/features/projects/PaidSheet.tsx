@@ -6,13 +6,12 @@ import { Block, Button } from 'konsta/react';
 import { useState, type ReactNode } from 'react';
 import { formatMoney } from '../../lib/format';
 import { jakartaToday } from '../../models/dates';
-import { persist } from '../../models/query';
 import {
   bpOf,
   dayShort,
   payAccounts,
   payoutOf,
-  projectApi,
+  projectQueue,
   type Project,
 } from '../../models/project';
 import { AmountField } from '../../ui/AmountField';
@@ -116,17 +115,20 @@ export function PaidSheet({
             ? 'Enter the top up'
             : null;
 
-  const save = async () => {
-    const ok = await persist(() =>
-      projectApi.paid(p.id, {
+  const save = () => {
+    if (error) return;
+    projectQueue.paid(
+      p,
+      {
         id: entryId,
         paidOn: on,
         share: share ?? 0,
         paysIntoId: into,
         topUp: out.topUp ? { amount: out.topUp, fromAccountId: topFrom } : null,
-      }),
+      },
+      out,
     );
-    if (ok) onClose();
+    onClose();
   };
 
   const chips: { key: typeof topPick; label: string }[] = [
