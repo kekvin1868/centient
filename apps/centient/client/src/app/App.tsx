@@ -25,11 +25,11 @@ const LockScreen = lazy(() =>
 const FirstRun = lazy(() => import('../screens/FirstRun').then(m => ({ default: m.FirstRun })));
 const loadMoney = () => import('../screens/Money');
 const loadBills = () => import('../screens/Bills');
-const loadInsights = () => import('../screens/Insights');
+const loadProjects = () => import('../screens/Projects');
 const loadMenu = () => import('../screens/Menu');
 const Money = lazy(() => loadMoney().then(m => ({ default: m.Money })));
 const Bills = lazy(() => loadBills().then(m => ({ default: m.Bills })));
-const Insights = lazy(() => loadInsights().then(m => ({ default: m.Insights })));
+const Projects = lazy(() => loadProjects().then(m => ({ default: m.Projects })));
 const Menu = lazy(() => loadMenu().then(m => ({ default: m.Menu })));
 const whenIdle = (fn: () => void) =>
   'requestIdleCallback' in window ? requestIdleCallback(fn) : setTimeout(fn, 1500);
@@ -55,7 +55,7 @@ export function App() {
         void Promise.all([
           loadMoney(),
           loadBills(),
-          loadInsights(),
+          loadProjects(),
           loadMenu(),
           waitingLib(),
           // Home's tap-only sheets (ui/lazySheet): ready before the first tap.
@@ -88,11 +88,15 @@ export function App() {
           <div key={screen} className={fx ? `fx-in-${fx}` : ''}>
             <Suspense fallback={null}>
               {screen === 'home' && (
-                <Home onGoMoney={() => setScreen('money')} onGoBills={() => setScreen('bills')} />
+                <Home
+                  onGoMoney={() => setScreen('money')}
+                  onGoBills={() => setScreen('bills')}
+                  onGoProjects={() => setScreen('projects')}
+                />
               )}
               {screen === 'money' && <Money onShowAccount={() => setScreen('home')} />}
               {screen === 'bills' && <Bills />}
-              {screen === 'insights' && <Insights />}
+              {screen === 'projects' && <Projects />}
               {screen === 'menu' && <Menu />}
             </Suspense>
           </div>

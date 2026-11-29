@@ -24,7 +24,7 @@ import {
 import { SavingsBars } from '../features/insights/SavingsBars';
 import { PeriodBar, type Kind } from '../features/insights/PeriodBar';
 import { waiting } from '../models/useWaiting';
-import { Page } from '../layouts/Page';
+import { Page, type Back } from '../layouts/Page';
 import { budgetQueries } from '../models/budget';
 import { reportQueries, type Insights as InsightsData } from '../models/report';
 import { formatMoney } from '../lib/format';
@@ -50,7 +50,8 @@ function Heading({ children, help }: { children: string; help?: ReactNode }) {
     </div>
   );
 }
-export function Insights() {
+/** Insights lives in the Menu (slice-earnings gave its tab seat to Projects): `back` returns there. */
+export function Insights({ back }: { back?: Back } = {}) {
   const [kind, setKind] = useState<Kind>('cycle');
   const [date, setDate] = useState<string | undefined>();
   const [currency, setCurrency] = useState<string | undefined>();
@@ -93,7 +94,7 @@ export function Insights() {
   );
   if (!data)
     return (
-      <Page title="Insights" action={help}>
+      <Page title="Insights" action={help} back={back}>
         <BudgetGuideSheet open={guide} onClose={() => setGuide(false)} />
       </Page>
     );
@@ -111,7 +112,7 @@ export function Insights() {
         .join(' · '),
     }));
   return (
-    <Page title="Insights" action={help}>
+    <Page title="Insights" action={help} back={back}>
       <PeriodBar
         kind={kind}
         span={data.period}

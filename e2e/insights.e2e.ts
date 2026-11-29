@@ -41,12 +41,17 @@ const monthOf = (back: number) => {
   };
 };
 const tab = (name: string) => page.getByRole('button', { name, exact: true });
+/** Insights lives in the Menu since slice-earnings (its tab seat went to Projects). */
+const openInsights = async () => {
+  await tab('Menu').tap();
+  await page.getByRole('option', { name: /^Insights/ }).tap();
+};
 const totals = () => page.getByRole('region', { name: 'Totals' });
 
-test('T4.29 five tabs: Home, Money, Bills, Insights, Menu', async () => {
+test('T4.29 five tabs: Home, Money, Bills, Projects, Menu; Insights in the Menu', async () => {
   const nav = page.getByRole('navigation', { name: 'Main' });
-  await expect(nav.getByRole('button')).toHaveText(['Home', 'Money', 'Bills', 'Insights', 'Menu']);
-  await tab('Insights').tap();
+  await expect(nav.getByRole('button')).toHaveText(['Home', 'Money', 'Bills', 'Projects', 'Menu']);
+  await openInsights();
   await expect(page.getByRole('heading', { name: 'Insights', level: 1 })).toBeVisible();
 });
 
@@ -132,7 +137,7 @@ test('T4.30, T4.37 totals, savings rate, the comparison and category bars', asyn
   ];
   expect((await api('/transactions', { commands })).ok()).toBe(true);
   await page.reload();
-  await tab('Insights').tap();
+  await openInsights();
 
   await expect(totals()).toContainText('Rp1.402.500');
   await expect(totals()).toContainText('Rp10.000.000');
@@ -245,7 +250,7 @@ test('T5.22 the trend, Daily average spendings, merchants and biggest expenses',
     (await page.request.put('/api/budgets', { data: { categoryId: food, limit: 2_000_000 } })).ok(),
   ).toBe(true);
   await page.reload();
-  await tab('Insights').tap();
+  await openInsights();
 
   await expect(page.getByRole('heading', { name: 'Daily spendings' })).toBeVisible();
   await expect(page.getByRole('figure', { name: 'Daily spendings' })).toBeVisible();
@@ -321,7 +326,7 @@ test('T5.37 a split with named people lists them by their current name, with a s
     (await page.request.patch(`/api/accounts/${andi.id}`, { data: { name: 'Obang' } })).ok(),
   ).toBe(true);
   await page.reload();
-  await tab('Insights').tap();
+  await openInsights();
   await page
     .getByRole('figure', { name: 'Spending by category' })
     .getByRole('button', { name: /Food & Drink/ })
@@ -345,7 +350,7 @@ test('T5.37 a split with named people lists them by their current name, with a s
       { method: 'DELETE' },
     );
   await page.reload();
-  await tab('Insights').tap();
+  await openInsights();
 });
 
 test('T5.36 a merchant row lists that merchant whatever the spelling; an entry opens', async () => {
@@ -446,7 +451,7 @@ test('T7.10, T7.11 CSV for this currency, then all currencies, through the share
     };
   });
   await page.reload();
-  await tab('Insights').tap();
+  await openInsights();
   await page.getByRole('button', { name: 'CSV', exact: true }).tap();
   const sheet = page.getByRole('dialog', {
     name: `Export CSV · ${monthOf(0).label.replace(/ cycle$/, '')}`,

@@ -31,10 +31,15 @@ export type NewAccount = Omit<
 > & { credit_limit?: number | null; statement_day?: number | null };
 
 // "Debit card" is stored as kind BANK + subtype DEBIT_CARD (migration 0007: the accounts table's kind CHECK
-// cannot change without a rebuild that D1's always-on foreign keys block). Only this file knows that.
-const KIND_SQL = "CASE WHEN subtype = 'DEBIT_CARD' THEN 'DEBIT_CARD' ELSE kind END";
+// cannot change without a rebuild that D1's always-on foreign keys block). A project (money in someone's project,
+// migration 0029) is kind IOU with a `projects` row: subtype's own CHECK allows only DEBIT_CARD. Only this file
+// knows that; everything else sees kind DEBIT_CARD / PROJECT.
+const KIND_SQL = `CASE WHEN subtype = 'DEBIT_CARD' THEN 'DEBIT_CARD'
+  WHEN EXISTS (SELECT 1 FROM projects p WHERE p.account_id = accounts.id) THEN 'PROJECT' ELSE kind END`;
 const storedKind = (kind: string) =>
-  kind === 'DEBIT_CARD' ? { kind: 'BANK', subtype: 'DEBIT_CARD' } : { kind, subtype: null };
+  kind === 'DEBIT_CARD'
+    ? { kind: 'BANK', subtype: 'DEBIT_CARD' }
+    : { kind: kind === 'PROJECT' ? 'IOU' : kind, subtype: null };
 
 /** Columns a PATCH may touch. Anything else in the request is ignored. */
 const PATCHABLE = [

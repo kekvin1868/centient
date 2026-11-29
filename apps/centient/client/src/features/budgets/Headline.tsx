@@ -57,7 +57,7 @@ function headOf(sel: string | null, bal: Balances, prices: Prices): Head {
     };
   }
   const { total, priced } = totalOf(bal.accounts, prices);
-  const n = bal.accounts.filter(a => !isCard(a.kind)).length;
+  const n = bal.accounts.filter(a => !isCard(a.kind) && a.kind !== 'PROJECT').length;
   return {
     label: `Your money${priced.size ? ' ≈' : ''}`,
     minor: total,

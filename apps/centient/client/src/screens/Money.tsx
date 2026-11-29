@@ -32,7 +32,10 @@ export function Money({ onShowAccount }: { onShowAccount: () => void }) {
   const [pay, setPay] = useState<{ tabId: string; mode: PayMode } | null>(null);
   if (!bal) return <Page title="Money" />;
   // A person's tab at exactly 0 is settled: no card. Their next bill brings it back.
-  const held = bal.accounts.filter(x => x.kind !== 'IOU' || x.balance !== 0);
+  // Projects live on their own tab.
+  const held = bal.accounts.filter(
+    x => x.kind !== 'PROJECT' && (x.kind !== 'IOU' || x.balance !== 0),
+  );
   const a = held.find(x => x.id === picked) ?? held.find(x => x.kind !== 'IOU') ?? held[0] ?? null;
   const pockets = a ? bal.envelopes.filter(e => e.account_id === a.id && !e.archived_at) : [];
   // Home has no IOU accounts, so an IOU pick stays on Money.

@@ -56,6 +56,8 @@ export function createAccountsService({ ws, now, repos, catalog }: ServiceDeps) 
    * account with entries or extra pockets can't switch between the two.
    */
   async function assertKindCanChange(row: Account, kind: string) {
+    if ((row.kind === 'PROJECT') !== (kind === 'PROJECT'))
+      throw new DomainError('KIND_LOCKED', 'A project keeps its type');
     if ((row.kind === 'IOU') !== (kind === 'IOU'))
       throw new DomainError('KIND_LOCKED', '"Friends owe you" accounts keep their type');
     if (isCard(row.kind) === isCard(kind)) return;

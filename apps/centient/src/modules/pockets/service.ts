@@ -48,7 +48,7 @@ export function createPocketsService({ ws, now, repos, catalog }: ServiceDeps) {
     }) {
       const c = await catalog.load();
       const account = c.account(i.accountId).row;
-      if (account.kind === 'IOU')
+      if (account.kind === 'IOU' || account.kind === 'PROJECT')
         throw new DomainError('IOU_POCKETS', 'What friends owe you has no pockets');
       // A card's balance is what is used of its limit: there is no money in it to set aside.
       if (isCard(account.kind))

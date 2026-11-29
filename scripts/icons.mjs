@@ -14,7 +14,6 @@ const NAMES = [
   'CaretDown',
   'Cardholder',
   'Cards',
-  'ChartBar',
   'ClockCountdown',
   'CreditCard',
   'CurrencyBtc',
@@ -26,6 +25,7 @@ const NAMES = [
   'Money',
   'PencilSimple',
   'Question',
+  'TrendUp',
   'Wallet',
 ];
 const WEIGHTS = ['bold', 'fill'];

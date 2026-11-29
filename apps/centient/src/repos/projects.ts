@@ -1,0 +1,238 @@
+// Projects (migration 0029): the terms of each project, its rounds and money asked back. SQL only; the rules live
+// in modules/projects/service.ts and domain/rounds.ts.
+import { accountInserts } from './accounts';
+import { all, uid } from './sql';
+
+export type ProjectRow = {
+  account_id: string;
+  name: string;
+  currency_code: string;
+  rate_bp: number;
+  round_days: number;
+  mode: 'RECURRING' | 'FIXED';
+  pays_into_id: string;
+  started_on: string;
+  closed_on: string | null;
+};
+export type RoundRow = {
+  id: string;
+  project_id: string;
+  starts_on: string;
+  principal: number;
+  expected: number;
+  paid_on: string | null;
+  share: number | null;
+  entry_ids: string | null;
+  history: number;
+};
+export type WithdrawalRow = {
+  id: string;
+  round_id: string;
+  amount: number;
+  requested_on: string;
+};
+export type NewRound = {
+  starts_on: string;
+  principal: number;
+  expected: number;
+  paid_on?: string | null;
+  share?: number | null;
+  history?: boolean;
+};
+
+export function projectsRepo(db: D1Database) {
+  const s = (sql: string, ...v: unknown[]) => db.prepare(sql).bind(...v);
+
+  const roundInsert = (ws: string, projectId: string, r: NewRound) =>
+    s(
+      `INSERT INTO project_rounds (id, workspace_id, project_id, starts_on, principal, expected, paid_on, share, history)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      uid(),
+      ws,
+      projectId,
+      r.starts_on,
+      r.principal,
+      r.expected,
+      r.paid_on ?? null,
+      r.share ?? null,
+      r.history ? 1 : 0,
+    );
+
+  return {
+    /** Every project of live accounts, oldest first, with all their rounds and open asks. */
+    async list(ws: string) {
+      const [projects, rounds, withdrawals] = await db.batch<unknown>([
+        s(
+          `SELECT p.account_id, a.name, a.currency_code, p.rate_bp, p.round_days, p.mode, p.pays_into_id,
+                  p.started_on, p.closed_on
+           FROM projects p JOIN accounts a ON a.id = p.account_id
+           WHERE p.workspace_id = ? AND a.deleted_at IS NULL ORDER BY a.rowid`,
+          ws,
+        ),
+        s(
+          'SELECT id, project_id, starts_on, principal, expected, paid_on, share, entry_ids, history FROM project_rounds WHERE workspace_id = ? ORDER BY starts_on, rowid',
+          ws,
+        ),
+        s(
+          'SELECT id, round_id, amount, requested_on FROM project_withdrawals WHERE workspace_id = ?',
+          ws,
+        ),
+      ]);
+      return {
+        projects: projects.results as ProjectRow[],
+        rounds: rounds.results as RoundRow[],
+        withdrawals: withdrawals.results as WithdrawalRow[],
+      };
+    },
+
+    /** Whether this account is already a project (a repeat of a create). */
+    async has(ws: string, accountId: string) {
+      const rows = await all<{ n: number }>(
+        db,
+        'SELECT 1 AS n FROM projects WHERE workspace_id = ? AND account_id = ?',
+        ws,
+        accountId,
+      );
+      return rows.length > 0;
+    },
+
+    /** The project's account (kind IOU + this row = PROJECT, with its Main pocket), its row and first round. */
+    createStatements(
+      ws: string,
+      p: Omit<ProjectRow, 'name' | 'currency_code' | 'closed_on'>,
+      first: NewRound,
+      account: { name: string; currency_code: string },
+    ) {
+      return [
+        ...accountInserts(db, ws, p.account_id, {
+          ...account,
+          kind: 'IOU',
+          provider: null,
+          due_day: null,
+        }),
+        s(
+          `INSERT INTO projects (account_id, workspace_id, rate_bp, round_days, mode, pays_into_id, started_on)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          p.account_id,
+          ws,
+          p.rate_bp,
+          p.round_days,
+          p.mode,
+          p.pays_into_id,
+          p.started_on,
+        ),
+        roundInsert(ws, p.account_id, first),
+      ];
+    },
+
+    /** Ends a round with its payout; then either the next round starts or the project closes. */
+    paidStatements(
+      ws: string,
+      round: RoundRow,
+      paid: { on: string; share: number; entryIds: string[] },
+      next: NewRound | null,
+    ) {
+      return [
+        s(
+          'UPDATE project_rounds SET paid_on = ?, share = ?, entry_ids = ? WHERE id = ? AND workspace_id = ?',
+          paid.on,
+          paid.share,
+          JSON.stringify(paid.entryIds),
+          round.id,
+          ws,
+        ),
+        next
+          ? roundInsert(ws, round.project_id, next)
+          : s(
+              'UPDATE projects SET closed_on = ? WHERE account_id = ? AND workspace_id = ?',
+              paid.on,
+              round.project_id,
+              ws,
+            ),
+      ];
+    },
+
+    /** Takes a payout back: the round it opened goes, the paid round is open again, the project reopens. */
+    unpaidStatements(ws: string, paid: RoundRow, opened: RoundRow | null) {
+      return [
+        ...(opened
+          ? [s('DELETE FROM project_rounds WHERE id = ? AND workspace_id = ?', opened.id, ws)]
+          : []),
+        s(
+          'UPDATE project_rounds SET paid_on = NULL, share = NULL, entry_ids = NULL WHERE id = ? AND workspace_id = ?',
+          paid.id,
+          ws,
+        ),
+        s(
+          'UPDATE projects SET closed_on = NULL WHERE account_id = ? AND workspace_id = ?',
+          paid.project_id,
+          ws,
+        ),
+      ];
+    },
+
+    /** A past round typed in for the record (no entry). */
+    historyStatement(ws: string, projectId: string, r: NewRound) {
+      return roundInsert(ws, projectId, { ...r, history: true });
+    },
+
+    deleteRound(ws: string, roundId: string) {
+      return s(
+        'DELETE FROM project_rounds WHERE id = ? AND workspace_id = ? AND history = 1',
+        roundId,
+        ws,
+      ).run();
+    },
+
+    /** Changes the terms; null fields stay. */
+    update(
+      ws: string,
+      projectId: string,
+      t: { rate_bp?: number; round_days?: number; mode?: string; pays_into_id?: string },
+    ) {
+      return s(
+        `UPDATE projects SET rate_bp = COALESCE(?, rate_bp), round_days = COALESCE(?, round_days),
+           mode = COALESCE(?, mode), pays_into_id = COALESCE(?, pays_into_id)
+         WHERE account_id = ? AND workspace_id = ?`,
+        t.rate_bp ?? null,
+        t.round_days ?? null,
+        t.mode ?? null,
+        t.pays_into_id ?? null,
+        projectId,
+        ws,
+      ).run();
+    },
+
+    /** The open round's money and expected share follow new terms or a changed amount. */
+    setRound(ws: string, roundId: string, principal: number, expected: number) {
+      return s(
+        'UPDATE project_rounds SET principal = ?, expected = ? WHERE id = ? AND workspace_id = ?',
+        principal,
+        expected,
+        roundId,
+        ws,
+      ).run();
+    },
+
+    /** Asks money back this round (again = replaced). */
+    withdraw(ws: string, roundId: string, amount: number, on: string) {
+      return s(
+        `INSERT INTO project_withdrawals (id, workspace_id, round_id, amount, requested_on) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (round_id) DO UPDATE SET amount = excluded.amount, requested_on = excluded.requested_on`,
+        uid(),
+        ws,
+        roundId,
+        amount,
+        on,
+      ).run();
+    },
+
+    cancelWithdraw(ws: string, roundId: string) {
+      return s(
+        'DELETE FROM project_withdrawals WHERE round_id = ? AND workspace_id = ?',
+        roundId,
+        ws,
+      ).run();
+    },
+  };
+}

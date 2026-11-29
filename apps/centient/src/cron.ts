@@ -3,7 +3,7 @@
 // middleware/init.ts for a request, this is where bindings are read and services are built, once per workspace.
 import type { Env } from './context';
 import { addDays, jakartaToday } from './domain/cycle';
-import { dueNotes, REMIND_DAYS_AHEAD } from './domain/reminders';
+import { dueNotes, payoutNotes, REMIND_DAYS_AHEAD } from './domain/reminders';
 import { createCatalog } from './lib/catalog';
 import { createRepos, createServices } from './middleware/init';
 import { createInstallmentsService } from './modules/installments/service';
@@ -40,15 +40,19 @@ export async function remindDue(
       fetch,
       sender,
     });
-    const [list, { accounts }] = await Promise.all([
+    const [list, { accounts }, projects] = await Promise.all([
       services.recurring.list(),
       services.workspace.catalog(),
+      services.projects.list(),
     ]);
     const cards = list.cards.map(c => {
       const account = accounts.find(a => a.id === c.accountId);
       return { ...c, name: account?.name ?? 'Card', currency: account?.currency_code ?? 'IDR' };
     });
-    for (const note of dueNotes(list.items, cards, today, addDays(today, REMIND_DAYS_AHEAD))) {
+    for (const note of [
+      ...dueNotes(list.items, cards, today, addDays(today, REMIND_DAYS_AHEAD)),
+      ...payoutNotes(projects.items, today),
+    ]) {
       const gone = await sender.send(subscriptions, { ...note, url: '/' });
       await repos.push.forget(gone);
       sent += subscriptions.length - gone.length;

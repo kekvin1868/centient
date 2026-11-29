@@ -29,8 +29,9 @@ export const hiddenEntries = signal<ReadonlySet<string>>(new Set());
 
 export const active = <T extends { archived_at: string | null }>(rows: T[]) =>
   rows.filter(r => !r.archived_at);
-/** Accounts you pay from or into: everything except "Friends owe you". */
-export const everyday = () => active(catalog.value.accounts).filter(a => a.kind !== 'IOU');
+/** Accounts you pay from or into: everything except "Friends owe you" and projects (their own tab). */
+export const everyday = () =>
+  active(catalog.value.accounts).filter(a => a.kind !== 'IOU' && a.kind !== 'PROJECT');
 /** A person on a split bill that is still waiting to be sent, with no tab on the server yet (models/waiting). */
 export const isStandIn = (id: string | null | undefined) => Boolean(id?.startsWith('waiting:'));
 /** A row's name; a stand-in tab's name is read from its id (`waiting:IDR:Andi`). */

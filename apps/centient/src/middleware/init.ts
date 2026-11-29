@@ -13,6 +13,7 @@ import { createLedgerService } from '../modules/ledger/service';
 import { UNLOCK_COOKIE } from '../modules/lock/routes';
 import { createLockService } from '../modules/lock/service';
 import { createPocketsService } from '../modules/pockets/service';
+import { createProjectsService } from '../modules/projects/service';
 import { createSender, vapidOf, type Sender } from '../modules/push/sender';
 import { createPushService } from '../modules/push/service';
 import { createQuickaddService } from '../modules/quickadd/service';
@@ -30,6 +31,7 @@ import { inboxRepo } from '../repos/inbox';
 import { installmentsRepo } from '../repos/installments';
 import { lockRepo } from '../repos/lock';
 import { pricesRepo } from '../repos/prices';
+import { projectsRepo } from '../repos/projects';
 import { purgeRepo } from '../repos/purge';
 import { pushRepo } from '../repos/push';
 import { recurringRepo } from '../repos/recurring';
@@ -55,6 +57,7 @@ export function createRepos(db: D1Database, store?: FileStore) {
     purge: purgeRepo(db),
     push: pushRepo(db),
     installments: installmentsRepo(db),
+    projects: projectsRepo(db),
     files: filesRepo(db, store),
     reports: reportsRepo(db),
     tickets: ticketsRepo(db),
@@ -98,6 +101,7 @@ export function createServices(o: {
     quickadd: createQuickaddService({ ...base, ledger }),
     installments: createInstallmentsService({ ...base, ledger }),
     recurring: createRecurringService({ ...base, ledger }),
+    projects: createProjectsService({ ...base, ledger, accounts }),
     inbox: createInboxService({ ...base, ledger, accounts }),
     workspace: createWorkspaceService({ ...base, ledger, fetch: o.fetch, userId: o.user.id }),
     push: createPushService({ userId: o.user.id, repos: o.repos, sender: o.sender ?? null }),

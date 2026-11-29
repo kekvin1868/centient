@@ -14,6 +14,7 @@ import { installmentsRoutes } from './modules/installments/routes';
 import { ledgerRoutes } from './modules/ledger/routes';
 import { lockRoutes } from './modules/lock/routes';
 import { pocketsRoutes } from './modules/pockets/routes';
+import { projectsRoutes } from './modules/projects/routes';
 import { pushRoutes } from './modules/push/routes';
 import { quickaddRoutes } from './modules/quickadd/routes';
 import { recurringRoutes } from './modules/recurring/routes';
@@ -34,6 +35,7 @@ const routes = app
   .route('/api/budgets', budgetsRoutes)
   .route('/api/quickadd', quickaddRoutes)
   .route('/api/recurring', recurringRoutes)
+  .route('/api/projects', projectsRoutes)
   .route('/api/inbox', inboxRoutes)
   .route('/api/lock', lockRoutes)
   .route('/api/push', pushRoutes)

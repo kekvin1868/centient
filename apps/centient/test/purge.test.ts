@@ -83,6 +83,22 @@ async function filled(w: ReturnType<typeof world>, email: string) {
     type: 'image/png',
     bytes: new Uint8Array([1, 2, 3]).buffer,
   });
+  // A project with a withdraw asked and a past round (slice-earnings).
+  const project = await svc().projects.create({
+    name: 'Project 1',
+    amount: 1_000_000,
+    ratePct: 5,
+    roundDays: 14,
+    mode: 'RECURRING',
+    paysIntoId: bca.id,
+    startedOn: '2026-11-10',
+  });
+  await svc().projects.addHistory(project, {
+    startsOn: '2026-10-27',
+    paidOn: '2026-11-10',
+    share: 50_000,
+  });
+  await svc().projects.withdraw(project, { amount: 500_000 });
   const netflix = await svc().recurring.create({
     name: 'Netflix',
     accountId: bca.id,
