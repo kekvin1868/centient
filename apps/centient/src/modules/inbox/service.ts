@@ -415,14 +415,21 @@ export function createInboxService({
       await repos.inbox.updateStatement(ws, id, { status: 'DISMISSED' }).run();
     },
 
-    /** "Add all unmatched": every waiting item with no entry suggested (of one import when given) becomes an entry. */
+    /**
+     * "Add all unmatched": every waiting item with no entry suggested (of one import when given) becomes an entry.
+     * A top-up's paired banners are left for Yes / No: added one by one they would count as spending and income.
+     */
     async addAll(importId?: string) {
       let added = 0;
       // The list is capped, so keep going until nothing unmatched is left.
       for (;;) {
         const items = (await repos.inbox.review(ws, { importId, limit: REVIEW_LIMIT })).filter(
           i =>
-            !i.suggested && i.kind === 'TRANSACTION' && i.amount !== null && i.account_id !== null,
+            !i.suggested &&
+            !i.pair_id &&
+            i.kind === 'TRANSACTION' &&
+            i.amount !== null &&
+            i.account_id !== null,
         );
         if (!items.length) return added;
         added += await addItems(items);

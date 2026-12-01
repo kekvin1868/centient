@@ -190,6 +190,8 @@ describe('catching banners', () => {
     const items = (await svc().inbox.list()).items;
     expect(items.map(i => i.pairId)).toEqual([top.id, top.id, top.id].map(String));
 
+    // Add all leaves a pair alone: one by one it would be spending + income.
+    expect(await svc().inbox.addAll()).toBe(0);
     await svc().inbox.move(items[2].id);
     expect((await svc().inbox.list()).waiting).toBe(0);
     expect(await balance(bca)).toBe(490_000);

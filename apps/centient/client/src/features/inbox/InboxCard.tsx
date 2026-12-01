@@ -11,6 +11,8 @@ import { persist } from '../../models/query';
 import { WinButton } from '../../ui/WinButton';
 
 const select = 'min-w-0 flex-1 bg-transparent text-ink underline';
+/** How each app whose notifications are caught is written (the server keeps MYBCA / OVO). */
+export const APP_NAMES: Record<string, string> = { MYBCA: 'myBCA', OVO: 'OVO' };
 
 export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: InboxItem) => void }) {
   const cat = catalog.value;
@@ -50,6 +52,7 @@ export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: Inbox
           item.accountId && nameOf(cat.accounts, item.accountId),
           item.note,
           item.source === 'UPLOAD' && 'from a photo',
+          item.app && `from ${APP_NAMES[item.app] ?? item.app}`,
         ]
           .filter(Boolean)
           .join(' · ')}

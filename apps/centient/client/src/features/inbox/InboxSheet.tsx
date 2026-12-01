@@ -12,6 +12,7 @@ import { Sheet } from '../../ui/Sheet';
 import { showToast } from '../../ui/Toast';
 import { WinButton } from '../../ui/WinButton';
 import { InboxCard } from './InboxCard';
+import { MoveCard, movesOf } from './MoveCard';
 
 export function InboxSheet({
   open,
@@ -25,10 +26,16 @@ export function InboxSheet({
 }) {
   const { data } = useQuery({ ...inboxQueries.list(), enabled: open });
   const [undoing, setUndoing] = useState<InboxImport | null>(null);
-  // What "Add all" takes: payments with nothing missing that match no saved entry.
+  const moves = movesOf(data?.items ?? []);
+  // What "Add all" takes: payments with nothing missing that match no saved entry (a top-up's banners wait for Yes / No).
   const unmatched =
     data?.items.filter(
-      i => !i.suggested && i.kind === 'TRANSACTION' && i.amount !== null && i.accountId !== null,
+      i =>
+        !i.suggested &&
+        !i.pairId &&
+        i.kind === 'TRANSACTION' &&
+        i.amount !== null &&
+        i.accountId !== null,
     ).length ?? 0;
   const capped = data ? data.items.length < data.waiting : false;
 
@@ -58,9 +65,15 @@ export function InboxSheet({
               )}
             </Block>
             <ul className="flex flex-col gap-2 px-4" aria-label="Waiting for review">
-              {data.items.map(item => (
-                <InboxCard key={`inbox:${item.id}`} item={item} onEdit={onEdit} />
-              ))}
+              {data.items.map(item => {
+                const move = moves.get(item.pairId ?? '');
+                if (!move)
+                  return <InboxCard key={`inbox:${item.id}`} item={item} onEdit={onEdit} />;
+                // A top-up shows once, where its first banner sits.
+                return item.id === data.items.find(i => i.pairId === item.pairId)?.id ? (
+                  <MoveCard key={`move:${item.pairId}`} {...move} />
+                ) : null;
+              })}
             </ul>
             {data.imports.length > 0 && (
               <Group
