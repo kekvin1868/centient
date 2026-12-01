@@ -18,6 +18,10 @@ export type InboxItem = {
   category_id: string | null;
   suggested_entry_id: string | null;
   entry_id: string | null;
+  /** The app whose notification brought it in (MYBCA, OVO); null for a photo or a CSV row. */
+  app: string | null;
+  /** The top-up item this banner moves money with (bank out, e-wallet in, fee); null = on its own. */
+  pair_id: string | null;
 };
 export type NewInboxItem = Pick<
   InboxItem,
@@ -35,14 +39,24 @@ export type NewInboxItem = Pick<
   kind?: InboxItem['kind'];
   external_ref?: string;
   raw_text?: string;
+  app?: string;
+  /** `YYYY-MM-DD HH:MM:SS` UTC, like SQLite's datetime('now'); a banner sets it from the clock it was caught by. */
+  created_at?: string;
+};
+/** A banner still waiting, as pairing reads it back: its sentence is read again for its kind. */
+export type WaitingBanner = Pick<
+  InboxItem,
+  'id' | 'app' | 'amount' | 'pair_id' | 'account_id' | 'occurred_at'
+> & {
+  raw_text: string;
 };
 
 const COLUMNS =
-  'i.id, i.source, i.kind, i.status, i.import_id, i.amount, i.occurred_at, i.merchant, i.note, i.account_id, i.category_id, i.suggested_entry_id, i.entry_id';
+  'i.id, i.source, i.kind, i.status, i.import_id, i.amount, i.occurred_at, i.merchant, i.note, i.account_id, i.category_id, i.suggested_entry_id, i.entry_id, i.app, i.pair_id';
 // The suggested entry as it is now: gone (deleted since) reads as no suggestion.
 const SUGGESTED = `(SELECT substr(t.occurred_at, 1, 10) || '|' || COALESCE(t.merchant, '') FROM transactions t
   WHERE t.group_id = i.suggested_entry_id AND t.deleted_at IS NULL ORDER BY t.rowid LIMIT 1) AS suggested`;
-const PATCHABLE = ['status', 'category_id', 'account_id', 'entry_id'];
+const PATCHABLE = ['status', 'category_id', 'account_id', 'entry_id', 'pair_id'];
 
 export function inboxRepo(db: D1Database) {
   return {
@@ -55,8 +69,8 @@ export function inboxRepo(db: D1Database) {
       return rows.map(r =>
         db
           .prepare(
-            `INSERT ${skipKnown ? 'OR IGNORE ' : ''}INTO inbox_items (id, workspace_id, source, kind, status, import_id, content_hash, external_ref, amount, occurred_at, merchant, note, account_id, category_id, suggested_entry_id, raw_text)
-            VALUES (?, ?, ?, ?, 'REVIEW', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT ${skipKnown ? 'OR IGNORE ' : ''}INTO inbox_items (id, workspace_id, source, kind, status, import_id, content_hash, external_ref, amount, occurred_at, merchant, note, account_id, category_id, suggested_entry_id, raw_text, app, created_at)
+            VALUES (?, ?, ?, ?, 'REVIEW', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`,
           )
           .bind(
             r.id ?? uid(),
@@ -74,6 +88,8 @@ export function inboxRepo(db: D1Database) {
             r.category_id,
             r.suggested_entry_id,
             r.raw_text ?? null,
+            r.app ?? null,
+            r.created_at ?? null,
           ),
       );
     },
@@ -145,6 +161,36 @@ export function inboxRepo(db: D1Database) {
       return db
         .prepare('DELETE FROM inbox_items WHERE workspace_id = ? AND import_id = ?')
         .bind(ws, importId);
+    },
+
+    /** Banners still waiting that arrived at or after `since` (UTC `YYYY-MM-DD HH:MM:SS`), newest first. */
+    recentBanners(ws: string, since: string) {
+      return all<WaitingBanner>(
+        db,
+        `SELECT id, app, amount, pair_id, account_id, occurred_at, raw_text FROM inbox_items
+        WHERE workspace_id = ? AND app IS NOT NULL AND status = 'REVIEW' AND created_at >= ?
+        ORDER BY created_at DESC, rowid DESC`,
+        ws,
+        since,
+      );
+    },
+
+    /** The waiting banners of one top-up (the top-up's own item is the pair id). */
+    pairOf(ws: string, pairId: string) {
+      return all<WaitingBanner>(
+        db,
+        `SELECT id, app, amount, pair_id, account_id, occurred_at, raw_text FROM inbox_items
+        WHERE workspace_id = ? AND status = 'REVIEW' AND pair_id = ? ORDER BY rowid`,
+        ws,
+        pairId,
+      );
+    },
+
+    /** "No, 2 payments": the banners of a top-up go back to being cards of their own. */
+    unpairStatement(ws: string, pairId: string) {
+      return db
+        .prepare('UPDATE inbox_items SET pair_id = NULL WHERE workspace_id = ? AND pair_id = ?')
+        .bind(ws, pairId);
     },
 
     /** Live account lines between two days: what an incoming payment is compared with to spot a duplicate. */

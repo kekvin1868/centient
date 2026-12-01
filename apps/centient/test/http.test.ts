@@ -256,6 +256,25 @@ describe('http', () => {
     }
   });
 
+  it('takes a payment banner from the Shortcut: ignored, review, a repeat, and checks the app', async () => {
+    const banner = (body: object) => call('POST', '/api/inbox/banner', body);
+    expect(await banner({ app: 'OVO', text: 'Udah ganti bulan aja nih' })).toEqual({
+      status: 201,
+      body: { status: 'ignored' },
+    });
+    const sent = {
+      app: 'OVO',
+      text: 'OVO\nPembayaran di Grab sebesar Rp15.000.',
+      at: '2026-11-30T22:32:00+07:00',
+    };
+    expect(await banner(sent)).toMatchObject({
+      status: 201,
+      body: { status: 'review', summary: 'Rp15.000 · Grab' },
+    });
+    expect(await banner(sent)).toMatchObject({ status: 409, body: { code: 'DUPLICATE' } });
+    expect((await banner({ app: 'GOPAY', text: 'x' })).status).toBe(400);
+  });
+
   it('deletes an account, downloads a backup and resets', async () => {
     const { body: acc } = await call('POST', '/api/accounts', {
       name: 'Jago',

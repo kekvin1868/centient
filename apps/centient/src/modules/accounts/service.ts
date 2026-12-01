@@ -172,7 +172,12 @@ export function createAccountsService({ ws, now, repos, catalog }: ServiceDeps) 
         (await catalog.load()).envelope(rest.default_envelope_id);
       if (typeof rest.provider === 'string')
         rest.provider = rest.provider.trim().toUpperCase() || null;
-      const row = (await repos.accounts.list(ws)).find(a => a.id === id);
+      const rows = await repos.accounts.list(ws);
+      const row = rows.find(a => a.id === id);
+      // An app's payment banners go to one account (catch-notification): picking it moves it off the last one.
+      if (rest.provider && row)
+        for (const other of rows.filter(a => a.id !== id && a.provider === rest.provider))
+          await repos.accounts.update(ws, other.id, { provider: null }, stamp());
       if (row && typeof rest.kind === 'string') await assertKindCanChange(row, rest.kind);
       // Touching a card's type, limit or days must leave all three set (a rename or hide of an old card still goes).
       const next = { ...row, ...rest } as Account;

@@ -2,6 +2,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../../context';
+import { BANNER_APPS } from '../../domain/banner';
 import { command, day, id, json, text } from '../../lib/schemas';
 
 const row = z.object({
@@ -43,6 +44,20 @@ export const inboxRoutes = new Hono<AppEnv>()
     async c => c.json(await c.var.services.inbox.capture(c.req.valid('json')), 201),
   )
 
+  // A payment notification, sent by the phone's Shortcut automation: `text` = the banner's title and body,
+  // `at` = when the phone caught it (ISO). Reply: `ignored` (not a payment), `review` or `paired`, a one-line summary.
+  .post(
+    '/banner',
+    json(
+      z.object({
+        app: z.enum(BANNER_APPS),
+        text: z.string().min(1).max(2000),
+        at: z.string().datetime({ offset: true }).optional(),
+      }),
+    ),
+    async c => c.json(await c.var.services.inbox.banner(c.req.valid('json')), 201),
+  )
+
   .post('/add-all', json(z.object({ importId: id.optional() })), async c =>
     c.json({ added: await c.var.services.inbox.addAll(c.req.valid('json').importId) }),
   )
@@ -68,6 +83,17 @@ export const inboxRoutes = new Hono<AppEnv>()
 
   .post('/:id/link', async c => {
     await c.var.services.inbox.link(c.req.param('id'));
+    return c.json({ ok: true });
+  })
+
+  // A top-up's banners: "Yes, a move" (one transfer + its fee) or "No, 2 payments" (cards of their own again).
+  .post('/:id/move', async c => {
+    await c.var.services.inbox.move(c.req.param('id'));
+    return c.json({ ok: true });
+  })
+
+  .post('/:id/unpair', async c => {
+    await c.var.services.inbox.unpair(c.req.param('id'));
     return c.json({ ok: true });
   })
 

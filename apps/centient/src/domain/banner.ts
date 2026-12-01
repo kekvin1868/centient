@@ -1,0 +1,133 @@
+// Reading the notification an app posts after a payment (caught on the phone by a Shortcut automation), and
+// pairing the banners of one top-up. Pure. The sentences are the real ones from the owner's phone (spike,
+// planning/features/product/catch-notification/A-iphone-shortcut.agent.md): only these are read, so promos,
+// points and loan offers ("Hingga 100JT") are never mistaken for a payment.
+export const BANNER_APPS = ['MYBCA', 'OVO'] as const;
+export type BannerApp = (typeof BANNER_APPS)[number];
+
+export type Banner = {
+  /** Rupiah, above zero. */
+  amount: number;
+  direction: 'OUT' | 'IN';
+  /** PAYMENT: money spent or received; TOPUP: money into the e-wallet from a bank; FEE: the e-wallet's top-up fee. */
+  kind: 'PAYMENT' | 'TOPUP' | 'FEE';
+  merchant: string | null;
+  note: string | null;
+  /** The bank a top-up or its fee came from ("BCA"). */
+  bank: string | null;
+};
+
+/** The app a bank's own banners come from (a top-up "melalui Bank BCA" pairs with a myBCA banner). */
+export const APP_OF_BANK: Record<string, BannerApp> = { BCA: 'MYBCA' };
+
+// myBCA writes English amounts (IDR 1,000.00), OVO Indonesian ones (Rp20.000).
+const IDR = String.raw`IDR\s?(\d{1,3}(?:,\d{3})*)(?:\.\d{2})?`;
+const RP = String.raw`Rp\s?(\d{1,3}(?:\.\d{3})*)`;
+// myBCA names the kind of payment instead of a shop for these: no merchant to remember.
+const NO_MERCHANT = /^(account transfer|payment|transfer)$/i;
+
+type Rule = { re: RegExp; read: (m: RegExpMatchArray) => Banner };
+const out = (amount: string, merchant: string | null, o: Partial<Banner> = {}): Banner => ({
+  amount: Number(amount.replace(/[.,]/g, '')),
+  direction: 'OUT',
+  kind: 'PAYMENT',
+  merchant: merchant && !NO_MERCHANT.test(merchant) ? merchant : null,
+  note: null,
+  bank: null,
+  ...o,
+});
+
+const RULES: Record<BannerApp, Rule[]> = {
+  MYBCA: [
+    // You spent IDR 1,000.00 at Account Transfer.
+    { re: new RegExp(`You spent ${IDR} at (.+?)\\.?$`, 'i'), read: m => out(m[1], m[2]) },
+    // You received IDR 1,000.00 from ****AEL ****ONO at Account Transfer category.
+    {
+      re: new RegExp(`You received ${IDR} from (.+?) at .+? category\\.?$`, 'i'),
+      read: m => ({ ...out(m[1], null), direction: 'IN', note: `From ${m[2]}` }),
+    },
+  ],
+  OVO: [
+    // Top up sebesar Rp10.000 melalui Bank BCA, telah berhasil
+    {
+      re: new RegExp(`Top ?up sebesar ${RP} melalui (?:Bank )?(\\w+)`, 'i'),
+      read: m => ({
+        ...out(m[1], null, { kind: 'TOPUP', bank: m[2].toUpperCase() }),
+        direction: 'IN',
+        note: `Top up from ${m[2].toUpperCase()}`,
+      }),
+    },
+    // Rp1.000 telah dipotong dari OVO Cash untuk biaya top up dari Bank BCA
+    {
+      re: new RegExp(
+        `${RP} telah dipotong dari OVO Cash untuk biaya top ?up(?: dari (?:Bank )?(\\w+))?`,
+        'i',
+      ),
+      read: m =>
+        out(m[1], null, { kind: 'FEE', bank: m[2]?.toUpperCase() ?? null, note: 'Top up fee' }),
+    },
+    // Pembayaran di Grab sebesar Rp15.000.
+    { re: new RegExp(`Pembayaran di (.+?) sebesar ${RP}`, 'i'), read: m => out(m[2], m[1]) },
+    // Yay, pembayaran sebesar Rp20.000 di warteg Mamoka Bahari, PAL telah berhasil 🥳✨
+    {
+      re: new RegExp(`pembayaran sebesar ${RP} di (.+?) telah berhasil`, 'i'),
+      read: m => out(m[1], m[2]),
+    },
+  ],
+};
+
+/** The payment a banner tells of, or null when it is anything else (a promo, points, a failed try). */
+export function readBanner(app: BannerApp, text: string): Banner | null {
+  // A banner's body wraps onto several lines (a name can break in two): read it as one.
+  const flat = text.replace(/\s+/g, ' ').trim();
+  for (const r of RULES[app]) {
+    const m = flat.match(r.re);
+    if (m) {
+      const b = r.read(m);
+      if (b.amount > 0) return { ...b, merchant: b.merchant?.trim().slice(0, 120) || null };
+    }
+  }
+  return null;
+}
+
+/** A banner waiting in the Inbox, as pairing sees it. `amount` is signed (below zero = money out). */
+export type Caught = {
+  id: string;
+  app: string;
+  amount: number;
+  pairId: string | null;
+  kind: Banner['kind'];
+};
+
+/**
+ * A top-up shows as three banners within a minute: the bank's "You spent" (money out), the e-wallet's "Top up"
+ * (money in, same amount) and its fee. They are one move, so they share the top-up's id as their pair id.
+ * `recent` = banners still waiting that arrived in the last few minutes, newest first. Returns the ids that join
+ * the pair (the fresh one included), or nothing to pair.
+ */
+export function pairUp(
+  fresh: Caught & { bank: string | null },
+  recent: (Caught & { bank: string | null })[],
+) {
+  const members = (pairId: string) => recent.filter(r => r.pairId === pairId || r.id === pairId);
+  const has = (pairId: string, test: (c: Caught) => boolean) => members(pairId).some(test);
+  const isOut = (topup: Caught & { bank: string | null }) => (c: Caught) =>
+    c.kind === 'PAYMENT' && c.amount === -topup.amount && c.app === APP_OF_BANK[topup.bank ?? ''];
+
+  if (fresh.kind === 'TOPUP') {
+    const join = [
+      recent.find(r => r.pairId === null && isOut(fresh)(r)),
+      recent.find(r => r.pairId === null && r.kind === 'FEE' && r.app === fresh.app),
+    ].filter(r => r !== undefined);
+    return join.length ? { pairId: fresh.id, ids: [fresh.id, ...join.map(r => r.id)] } : null;
+  }
+  // A bank payment or a fee that came after its top-up joins it, once.
+  const topup = recent.find(
+    t =>
+      t.kind === 'TOPUP' &&
+      (fresh.kind === 'FEE'
+        ? t.app === fresh.app && !has(t.id, c => c.kind === 'FEE')
+        : isOut(t)(fresh) && !has(t.id, isOut(t))),
+  );
+  return topup ? { pairId: topup.id, ids: [fresh.id, topup.id] } : null;
+}
