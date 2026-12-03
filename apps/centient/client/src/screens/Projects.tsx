@@ -23,6 +23,7 @@ import {
   useProjects,
 } from '../models/project';
 import { ConfirmSheet } from '../ui/ConfirmSheet';
+import { Key } from '../ui/Key';
 
 function Hero({ left, right }: { left: [string, string]; right: [string, string] }) {
   return (
@@ -36,29 +37,6 @@ function Hero({ left, right }: { left: [string, string]; right: [string, string]
         <strong className="block text-[22px] font-normal text-gain tabular-nums">{right[1]}</strong>
       </span>
     </div>
-  );
-}
-
-function Key({
-  label,
-  onClick,
-  main,
-  off,
-}: {
-  label: string;
-  onClick?: () => void;
-  main?: boolean;
-  off?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={off}
-      onClick={onClick}
-      className={`panel flex-1 rounded-sm py-3 text-[15px] ${main ? 'bg-pink text-white' : 'bg-raised'} ${off ? 'opacity-40' : 'active:opacity-70'}`}
-    >
-      {label}
-    </button>
   );
 }
 
@@ -230,7 +208,7 @@ export function Projects() {
         ))}
       </div>
       <Block>
-        <Button large rounded className="!bg-pink !text-white" onClick={() => setAdding(true)}>
+        <Button large rounded onClick={() => setAdding(true)}>
           + New project
         </Button>
       </Block>

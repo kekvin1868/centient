@@ -4,7 +4,9 @@ import { dayLabel, formatMoney } from '../../lib/format';
 import { catalog, me, nameOf } from '../../lib/state';
 import { inboxApi, inboxQueries, type InboxItem } from '../../models/inbox';
 import { persist } from '../../models/query';
-import { WinButton } from '../../ui/WinButton';
+import { Key } from '../../ui/Key';
+import { Tag } from '../../ui/Tag';
+import { Callout, CardShell } from './InboxCard';
 
 /** The cards a list of waiting items shows: a complete top-up pair (bank side + top-up) is one move. */
 export function movesOf(items: InboxItem[]) {
@@ -38,43 +40,35 @@ export function MoveCard({
   const ready = Boolean(out.accountId && topup.accountId);
 
   return (
-    <li className="panel rounded-2xl bg-white px-3.5 py-3 dark:bg-raised">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 truncate text-[15px] font-bold">
-          Move {from} → {to}?
-        </span>
-        <span className="num shrink-0 font-extrabold">{amount}</span>
-      </div>
-      <p className="text-[13px] text-muted">
-        {[
-          dayLabel(topup.date, me.value?.today ?? ''),
-          'a top-up, not spending',
-          fee && `fee ${formatMoney(Math.abs(fee.amount ?? 0), 'IDR')}`,
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </p>
-      {!ready && (
-        <p className="mt-1 text-[13px]">
-          Pick an account for each app in Settings → Auto-log payments first.
-        </p>
-      )}
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {ready && (
-          <WinButton
-            label={`Yes, move ${amount} from ${from} to ${to}`}
+    <CardShell
+      tag={<Tag tone="miku">Top-up</Tag>}
+      day={dayLabel(topup.date, me.value?.today ?? '')}
+      name={`${from} → ${to}`}
+      amount={amount}
+      meta={['A move, not spending', fee && `fee ${formatMoney(Math.abs(fee.amount ?? 0), 'IDR')}`]}
+      keys={[
+        ready && (
+          <Key
+            key="yes"
+            label="Yes, a move"
+            main
+            aria={`Yes, move ${amount} from ${from} to ${to}`}
             onClick={() => persist(() => inboxApi.move(topup.id))}
-          >
-            Yes, a move
-          </WinButton>
-        )}
-        <WinButton
-          label="No, these are separate payments"
+          />
+        ),
+        <Key
+          key="no"
+          label="No, separate"
+          aria="No, these are separate payments"
           onClick={() => persist(() => inboxApi.unpair(topup.id), [inboxQueries.all()])}
-        >
-          No, separate payments
-        </WinButton>
-      </div>
-    </li>
+        />,
+      ].filter(Boolean)}
+    >
+      {!ready && (
+        <Callout tag={<Tag tone="bad">Missing</Tag>}>
+          An account for each app: pick them in Settings → Auto-log payments.
+        </Callout>
+      )}
+    </CardShell>
   );
 }

@@ -235,7 +235,7 @@ export function PaidSheet({
           large
           rounded
           disabled={Boolean(error)}
-          className="!bg-pink !text-white"
+
           onClick={save}
         >
           {error ?? 'PAID'}

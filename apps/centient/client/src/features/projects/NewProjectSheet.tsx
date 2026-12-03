@@ -151,7 +151,7 @@ export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () 
               large
               rounded
               disabled={Boolean(error)}
-              className="!bg-pink !text-white"
+
               onClick={save}
             >
               {error ?? 'ADD PROJECT'}
