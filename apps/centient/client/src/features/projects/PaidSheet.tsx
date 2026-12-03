@@ -18,6 +18,7 @@ import { AmountField } from '../../ui/AmountField';
 import { DateRow, PickerRow } from '../../ui/Fields';
 import { Group } from '../../ui/List';
 import { Sheet } from '../../ui/Sheet';
+import { uuid } from '../../models/outbox';
 
 function Box({
   tone,
@@ -73,7 +74,7 @@ export function PaidSheet({
   const short = (n: number) => money(n).replace(/^Rp/, '');
   const accounts = payAccounts(p.currency);
   // The share entry's id and this payout's ticket: once per sheet (models/project.ts paid).
-  const [entryId] = useState(() => crypto.randomUUID());
+  const [entryId] = useState(uuid);
   const [share, setShare] = useState<number | null>(r.expected);
   const [on, setOn] = useState(jakartaToday());
   const [into, setInto] = useState(p.paysIntoId);

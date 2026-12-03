@@ -11,6 +11,7 @@ import { DateRow, InputRow, PickerRow } from '../../ui/Fields';
 import { Group } from '../../ui/List';
 import { Segmented } from '../../ui/Segmented';
 import { Sheet } from '../../ui/Sheet';
+import { uuid } from '../../models/outbox';
 
 type Mode = 'RECURRING' | 'FIXED';
 
@@ -30,7 +31,7 @@ function Choice({ title, sub, onPick }: { title: string; sub: string; onPick: ()
 export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const accounts = payAccounts();
   // The new account's id, made once per sheet: a double tap or a retry is one project.
-  const [id] = useState(() => crypto.randomUUID());
+  const [id] = useState(uuid);
   // Shares usually land in a bank account: the first one, else the first account.
   const first = (accounts.find(a => a.kind === 'BANK') ?? accounts[0])?.id ?? null;
   const [running, setRunning] = useState<boolean | null>(null);
