@@ -1,8 +1,10 @@
 // The Inbox (a sheet): payments an import or a photo brought in, waiting for your OK. Review them one by one, or add
 // every one that matches no saved entry at once. The latest imports are listed with Undo.
+import autoAnimate from '@formkit/auto-animate';
 import { useQuery } from '@tanstack/react-query';
 import { Block, Button } from 'konsta/react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { retroList } from '../../lib/motion';
 import { inboxApi, inboxQueries, type InboxImport, type InboxItem } from '../../models/inbox';
 import { persist } from '../../models/query';
 import { ConfirmSheet } from '../../ui/ConfirmSheet';
@@ -26,6 +28,10 @@ export function InboxSheet({
 }) {
   const { data } = useQuery({ ...inboxQueries.list(), enabled: open });
   const [undoing, setUndoing] = useState<InboxImport | null>(null);
+  // Cards added, moved or dismissed collapse out like the entry list's rows; attached each time the sheet draws the list.
+  const list = useCallback((el: HTMLUListElement | null) => {
+    if (el) autoAnimate(el, retroList);
+  }, []);
   const moves = movesOf(data?.items ?? []);
   // What "Add all" takes: payments with nothing missing that match no saved entry (a top-up's banners wait for Yes / No).
   const unmatched =
@@ -64,7 +70,7 @@ export function InboxSheet({
                 </Button>
               )}
             </Block>
-            <ul className="flex flex-col gap-2 px-4" aria-label="Waiting for review">
+            <ul ref={list} className="flex flex-col gap-2 px-4" aria-label="Waiting for review">
               {data.items.map(item => {
                 const move = moves.get(item.pairId ?? '');
                 if (!move)

@@ -100,34 +100,40 @@ export type Caught = {
 };
 
 /**
- * A top-up shows as three banners within a minute: the bank's "You spent" (money out), the e-wallet's "Top up"
- * (money in, same amount) and its fee. They are one move, so they share the top-up's id as their pair id.
- * `recent` = banners still waiting that arrived in the last few minutes, newest first. Returns the ids that join
- * the pair (the fresh one included), or nothing to pair.
+ * A top-up shows as three banners within a minute: the e-wallet's "Top up" (money in), its fee, and the bank's
+ * "You spent" (money out, same amount). They are one move, so they share the top-up's id as their pair id. A pair
+ * forms only once the bank side is there (then a fee waiting beside the top-up joins too): with the bank's banner
+ * missed, the top-up and its fee stay cards of their own. `recent` = banners still waiting that arrived in the last
+ * few minutes, newest first. Returns the ids that join the pair (the fresh one included), or nothing to pair.
  */
 export function pairUp(
   fresh: Caught & { bank: string | null },
   recent: (Caught & { bank: string | null })[],
 ) {
-  const members = (pairId: string) => recent.filter(r => r.pairId === pairId || r.id === pairId);
-  const has = (pairId: string, test: (c: Caught) => boolean) => members(pairId).some(test);
+  const free = recent.filter(r => r.pairId === null);
   const isOut = (topup: Caught & { bank: string | null }) => (c: Caught) =>
     c.kind === 'PAYMENT' && c.amount === -topup.amount && c.app === APP_OF_BANK[topup.bank ?? ''];
+  const feeOf = (topup: Caught) => free.find(r => r.kind === 'FEE' && r.app === topup.app);
+  const pair = (topup: Caught, ids: (string | undefined)[]) => ({
+    pairId: topup.id,
+    ids: ids.filter(x => x !== undefined),
+  });
 
   if (fresh.kind === 'TOPUP') {
-    const join = [
-      recent.find(r => r.pairId === null && isOut(fresh)(r)),
-      recent.find(r => r.pairId === null && r.kind === 'FEE' && r.app === fresh.app),
-    ].filter(r => r !== undefined);
-    return join.length ? { pairId: fresh.id, ids: [fresh.id, ...join.map(r => r.id)] } : null;
+    const out = free.find(isOut(fresh));
+    return out ? pair(fresh, [fresh.id, out.id, feeOf(fresh)?.id]) : null;
   }
-  // A bank payment or a fee that came after its top-up joins it, once.
-  const topup = recent.find(
-    t =>
-      t.kind === 'TOPUP' &&
-      (fresh.kind === 'FEE'
-        ? t.app === fresh.app && !has(t.id, c => c.kind === 'FEE')
-        : isOut(t)(fresh) && !has(t.id, isOut(t))),
-  );
-  return topup ? { pairId: topup.id, ids: [fresh.id, topup.id] } : null;
+  if (fresh.kind === 'FEE') {
+    // A fee after the move formed joins it, once.
+    const topup = recent.find(
+      t =>
+        t.kind === 'TOPUP' &&
+        t.pairId === t.id &&
+        t.app === fresh.app &&
+        !recent.some(c => c.pairId === t.id && c.kind === 'FEE'),
+    );
+    return topup ? pair(topup, [fresh.id, topup.id]) : null;
+  }
+  const topup = free.find(t => t.kind === 'TOPUP' && isOut(t)(fresh));
+  return topup ? pair(topup, [fresh.id, topup.id, feeOf(topup)?.id]) : null;
 }

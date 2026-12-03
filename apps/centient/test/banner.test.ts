@@ -98,22 +98,24 @@ describe('pairing a top-up', () => {
     ).toBeNull();
   });
 
-  it('the bank payment and the fee join a top-up that came first, once each', () => {
+  it('the real order (top-up, fee, bank): the bank side makes the move and brings the fee', () => {
     const top = c('top', 'OVO', 10_000, 'TOPUP');
-    expect(pairUp(c('out', 'MYBCA', -10_000, 'PAYMENT'), [top])).toEqual({
+    const fee = c('fee', 'OVO', -1000, 'FEE');
+    // No bank side yet: nothing pairs, so a missed myBCA banner leaves two plain cards.
+    expect(pairUp(fee, [top])).toBeNull();
+    expect(pairUp(c('out', 'MYBCA', -10_000, 'PAYMENT'), [fee, top])).toEqual({
       pairId: 'top',
-      ids: ['out', 'top'],
+      ids: ['out', 'top', 'fee'],
     });
-    expect(pairUp(c('fee', 'OVO', -1000, 'FEE'), [top])).toEqual({
-      pairId: 'top',
-      ids: ['fee', 'top'],
-    });
-    const taken = [
+    // A fee after the move formed joins it, once.
+    const moved = [
       c('top', 'OVO', 10_000, 'TOPUP', 'top'),
       c('out', 'MYBCA', -10_000, 'PAYMENT', 'top'),
     ];
-    expect(pairUp(c('out2', 'MYBCA', -10_000, 'PAYMENT'), taken)).toBeNull();
-    // An OVO payment of the same amount is not the bank's side.
+    expect(pairUp(fee, moved)).toEqual({ pairId: 'top', ids: ['fee', 'top'] });
+    expect(pairUp(fee, [...moved, c('f0', 'OVO', -1000, 'FEE', 'top')])).toBeNull();
+    // A taken top-up takes no second bank payment; an OVO payment of the same amount is not the bank's side.
+    expect(pairUp(c('out2', 'MYBCA', -10_000, 'PAYMENT'), moved)).toBeNull();
     expect(pairUp(c('o', 'OVO', -10_000, 'PAYMENT'), [top])).toBeNull();
   });
 });
@@ -187,8 +189,11 @@ describe('catching banners', () => {
     expect((await svc().inbox.banner({ app: 'OVO', text: OVO_FEE })).status).toBe('paired');
     later(1);
     expect((await svc().inbox.banner({ app: 'MYBCA', text: BCA_TOPUP })).status).toBe('paired');
-    const items = (await svc().inbox.list()).items;
+    const { items, waiting } = await svc().inbox.list();
     expect(items.map(i => i.pairId)).toEqual([top.id, top.id, top.id].map(String));
+    // Three banners, one card: the Inbox counts it once.
+    expect(waiting).toBe(1);
+    expect(await svc().inbox.count()).toBe(1);
 
     // Add all leaves a pair alone: one by one it would be spending + income.
     expect(await svc().inbox.addAll()).toBe(0);
@@ -196,6 +201,16 @@ describe('catching banners', () => {
     expect((await svc().inbox.list()).waiting).toBe(0);
     expect(await balance(bca)).toBe(490_000);
     expect(await balance(ovo)).toBe(9000);
+  });
+
+  it('with the bank banner missed, a top-up and its fee are two plain cards', async () => {
+    const { svc } = await setup();
+    await svc().inbox.banner({ app: 'OVO', text: OVO_TOPUP });
+    expect((await svc().inbox.banner({ app: 'OVO', text: OVO_FEE })).status).toBe('paired');
+    const { items, waiting } = await svc().inbox.list();
+    expect(items.every(i => i.pairId === null)).toBe(true);
+    expect(waiting).toBe(2);
+    expect(await svc().inbox.addAll()).toBe(2);
   });
 
   it('banners further apart than ten minutes stay apart; No turns a pair back into two cards', async () => {

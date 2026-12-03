@@ -303,8 +303,12 @@ export function createInboxService({
         ...(pair?.ids.map(x => repos.inbox.updateStatement(ws, x, { pair_id: pair.pairId })) ?? []),
       ]);
       const summary = `${money(b.amount, 'IDR')}${b.merchant ? ` · ${b.merchant}` : b.note ? ` · ${b.note}` : ''}`;
+      // A fee next to its top-up stays quiet on the phone too: the bank's side is on its way to make the move.
+      const joins =
+        (pair && pair.pairId !== id) ||
+        (b.kind === 'FEE' && recent.some(r => r.kind === 'TOPUP' && r.app === i.app));
       return {
-        status: pair && pair.pairId !== id ? ('paired' as const) : ('review' as const),
+        status: joins ? ('paired' as const) : ('review' as const),
         id,
         summary,
       };

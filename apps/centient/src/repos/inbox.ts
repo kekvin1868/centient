@@ -108,10 +108,11 @@ export function inboxRepo(db: D1Database) {
       );
     },
 
+    /** Cards waiting: the banners of one top-up (one pair id) are one card. */
     async count(ws: string) {
       const r = await db
         .prepare(
-          "SELECT COUNT(*) AS n FROM inbox_items WHERE workspace_id = ? AND status = 'REVIEW'",
+          "SELECT COUNT(DISTINCT COALESCE(pair_id, id)) AS n FROM inbox_items WHERE workspace_id = ? AND status = 'REVIEW'",
         )
         .bind(ws)
         .first<{ n: number }>();
