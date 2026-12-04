@@ -3,15 +3,11 @@
 // Inbox. One account per app: picking another moves it there (the server clears the last one).
 import { everyday } from '../../lib/state';
 import { accountApi } from '../../models/account';
+import { BANNER_APPS } from '../../models/inbox';
 import { persist } from '../../models/query';
 import { PickerRow } from '../../ui/Fields';
 import { Group } from '../../ui/List';
 import { showToast } from '../../ui/Toast';
-
-const APPS = [
-  { app: 'MYBCA', label: 'myBCA' },
-  { app: 'OVO', label: 'OVO' },
-] as const;
 
 export function AutoLog() {
   const accounts = everyday();
@@ -20,7 +16,7 @@ export function AutoLog() {
       label="Auto-log payments"
       foot="A payment notification from these apps lands in the Inbox on the account picked here. Promos are ignored."
     >
-      {APPS.map(({ app, label }) => {
+      {BANNER_APPS.map(({ app, label }) => {
         const current = accounts.find(a => a.provider === app) ?? null;
         return (
           <PickerRow

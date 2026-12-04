@@ -6,33 +6,38 @@ import { inboxApi, inboxQueries, type InboxItem } from '../../models/inbox';
 import { persist } from '../../models/query';
 import { Key } from '../../ui/Key';
 import { Tag } from '../../ui/Tag';
-import { Callout, CardShell } from './InboxCard';
+import { Callout, CardShell } from './CardShell';
 
-/** The cards a list of waiting items shows: a complete top-up pair (bank side + top-up) is one move. */
-export function movesOf(items: InboxItem[]) {
-  const moves = new Map<string, { topup: InboxItem; out: InboxItem; fee: InboxItem | null }>();
-  for (const topup of items.filter(i => i.pairId === i.id)) {
-    const members = items.filter(i => i.pairId === topup.id && i.id !== topup.id);
-    const out = members.find(i => (i.amount ?? 0) < 0 && i.app !== topup.app);
-    if (out)
-      moves.set(topup.id, {
-        topup,
-        out,
-        fee: members.find(i => i !== out && i.app === topup.app) ?? null,
-      });
+type Move = { topup: InboxItem; out: InboxItem; fee: InboxItem | null };
+
+/**
+ * The cards a list of waiting items shows, in its order: one per item, except that a complete top-up (its top-up
+ * and its bank side both waiting) is one move card, placed where its first banner sits.
+ */
+export function cardsOf(items: InboxItem[]) {
+  const cards: ({ item: InboxItem } | { move: Move })[] = [];
+  const shown = new Set<string>();
+  for (const item of items) {
+    const move = item.pairId ? moveOf(item.pairId, items) : null;
+    if (!move) cards.push({ item });
+    else if (!shown.has(move.topup.id)) {
+      shown.add(move.topup.id);
+      cards.push({ move });
+    }
   }
-  return moves;
+  return cards;
 }
 
-export function MoveCard({
-  topup,
-  out,
-  fee,
-}: {
-  topup: InboxItem;
-  out: InboxItem;
-  fee: InboxItem | null;
-}) {
+/** A top-up's banners as one move, or null while its bank side is not among them. */
+function moveOf(pairId: string, items: InboxItem[]): Move | null {
+  const members = items.filter(i => i.pairId === pairId);
+  const topup = members.find(i => i.id === pairId);
+  const out = topup && members.find(i => (i.amount ?? 0) < 0 && i.app !== topup.app);
+  if (!topup || !out) return null;
+  return { topup, out, fee: members.find(i => i !== topup && i !== out) ?? null };
+}
+
+export function MoveCard({ topup, out, fee }: Move) {
   const cat = catalog.value;
   const from = nameOf(cat.accounts, out.accountId) || 'Bank';
   const to = nameOf(cat.accounts, topup.accountId) || 'E-wallet';

@@ -14,7 +14,7 @@ import { Sheet } from '../../ui/Sheet';
 import { showToast } from '../../ui/Toast';
 import { WinButton } from '../../ui/WinButton';
 import { InboxCard } from './InboxCard';
-import { MoveCard, movesOf } from './MoveCard';
+import { cardsOf, MoveCard } from './MoveCard';
 
 export function InboxSheet({
   open,
@@ -32,19 +32,6 @@ export function InboxSheet({
   const list = useCallback((el: HTMLUListElement | null) => {
     if (el) autoAnimate(el, retroList);
   }, []);
-  const moves = movesOf(data?.items ?? []);
-  // What "Add all" takes: payments with nothing missing that match no saved entry (a top-up's banners wait for Yes / No).
-  const unmatched =
-    data?.items.filter(
-      i =>
-        !i.suggested &&
-        !i.pairId &&
-        i.kind === 'TRANSACTION' &&
-        i.amount !== null &&
-        i.accountId !== null,
-    ).length ?? 0;
-  const capped = data ? data.items.length < data.waiting : false;
-
   const addAll = async () => {
     if (await persist(() => inboxApi.addAll())) showToast('Added');
   };
@@ -61,25 +48,25 @@ export function InboxSheet({
             <Block>
               <p className="text-[15px]">
                 {data.waiting
-                  ? `${data.waiting} waiting for your OK${capped ? `, the oldest ${data.items.length} shown` : ''}. Nothing is saved until you add it.`
+                  ? `${data.waiting} waiting for your OK${data.capped ? `, the oldest ${data.items.length} shown` : ''}. Nothing is saved until you add it.`
                   : 'Nothing is waiting. Payments you import or photograph land here first, so you can check them.'}
               </p>
-              {unmatched > 0 && (
+              {data.addable > 0 && (
                 <Button large rounded className="mt-3" onClick={addAll}>
-                  {capped ? 'Add all without a match' : `Add all ${unmatched} without a match`}
+                  {data.capped
+                    ? 'Add all without a match'
+                    : `Add all ${data.addable} without a match`}
                 </Button>
               )}
             </Block>
             <ul ref={list} className="flex flex-col gap-2 px-4" aria-label="Waiting for review">
-              {data.items.map(item => {
-                const move = moves.get(item.pairId ?? '');
-                if (!move)
-                  return <InboxCard key={`inbox:${item.id}`} item={item} onEdit={onEdit} />;
-                // A top-up shows once, where its first banner sits.
-                return item.id === data.items.find(i => i.pairId === item.pairId)?.id ? (
-                  <MoveCard key={`move:${item.pairId}`} {...move} />
-                ) : null;
-              })}
+              {cardsOf(data.items).map(card =>
+                'move' in card ? (
+                  <MoveCard key={`move:${card.move.topup.id}`} {...card.move} />
+                ) : (
+                  <InboxCard key={`inbox:${card.item.id}`} item={card.item} onEdit={onEdit} />
+                ),
+              )}
             </ul>
             {data.imports.length > 0 && (
               <Group

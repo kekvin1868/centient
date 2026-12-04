@@ -48,3 +48,10 @@ export const inboxApi = {
   addAll: () => call(client.api.inbox['add-all'].$post({ json: {} })),
   undoImport: (id: string) => call(client.api.inbox.imports[':id'].$delete({ param: { id } })),
 };
+
+/** The apps whose payment notifications are caught, as the server names them (MYBCA) and as people write them. */
+export const BANNER_APPS = [
+  { app: 'MYBCA', label: 'myBCA' },
+  { app: 'OVO', label: 'OVO' },
+] as const;
+export const appName = (app: string) => BANNER_APPS.find(a => a.app === app)?.label ?? app;

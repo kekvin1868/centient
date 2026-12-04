@@ -2,18 +2,17 @@
 // looks like (if any): Add (a new entry), Same one (it is that entry; nothing new), Edit (open it in the entry
 // form first) or Dismiss. A photo that could not be read fully can only be edited. A balance check (a photo of
 // a "Saldo" screen) asks which account and sets that account's balance.
-import { type ReactNode, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { dayLabel, formatMoney } from '../../lib/format';
 import { titleCase } from '../../lib/labels';
 import { active, catalog, everyday, me, nameOf } from '../../lib/state';
-import { inboxApi, inboxQueries, type InboxItem } from '../../models/inbox';
+import { appName, inboxApi, inboxQueries, type InboxItem } from '../../models/inbox';
 import { persist } from '../../models/query';
 import { Key } from '../../ui/Key';
 import { Tag } from '../../ui/Tag';
+import { Callout, CardShell, PickRow } from './CardShell';
 
 const select = 'min-w-0 flex-1 bg-transparent text-right font-semibold text-ink';
-/** How each app whose notifications are caught is written (the server keeps MYBCA / OVO). */
-export const APP_NAMES: Record<string, string> = { MYBCA: 'myBCA', OVO: 'OVO' };
 
 export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: InboxItem) => void }) {
   const cat = catalog.value;
@@ -150,73 +149,10 @@ export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: Inbox
 
 /** Where an item came from, as the tag on its card: the app whose notification it was, or a photo. */
 function tagOf(item: InboxItem) {
-  if (item.app) return <Tag tone="miku">{APP_NAMES[item.app] ?? item.app}</Tag>;
+  if (item.app) return <Tag tone="miku">{appName(item.app)}</Tag>;
   if (item.kind === 'BALANCE') return <Tag tone="plain">Balance</Tag>;
   if (item.source === 'UPLOAD' || item.source === 'SCREENSHOT')
     return <Tag tone="plain">Photo</Tag>;
   if (item.source === 'CSV') return <Tag tone="plain">Import</Tag>;
   return null;
-}
-
-/**
- * The look every Inbox card shares (a payment, a balance check, a top-up's move): where it came from and the day
- * on top, the name and the amount large, a short line under them, then what to fill in and the keys.
- */
-export function CardShell({
-  tag,
-  day,
-  name,
-  amount,
-  gain,
-  meta,
-  keys,
-  children,
-}: {
-  tag: ReactNode;
-  day: string;
-  name: string;
-  amount: ReactNode;
-  gain?: boolean;
-  meta: (string | null | undefined | false)[];
-  keys: ReactNode[];
-  children?: ReactNode;
-}) {
-  const line = meta.filter(Boolean).join(' · ');
-  return (
-    <li className="panel flex flex-col gap-2.5 rounded-2xl bg-white px-4 pb-4 pt-3.5 dark:bg-raised">
-      <div className="flex items-center gap-2 text-[14px] text-muted">
-        {tag}
-        <span className="ml-auto">{day}</span>
-      </div>
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 break-words text-[18px] font-bold leading-snug">{name}</span>
-        <span className={`num shrink-0 text-[22px] font-extrabold ${gain ? 'text-gain' : ''}`}>
-          {amount}
-        </span>
-      </div>
-      {line && <p className="-mt-1.5 text-[15px] text-muted">{line}</p>}
-      {children}
-      <div className={`grid gap-2 ${keys.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-        {keys}
-      </div>
-    </li>
-  );
-}
-
-function PickRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="flex items-center gap-3 rounded-sm border border-edge bg-raised px-3 py-2.5 text-[15px]">
-      <span className="text-muted">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-export function Callout({ tag, children }: { tag: ReactNode; children: ReactNode }) {
-  return (
-    <p className="flex items-start gap-2 text-[15px] leading-snug">
-      <span className="mt-[1px]">{tag}</span>
-      <span>{children}</span>
-    </p>
-  );
 }
