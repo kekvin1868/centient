@@ -189,7 +189,8 @@ describe('catching banners', () => {
     expect((await svc().inbox.banner({ app: 'OVO', text: OVO_FEE })).status).toBe('paired');
     later(1);
     expect((await svc().inbox.banner({ app: 'MYBCA', text: BCA_TOPUP })).status).toBe('paired');
-    const { items, waiting } = await svc().inbox.list();
+    const { items, waiting, addable } = await svc().inbox.list();
+    expect(addable).toBe(0);
     expect(items.map(i => i.pairId)).toEqual([top.id, top.id, top.id].map(String));
     // Three banners, one card: the Inbox counts it once.
     expect(waiting).toBe(1);
@@ -210,6 +211,7 @@ describe('catching banners', () => {
     const { items, waiting } = await svc().inbox.list();
     expect(items.every(i => i.pairId === null)).toBe(true);
     expect(waiting).toBe(2);
+    expect((await svc().inbox.list()).addable).toBe(2);
     expect(await svc().inbox.addAll()).toBe(2);
   });
 

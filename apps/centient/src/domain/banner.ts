@@ -27,7 +27,8 @@ const RP = String.raw`Rp\s?(\d{1,3}(?:\.\d{3})*)`;
 const NO_MERCHANT = /^(account transfer|payment|transfer)$/i;
 
 type Rule = { re: RegExp; read: (m: RegExpMatchArray) => Banner };
-const out = (amount: string, merchant: string | null, o: Partial<Banner> = {}): Banner => ({
+/** A banner's payment from its matched amount text; money out by default, `o` changes the rest. */
+const payment = (amount: string, merchant: string | null, o: Partial<Banner> = {}): Banner => ({
   amount: Number(amount.replace(/[.,]/g, '')),
   direction: 'OUT',
   kind: 'PAYMENT',
@@ -40,22 +41,24 @@ const out = (amount: string, merchant: string | null, o: Partial<Banner> = {}): 
 const RULES: Record<BannerApp, Rule[]> = {
   MYBCA: [
     // You spent IDR 1,000.00 at Account Transfer.
-    { re: new RegExp(`You spent ${IDR} at (.+?)\\.?$`, 'i'), read: m => out(m[1], m[2]) },
+    { re: new RegExp(`You spent ${IDR} at (.+?)\\.?$`, 'i'), read: m => payment(m[1], m[2]) },
     // You received IDR 1,000.00 from ****AEL ****ONO at Account Transfer category.
     {
       re: new RegExp(`You received ${IDR} from (.+?) at .+? category\\.?$`, 'i'),
-      read: m => ({ ...out(m[1], null), direction: 'IN', note: `From ${m[2]}` }),
+      read: m => payment(m[1], null, { direction: 'IN', note: `From ${m[2]}` }),
     },
   ],
   OVO: [
     // Top up sebesar Rp10.000 melalui Bank BCA, telah berhasil
     {
       re: new RegExp(`Top ?up sebesar ${RP} melalui (?:Bank )?(\\w+)`, 'i'),
-      read: m => ({
-        ...out(m[1], null, { kind: 'TOPUP', bank: m[2].toUpperCase() }),
-        direction: 'IN',
-        note: `Top up from ${m[2].toUpperCase()}`,
-      }),
+      read: m =>
+        payment(m[1], null, {
+          direction: 'IN',
+          kind: 'TOPUP',
+          bank: m[2].toUpperCase(),
+          note: `Top up from ${m[2].toUpperCase()}`,
+        }),
     },
     // Rp1.000 telah dipotong dari OVO Cash untuk biaya top up dari Bank BCA
     {
@@ -64,14 +67,14 @@ const RULES: Record<BannerApp, Rule[]> = {
         'i',
       ),
       read: m =>
-        out(m[1], null, { kind: 'FEE', bank: m[2]?.toUpperCase() ?? null, note: 'Top up fee' }),
+        payment(m[1], null, { kind: 'FEE', bank: m[2]?.toUpperCase() ?? null, note: 'Top up fee' }),
     },
     // Pembayaran di Grab sebesar Rp15.000.
-    { re: new RegExp(`Pembayaran di (.+?) sebesar ${RP}`, 'i'), read: m => out(m[2], m[1]) },
+    { re: new RegExp(`Pembayaran di (.+?) sebesar ${RP}`, 'i'), read: m => payment(m[2], m[1]) },
     // Yay, pembayaran sebesar Rp20.000 di warteg Mamoka Bahari, PAL telah berhasil 🥳✨
     {
       re: new RegExp(`pembayaran sebesar ${RP} di (.+?) telah berhasil`, 'i'),
-      read: m => out(m[1], m[2]),
+      read: m => payment(m[1], m[2]),
     },
   ],
 };
@@ -97,6 +100,8 @@ export type Caught = {
   amount: number;
   pairId: string | null;
   kind: Banner['kind'];
+  /** The bank a top-up came from ("BCA"); null for the rest. */
+  bank: string | null;
 };
 
 /**
@@ -106,12 +111,10 @@ export type Caught = {
  * missed, the top-up and its fee stay cards of their own. `recent` = banners still waiting that arrived in the last
  * few minutes, newest first. Returns the ids that join the pair (the fresh one included), or nothing to pair.
  */
-export function pairUp(
-  fresh: Caught & { bank: string | null },
-  recent: (Caught & { bank: string | null })[],
-) {
+export function pairUp(fresh: Caught, recent: Caught[]) {
   const free = recent.filter(r => r.pairId === null);
-  const isOut = (topup: Caught & { bank: string | null }) => (c: Caught) =>
+  // The bank's "You spent" of a top-up: the same amount out, from the app of the bank it names.
+  const isBankSide = (topup: Caught, c: Caught) =>
     c.kind === 'PAYMENT' && c.amount === -topup.amount && c.app === APP_OF_BANK[topup.bank ?? ''];
   const feeOf = (topup: Caught) => free.find(r => r.kind === 'FEE' && r.app === topup.app);
   const pair = (topup: Caught, ids: (string | undefined)[]) => ({
@@ -120,7 +123,7 @@ export function pairUp(
   });
 
   if (fresh.kind === 'TOPUP') {
-    const out = free.find(isOut(fresh));
+    const out = free.find(c => isBankSide(fresh, c));
     return out ? pair(fresh, [fresh.id, out.id, feeOf(fresh)?.id]) : null;
   }
   if (fresh.kind === 'FEE') {
@@ -134,6 +137,6 @@ export function pairUp(
     );
     return topup ? pair(topup, [fresh.id, topup.id]) : null;
   }
-  const topup = free.find(t => t.kind === 'TOPUP' && isOut(t)(fresh));
+  const topup = free.find(t => t.kind === 'TOPUP' && isBankSide(t, fresh));
   return topup ? pair(topup, [fresh.id, topup.id, feeOf(topup)?.id]) : null;
 }

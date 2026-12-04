@@ -32,6 +32,17 @@ const REVIEW_LIMIT = 500;
 const PAIR_MINUTES = 10;
 /** A moment as SQLite writes datetime('now'): `YYYY-MM-DD HH:MM:SS`, UTC. */
 const sqlTime = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+/**
+ * What "Add all" takes: a payment with nothing missing that looks like no saved entry. A top-up's paired banners
+ * wait for Yes / No: added one by one they would count as spending and income.
+ */
+type Reviewed = InboxItem & { suggested: string | null };
+const addable = (i: Reviewed) =>
+  !i.suggested &&
+  !i.pair_id &&
+  i.kind === 'TRANSACTION' &&
+  i.amount !== null &&
+  i.account_id !== null;
 const chunks = <T>(rows: T[], size: number) =>
   Array.from({ length: Math.ceil(rows.length / size) }, (_, i) =>
     rows.slice(i * size, (i + 1) * size),
@@ -45,8 +56,6 @@ export function createInboxService({
   ledger,
   accounts,
 }: ServiceDeps & { ledger: LedgerService; accounts: AccountsService }) {
-  type Reviewed = InboxItem & { suggested: string | null };
-
   async function reviewable(id: string): Promise<Reviewed> {
     const item = await repos.inbox.get(ws, id);
     if (!item) throw new DomainError('NOT_FOUND', 'Not in the Inbox');
@@ -97,6 +106,21 @@ export function createInboxService({
       ]);
     }
     return items.length;
+  }
+
+  /** The saved entry one new payment looks like (same account and amount, a day either side), or null. */
+  async function savedTwin(accountId: string | null, amount: number, date: string) {
+    const lines = await repos.inbox.lines(ws, addDays(date, -1), addDays(date, 1));
+    const [twin] = suggestDuplicates(
+      [{ accountId, amount, date }],
+      lines.map(l => ({
+        entryId: l.entry_id,
+        accountId: l.account_id,
+        amount: l.amount,
+        day: l.day,
+      })),
+    );
+    return twin;
   }
 
   /** A waiting banner with what its sentence says (its kind, the bank of a top-up). */
@@ -204,18 +228,10 @@ export function createInboxService({
       // A balance is what the screen shows (kept as read); a payment is signed by its direction.
       const amount =
         r.amount === null || r.kind === 'BALANCE' || r.direction === 'IN' ? r.amount : -r.amount;
-      const [suggested] =
+      const suggested =
         amount !== null && r.kind === 'TRANSACTION'
-          ? suggestDuplicates(
-              [{ accountId: account?.id ?? null, amount, date }],
-              (await repos.inbox.lines(ws, addDays(date, -1), addDays(date, 1))).map(l => ({
-                entryId: l.entry_id,
-                accountId: l.account_id,
-                amount: l.amount,
-                day: l.day,
-              })),
-            )
-          : [null];
+          ? await savedTwin(account?.id ?? null, amount, date)
+          : null;
       const id = crypto.randomUUID();
       const [insert] = repos.inbox.insertStatements(
         ws,
@@ -259,15 +275,7 @@ export function createInboxService({
       const caught = i.at ? Date.parse(i.at) : now();
       const date = jakartaToday(caught);
       const amount = b.direction === 'OUT' ? -b.amount : b.amount;
-      const [suggested] = suggestDuplicates(
-        [{ accountId: account?.id ?? null, amount, date }],
-        (await repos.inbox.lines(ws, addDays(date, -1), addDays(date, 1))).map(l => ({
-          entryId: l.entry_id,
-          accountId: l.account_id,
-          amount: l.amount,
-          day: l.day,
-        })),
-      );
+      const suggested = await savedTwin(account?.id ?? null, amount, date);
       const recent = (
         await repos.inbox.recentBanners(ws, sqlTime(caught - PAIR_MINUTES * 60_000))
       ).map(readBack);
@@ -337,7 +345,7 @@ export function createInboxService({
           toAccountId: topup.account_id,
           amount: topup.amount,
           date: topup.occurred_at,
-          note: topup.raw_text.match(/Top ?up/i) ? 'Top up' : undefined,
+          note: 'Top up',
         },
       ];
       if (fee)
@@ -367,14 +375,24 @@ export function createInboxService({
       if (item.pair_id) await repos.inbox.unpairStatement(ws, item.pair_id).run();
     },
 
-    /** What waits for review (the oldest 500), how many in all, and the latest imports. */
+    /**
+     * What waits for review (the oldest 500; `capped` when there are more), how many cards in all, how many
+     * "Add all" would take of those shown, and the latest imports.
+     */
     async list() {
-      const [items, waiting, imports] = await Promise.all([
-        repos.inbox.review(ws, { limit: REVIEW_LIMIT }),
+      const [rows, waiting, imports] = await Promise.all([
+        repos.inbox.review(ws, { limit: REVIEW_LIMIT + 1 }),
         repos.inbox.count(ws),
         repos.inbox.imports(ws),
       ]);
-      return { waiting, items: items.map(view), imports };
+      const items = rows.slice(0, REVIEW_LIMIT);
+      return {
+        waiting,
+        capped: rows.length > REVIEW_LIMIT,
+        addable: items.filter(addable).length,
+        items: items.map(view),
+        imports,
+      };
     },
 
     count: () => repos.inbox.count(ws),
@@ -420,20 +438,14 @@ export function createInboxService({
     },
 
     /**
-     * "Add all unmatched": every waiting item with no entry suggested (of one import when given) becomes an entry.
-     * A top-up's paired banners are left for Yes / No: added one by one they would count as spending and income.
+     * "Add all unmatched": every `addable` waiting item (of one import when given) becomes an entry.
      */
     async addAll(importId?: string) {
       let added = 0;
       // The list is capped, so keep going until nothing unmatched is left.
       for (;;) {
         const items = (await repos.inbox.review(ws, { importId, limit: REVIEW_LIMIT })).filter(
-          i =>
-            !i.suggested &&
-            !i.pair_id &&
-            i.kind === 'TRANSACTION' &&
-            i.amount !== null &&
-            i.account_id !== null,
+          addable,
         );
         if (!items.length) return added;
         added += await addItems(items);

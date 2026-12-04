@@ -56,6 +56,7 @@ const COLUMNS =
 // The suggested entry as it is now: gone (deleted since) reads as no suggestion.
 const SUGGESTED = `(SELECT substr(t.occurred_at, 1, 10) || '|' || COALESCE(t.merchant, '') FROM transactions t
   WHERE t.group_id = i.suggested_entry_id AND t.deleted_at IS NULL ORDER BY t.rowid LIMIT 1) AS suggested`;
+const BANNER_COLUMNS = 'id, app, amount, pair_id, account_id, occurred_at, raw_text';
 const PATCHABLE = ['status', 'category_id', 'account_id', 'entry_id', 'pair_id'];
 
 export function inboxRepo(db: D1Database) {
@@ -168,7 +169,7 @@ export function inboxRepo(db: D1Database) {
     recentBanners(ws: string, since: string) {
       return all<WaitingBanner>(
         db,
-        `SELECT id, app, amount, pair_id, account_id, occurred_at, raw_text FROM inbox_items
+        `SELECT ${BANNER_COLUMNS} FROM inbox_items
         WHERE workspace_id = ? AND app IS NOT NULL AND status = 'REVIEW' AND created_at >= ?
         ORDER BY created_at DESC, rowid DESC`,
         ws,
@@ -180,7 +181,7 @@ export function inboxRepo(db: D1Database) {
     pairOf(ws: string, pairId: string) {
       return all<WaitingBanner>(
         db,
-        `SELECT id, app, amount, pair_id, account_id, occurred_at, raw_text FROM inbox_items
+        `SELECT ${BANNER_COLUMNS} FROM inbox_items
         WHERE workspace_id = ? AND status = 'REVIEW' AND pair_id = ? ORDER BY rowid`,
         ws,
         pairId,
