@@ -59,7 +59,7 @@ function ProjectPage({ p, back }: { p: ShownProject; back: Back }) {
               {p.mode === 'RECURRING' && (
                 <Key label="WITHDRAW" onClick={() => setSheet('withdraw')} />
               )}
-              <Key label="TOP UP" off />
+              <Key label="TOP UP" disabled />
             </div>
             <p className="text-[13px] text-muted">
               Due {dayShort(p.current.dueOn)} · pays into{' '}
