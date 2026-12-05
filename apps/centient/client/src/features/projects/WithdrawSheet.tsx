@@ -84,7 +84,7 @@ export function WithdrawSheet({
           large
           rounded
           disabled={Boolean(error)}
-          className="!bg-pink !text-white"
+
           onClick={save}
         >
           {error ?? `REQUEST ${formatMoney(amount, p.currency)}`}

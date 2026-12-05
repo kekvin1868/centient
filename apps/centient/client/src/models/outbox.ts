@@ -395,7 +395,7 @@ export type Outbox = ReturnType<typeof createOutbox>;
 export const outboxItems = signal<OutboxItem[]>([]);
 
 /** A random UUID. `crypto.randomUUID` exists only on https and localhost; a phone on the Mac's LAN address has neither. */
-function uuid() {
+export function uuid() {
   if (crypto.randomUUID) return crypto.randomUUID();
   const b = crypto.getRandomValues(new Uint8Array(16));
   b[6] = (b[6] & 0x0f) | 0x40;

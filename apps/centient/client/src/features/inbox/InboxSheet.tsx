@@ -1,8 +1,10 @@
 // The Inbox (a sheet): payments an import or a photo brought in, waiting for your OK. Review them one by one, or add
 // every one that matches no saved entry at once. The latest imports are listed with Undo.
+import autoAnimate from '@formkit/auto-animate';
 import { useQuery } from '@tanstack/react-query';
 import { Block, Button } from 'konsta/react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { retroList } from '../../lib/motion';
 import { inboxApi, inboxQueries, type InboxImport, type InboxItem } from '../../models/inbox';
 import { persist } from '../../models/query';
 import { ConfirmSheet } from '../../ui/ConfirmSheet';
@@ -12,6 +14,7 @@ import { Sheet } from '../../ui/Sheet';
 import { showToast } from '../../ui/Toast';
 import { WinButton } from '../../ui/WinButton';
 import { InboxCard } from './InboxCard';
+import { cardsOf, MoveCard } from './MoveCard';
 
 export function InboxSheet({
   open,
@@ -25,13 +28,10 @@ export function InboxSheet({
 }) {
   const { data } = useQuery({ ...inboxQueries.list(), enabled: open });
   const [undoing, setUndoing] = useState<InboxImport | null>(null);
-  // What "Add all" takes: payments with nothing missing that match no saved entry.
-  const unmatched =
-    data?.items.filter(
-      i => !i.suggested && i.kind === 'TRANSACTION' && i.amount !== null && i.accountId !== null,
-    ).length ?? 0;
-  const capped = data ? data.items.length < data.waiting : false;
-
+  // Cards added, moved or dismissed collapse out like the entry list's rows; attached each time the sheet draws the list.
+  const list = useCallback((el: HTMLUListElement | null) => {
+    if (el) autoAnimate(el, retroList);
+  }, []);
   const addAll = async () => {
     if (await persist(() => inboxApi.addAll())) showToast('Added');
   };
@@ -48,19 +48,25 @@ export function InboxSheet({
             <Block>
               <p className="text-[15px]">
                 {data.waiting
-                  ? `${data.waiting} waiting for your OK${capped ? `, the oldest ${data.items.length} shown` : ''}. Nothing is saved until you add it.`
+                  ? `${data.waiting} waiting for your OK${data.capped ? `, the oldest ${data.items.length} shown` : ''}. Nothing is saved until you add it.`
                   : 'Nothing is waiting. Payments you import or photograph land here first, so you can check them.'}
               </p>
-              {unmatched > 0 && (
+              {data.addable > 0 && (
                 <Button large rounded className="mt-3" onClick={addAll}>
-                  {capped ? 'Add all without a match' : `Add all ${unmatched} without a match`}
+                  {data.capped
+                    ? 'Add all without a match'
+                    : `Add all ${data.addable} without a match`}
                 </Button>
               )}
             </Block>
-            <ul className="flex flex-col gap-2 px-4" aria-label="Waiting for review">
-              {data.items.map(item => (
-                <InboxCard key={`inbox:${item.id}`} item={item} onEdit={onEdit} />
-              ))}
+            <ul ref={list} className="flex flex-col gap-2 px-4" aria-label="Waiting for review">
+              {cardsOf(data.items).map(card =>
+                'move' in card ? (
+                  <MoveCard key={`move:${card.move.topup.id}`} {...card.move} />
+                ) : (
+                  <InboxCard key={`inbox:${card.item.id}`} item={card.item} onEdit={onEdit} />
+                ),
+              )}
             </ul>
             {data.imports.length > 0 && (
               <Group

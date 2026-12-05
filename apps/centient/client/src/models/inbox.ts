@@ -40,7 +40,18 @@ export const inboxApi = {
   /** The payment is the entry that was suggested; nothing new is saved. */
   link: (id: string) => call(one.link.$post({ param: { id } })),
   dismiss: (id: string) => call(one.dismiss.$post({ param: { id } })),
+  /** A top-up's banners (bank out, e-wallet in, its fee) become one transfer and the fee. */
+  move: (id: string) => call(one.move.$post({ param: { id } })),
+  /** "No, 2 payments": the top-up's banners wait as cards of their own. */
+  unpair: (id: string) => call(one.unpair.$post({ param: { id } })),
   /** Every waiting payment without a suggested entry becomes an entry. */
   addAll: () => call(client.api.inbox['add-all'].$post({ json: {} })),
   undoImport: (id: string) => call(client.api.inbox.imports[':id'].$delete({ param: { id } })),
 };
+
+/** The apps whose payment notifications are caught, as the server names them (MYBCA) and as people write them. */
+export const BANNER_APPS = [
+  { app: 'MYBCA', label: 'myBCA' },
+  { app: 'OVO', label: 'OVO' },
+] as const;
+export const appName = (app: string) => BANNER_APPS.find(a => a.app === app)?.label ?? app;

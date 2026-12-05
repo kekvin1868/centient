@@ -9,6 +9,7 @@ import { AmountField } from '../../ui/AmountField';
 import { DateRow } from '../../ui/Fields';
 import { Group } from '../../ui/List';
 import { Sheet } from '../../ui/Sheet';
+import { uuid } from '../../models/outbox';
 
 export function HistorySheet({
   p,
@@ -24,7 +25,7 @@ export function HistorySheet({
   const [paidOn, setPaidOn] = useState(first.startsOn);
   const [startsOn, setStartsOn] = useState(addDays(first.startsOn, -p.roundDays));
   const [share, setShare] = useState<number | null>(null);
-  const [key] = useState(() => crypto.randomUUID());
+  const [key] = useState(uuid);
   const error =
     share === null
       ? 'Enter the share'
@@ -60,7 +61,7 @@ export function HistorySheet({
           large
           rounded
           disabled={Boolean(error)}
-          className="!bg-pink !text-white"
+
           onClick={save}
         >
           {error ?? 'ADD ROUND'}

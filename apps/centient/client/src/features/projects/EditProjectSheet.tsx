@@ -78,7 +78,7 @@ export function EditProjectSheet({
           large
           rounded
           disabled={Boolean(error)}
-          className="!bg-pink !text-white"
+
           onClick={save}
         >
           {error ?? 'SAVE'}

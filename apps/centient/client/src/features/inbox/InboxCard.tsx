@@ -6,18 +6,22 @@ import { useRef, useState } from 'react';
 import { dayLabel, formatMoney } from '../../lib/format';
 import { titleCase } from '../../lib/labels';
 import { active, catalog, everyday, me, nameOf } from '../../lib/state';
-import { inboxApi, inboxQueries, type InboxItem } from '../../models/inbox';
+import { appName, inboxApi, inboxQueries, type InboxItem } from '../../models/inbox';
 import { persist } from '../../models/query';
-import { WinButton } from '../../ui/WinButton';
+import { Key } from '../../ui/Key';
+import { Tag } from '../../ui/Tag';
+import { Callout, CardShell, PickRow } from './CardShell';
 
-const select = 'min-w-0 flex-1 bg-transparent text-ink underline';
+const select = 'min-w-0 flex-1 bg-transparent text-right font-semibold text-ink';
 
 export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: InboxItem) => void }) {
   const cat = catalog.value;
   const today = me.value?.today ?? '';
   const balance = item.kind === 'BALANCE';
   const out = (item.amount ?? -1) < 0;
-  const name = balance ? 'Balance check' : (item.merchant ?? 'No name');
+  // A transfer in names no shop: its note ("From ****AEL") is its name then.
+  const named = !balance && !item.merchant && Boolean(item.note);
+  const name = balance ? 'Balance check' : (item.merchant ?? item.note ?? 'No name');
   const currency = cat.accounts.find(a => a.id === item.accountId)?.currency_code;
   const complete = item.amount !== null && item.accountId !== null;
   // Adding moves balances, budgets and lists, so everything refreshes; the rest only touches the Inbox.
@@ -34,29 +38,61 @@ export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: Inbox
     return persist(() => inboxApi.add(item.id));
   };
 
+  // The suggested twin makes "Same one" the likely answer; otherwise Add is.
+  const keys = [
+    item.suggested && (
+      <Key
+        key="same"
+        label="Same one"
+        main
+        aria={`${name} is the entry already logged`}
+        onClick={() => persist(() => inboxApi.link(item.id), inboxOnly)}
+      />
+    ),
+    complete && (
+      <Key
+        key="add"
+        label={balance ? 'Set balance' : item.suggested ? 'Add anyway' : 'Add'}
+        main={!item.suggested}
+        aria={`Add ${name}`}
+        onClick={add}
+      />
+    ),
+    !balance && (
+      <Key
+        key="edit"
+        label="Edit"
+        main={!complete && !item.suggested}
+        aria={`Edit ${name}`}
+        onClick={() => onEdit({ ...item, categoryId })}
+      />
+    ),
+    <Key
+      key="dismiss"
+      label="Dismiss"
+      aria={`Dismiss ${name}`}
+      onClick={() => persist(() => inboxApi.dismiss(item.id), inboxOnly)}
+    />,
+  ].filter(Boolean);
+
   return (
-    <li className="panel rounded-2xl bg-white px-3.5 py-3 dark:bg-raised">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 truncate text-[15px] font-bold">{name}</span>
-        <span className={`num shrink-0 font-extrabold ${out ? '' : 'text-primary'}`}>
-          {item.amount === null
-            ? 'Amount not read'
-            : `${balance ? '' : out ? '−' : '+'}${formatMoney(Math.abs(item.amount), currency)}`}
-        </span>
-      </div>
-      <p className="text-[13px] text-muted">
-        {[
-          dayLabel(item.date, today),
-          item.accountId && nameOf(cat.accounts, item.accountId),
-          item.note,
-          item.source === 'UPLOAD' && 'from a photo',
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </p>
+    <CardShell
+      tag={tagOf(item)}
+      day={dayLabel(item.date, today)}
+      name={name}
+      amount={
+        item.amount === null ? (
+          <span className="text-[15px] text-muted">Amount not read</span>
+        ) : (
+          `${balance ? '' : out ? '−' : '+'}${formatMoney(Math.abs(item.amount), currency)}`
+        )
+      }
+      gain={!balance && !out}
+      meta={[item.accountId && nameOf(cat.accounts, item.accountId), named ? null : item.note]}
+      keys={keys}
+    >
       {balance ? (
-        <label className="mt-1 flex items-center gap-2 text-[13px] text-muted">
-          Account
+        <PickRow label="Account">
           <select
             className={select}
             aria-label="Account for this balance"
@@ -70,11 +106,10 @@ export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: Inbox
               </option>
             ))}
           </select>
-        </label>
+        </PickRow>
       ) : (
         item.amount !== null && (
-          <label className="mt-1 flex items-center gap-2 text-[13px] text-muted">
-            Category
+          <PickRow label="Category">
             <select
               className={select}
               aria-label={`Category for ${name}`}
@@ -94,46 +129,30 @@ export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: Inbox
                   </option>
                 ))}
             </select>
-          </label>
+          </PickRow>
         )
       )}
       {item.suggested && (
-        <p className="mt-1 text-[13px]">
+        <Callout tag={<Tag tone="warn">Match?</Tag>}>
           Looks like {titleCase(item.suggested.merchant) || 'an entry'} on{' '}
           {dayLabel(item.suggested.date, today)}, already logged.
-        </p>
+        </Callout>
       )}
       {!balance && !complete && (
-        <p className="mt-1 text-[13px]">
-          {item.amount === null ? 'The amount' : 'The account'} is missing: open it to fill it in.
-        </p>
+        <Callout tag={<Tag tone="bad">Missing</Tag>}>
+          {item.amount === null ? 'The amount' : 'The account'}: tap Edit to fill it in.
+        </Callout>
       )}
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {item.suggested && (
-          <WinButton
-            label={`${name} is the entry already logged`}
-            onClick={() => persist(() => inboxApi.link(item.id), inboxOnly)}
-          >
-            Same one
-          </WinButton>
-        )}
-        {complete && (
-          <WinButton label={`Add ${name}`} onClick={add}>
-            {balance ? 'Set this balance' : item.suggested ? 'Add anyway' : 'Add'}
-          </WinButton>
-        )}
-        {!balance && (
-          <WinButton label={`Edit ${name}`} onClick={() => onEdit({ ...item, categoryId })}>
-            Edit
-          </WinButton>
-        )}
-        <WinButton
-          label={`Dismiss ${name}`}
-          onClick={() => persist(() => inboxApi.dismiss(item.id), inboxOnly)}
-        >
-          Dismiss
-        </WinButton>
-      </div>
-    </li>
+    </CardShell>
   );
+}
+
+/** Where an item came from, as the tag on its card: the app whose notification it was, or a photo. */
+function tagOf(item: InboxItem) {
+  if (item.app) return <Tag tone="miku">{appName(item.app)}</Tag>;
+  if (item.kind === 'BALANCE') return <Tag tone="plain">Balance</Tag>;
+  if (item.source === 'UPLOAD' || item.source === 'SCREENSHOT')
+    return <Tag tone="plain">Photo</Tag>;
+  if (item.source === 'CSV') return <Tag tone="plain">Import</Tag>;
+  return null;
 }
