@@ -51,6 +51,17 @@ export type WaitingBanner = Pick<
   raw_text: string;
 };
 
+/** A banner no rule could read that mentions an amount: kept a few days in case it was a payment. */
+export type BannerMiss = {
+  id: string;
+  /** Guessed from the amount (IDR = myBCA, Rp = OVO); null when neither. */
+  app: string | null;
+  text: string;
+  /** ISO, UTC (stored as `YYYY-MM-DD HH:MM:SS`, like datetime('now')). */
+  caught_at: string;
+};
+const CAUGHT_AT = "strftime('%Y-%m-%dT%H:%M:%SZ', caught_at) AS caught_at";
+
 const COLUMNS =
   'i.id, i.source, i.kind, i.status, i.import_id, i.amount, i.occurred_at, i.merchant, i.note, i.account_id, i.category_id, i.suggested_entry_id, i.entry_id, i.app, i.pair_id';
 // The suggested entry as it is now: gone (deleted since) reads as no suggestion.
@@ -207,6 +218,63 @@ export function inboxRepo(db: D1Database) {
         from,
         to,
       );
+    },
+
+    /** The latest payment caught from a banner, whatever became of it: the Auto-log page's "Last payment". */
+    lastCaught(ws: string) {
+      return db
+        .prepare(
+          `SELECT amount, merchant, note, app, strftime('%Y-%m-%dT%H:%M:%SZ', created_at) AS caught_at FROM inbox_items
+          WHERE workspace_id = ? AND app IS NOT NULL ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+        )
+        .bind(ws)
+        .first<Pick<InboxItem, 'amount' | 'merchant' | 'note' | 'app'> & { caught_at: string }>();
+    },
+
+    /**
+     * Keeps a banner no rule could read (it mentions an amount), and forgets the ones older than `before`. The same
+     * banner sent again (its `content_hash`) is kept once. Times as `YYYY-MM-DD HH:MM:SS` UTC.
+     */
+    keepMissStatements(
+      ws: string,
+      m: Omit<BannerMiss, 'id'> & { content_hash: string },
+      before: string,
+    ) {
+      return [
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO banner_misses (id, workspace_id, app, text, content_hash, caught_at)
+            VALUES (?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(uid(), ws, m.app, m.text, m.content_hash, m.caught_at),
+        db
+          .prepare('DELETE FROM banner_misses WHERE workspace_id = ? AND caught_at < ?')
+          .bind(ws, before),
+      ];
+    },
+
+    /** Banners not understood, caught at or after `since`, newest first. */
+    misses(ws: string, since: string) {
+      return all<BannerMiss>(
+        db,
+        `SELECT id, app, text, ${CAUGHT_AT} FROM banner_misses
+        WHERE workspace_id = ? AND caught_at >= ? ORDER BY rowid DESC`,
+        ws,
+        since,
+      );
+    },
+
+    miss(ws: string, id: string) {
+      return db
+        .prepare(
+          `SELECT id, app, text, ${CAUGHT_AT} FROM banner_misses WHERE workspace_id = ? AND id = ?`,
+        )
+        .bind(ws, id)
+        .first<BannerMiss>();
+    },
+
+    removeMissStatement(ws: string, id: string) {
+      return db.prepare('DELETE FROM banner_misses WHERE workspace_id = ? AND id = ?').bind(ws, id);
     },
   };
 }

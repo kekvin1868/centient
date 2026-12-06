@@ -21,6 +21,7 @@ const STATEMENTS = [
   inWs('projects'),
   inWs('tickets'),
   inWs('inbox_items'),
+  inWs('banner_misses'),
   inWs('bill_payments'),
   inWs('plan_interest'),
   inWs('card_interest'),

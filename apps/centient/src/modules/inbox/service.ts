@@ -1,7 +1,15 @@
 // Inbox use cases: bring payments in (a CSV import, or the text read from a photo), review them (add as a new
 // entry, link to the entry that is already there, or dismiss), and undo a whole import.
 import type { ServiceDeps } from '../../context';
-import { type BannerApp, pairUp, readBanner } from '../../domain/banner';
+import {
+  amountIn,
+  BANNER_APPS,
+  type BannerApp,
+  guessApp,
+  pairUp,
+  readAnyBanner,
+  readBanner,
+} from '../../domain/banner';
 import { addDays, jakartaToday, realDay } from '../../domain/cycle';
 import { suggestDuplicates } from '../../domain/inbox';
 import { DomainError } from '../../domain/ledger';
@@ -30,6 +38,9 @@ const LEDGER_BATCH = 50;
 const REVIEW_LIMIT = 500;
 // The banners of one top-up land within a minute; ten leaves room for a slow phone.
 const PAIR_MINUTES = 10;
+// How long a banner Centient didn't understand stays in Settings' "Not understood" list.
+const MISS_DAYS = 7;
+const DAY_MS = 86_400_000;
 /** A moment as SQLite writes datetime('now'): `YYYY-MM-DD HH:MM:SS`, UTC. */
 const sqlTime = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 /**
@@ -121,6 +132,33 @@ export function createInboxService({
       })),
     );
     return twin;
+  }
+
+  /** The account picked for an app's banners in Settings (`provider`), or null when none is. */
+  const accountOf = (c: Snapshot, app: BannerApp) =>
+    c.accounts.find(a => a.provider === app && !a.archived_at && a.kind !== 'IOU') ?? null;
+
+  /** One app's reading of a banner, in the shape readAnyBanner gives. */
+  const readOne = (app: BannerApp, text: string) => {
+    const banner = readBanner(app, text);
+    return banner && { app, banner };
+  };
+
+  /** Keeps a banner no rule reads when it mentions an amount ("Not understood"), dropping week-old ones. */
+  async function keepMiss(text: string, caught: number, at?: string) {
+    if (amountIn(text) === null) return;
+    await repos.batch(
+      repos.inbox.keepMissStatements(
+        ws,
+        {
+          app: guessApp(text),
+          text,
+          content_hash: `${at ?? caught}|${text}`,
+          caught_at: sqlTime(caught),
+        },
+        sqlTime(now() - MISS_DAYS * DAY_MS),
+      ),
+    );
   }
 
   /** A waiting banner with what its sentence says (its kind, the bank of a top-up). */
@@ -260,19 +298,23 @@ export function createInboxService({
     },
 
     /**
-     * Brings in one payment from an app's notification (a Shortcut automation sends the banner's text). Only the
-     * sentences in domain/banner are read; anything else (promos, points) is `ignored` and nothing is kept. The
-     * account is the one picked for that app in Settings (`provider`). It waits for review. A top-up's three
-     * banners pair into one move: the first says `review`, those that join it `paired` (the phone stays quiet).
-     * `at`: when the phone caught it; the same banner sent again with the same `at` is a 409 DUPLICATE.
+     * Brings in one payment from an app's notification (the phone's Shortcut sends the banner's text). Only the
+     * sentences in domain/banner are read, each app's in turn when the phone doesn't say which app it was. Anything
+     * else is `ignored`; of those, one that mentions an amount is kept a week as "not understood" (it may be a
+     * payment in a sentence not known yet), the rest (promos, points) leave nothing. The account is the one picked
+     * for that app in Settings (`provider`). It waits for review. A top-up's three banners pair into one move: the
+     * first says `review`, those that join it `paired` (the phone stays quiet). `at`: when the phone caught it; the
+     * same banner sent again with the same `at` is a 409 DUPLICATE.
      */
-    async banner(i: { app: BannerApp; text: string; at?: string }) {
-      const b = readBanner(i.app, i.text);
-      if (!b) return { status: 'ignored' as const };
-      const c = await catalog.load();
-      const account =
-        c.accounts.find(a => a.provider === i.app && !a.archived_at && a.kind !== 'IOU') ?? null;
+    async banner(i: { app?: BannerApp; text: string; at?: string }) {
       const caught = i.at ? Date.parse(i.at) : now();
+      const read = i.app ? readOne(i.app, i.text) : readAnyBanner(i.text);
+      if (!read) {
+        await keepMiss(i.text, caught, i.at);
+        return { status: 'ignored' as const };
+      }
+      const { app, banner: b } = read;
+      const account = accountOf(await catalog.load(), app);
       const date = jakartaToday(caught);
       const amount = b.direction === 'OUT' ? -b.amount : b.amount;
       const suggested = await savedTwin(account?.id ?? null, amount, date);
@@ -280,19 +322,16 @@ export function createInboxService({
         await repos.inbox.recentBanners(ws, sqlTime(caught - PAIR_MINUTES * 60_000))
       ).map(readBack);
       const id = crypto.randomUUID();
-      const pair = pairUp(
-        { id, app: i.app, amount, pairId: null, kind: b.kind, bank: b.bank },
-        recent,
-      );
+      const pair = pairUp({ id, app, amount, pairId: null, kind: b.kind, bank: b.bank }, recent);
       const [insert] = repos.inbox.insertStatements(
         ws,
         [
           {
             id,
             source: 'TEXT',
-            app: i.app,
+            app,
             import_id: null,
-            content_hash: i.at ? `banner|${i.app}|${i.at}|${i.text}` : null,
+            content_hash: i.at ? `banner|${app}|${i.at}|${i.text}` : null,
             amount,
             occurred_at: date,
             merchant: b.merchant,
@@ -314,12 +353,81 @@ export function createInboxService({
       // A fee next to its top-up stays quiet on the phone too: the bank's side is on its way to make the move.
       const joins =
         (pair && pair.pairId !== id) ||
-        (b.kind === 'FEE' && recent.some(r => r.kind === 'TOPUP' && r.app === i.app));
+        (b.kind === 'FEE' && recent.some(r => r.kind === 'TOPUP' && r.app === app));
       return {
         status: joins ? ('paired' as const) : ('review' as const),
         id,
         summary,
       };
+    },
+
+    /**
+     * Settings → Auto-log payments: the last payment caught from a banner (whatever became of it), and the banners
+     * of the last week that mentioned an amount but no known sentence ("Not understood").
+     */
+    async banners() {
+      const [last, misses] = await Promise.all([
+        repos.inbox.lastCaught(ws),
+        repos.inbox.misses(ws, sqlTime(now() - MISS_DAYS * DAY_MS)),
+      ]);
+      return {
+        last: last && {
+          amount: last.amount,
+          merchant: last.merchant,
+          note: last.note,
+          app: last.app,
+          caughtAt: last.caught_at,
+        },
+        misses: misses.map(m => ({
+          id: m.id,
+          app: m.app,
+          text: m.text,
+          caughtAt: m.caught_at,
+          amount: amountIn(m.text),
+        })),
+      };
+    },
+
+    /**
+     * "Add to Inbox" on a banner Centient didn't understand: a card with its amount as money out (most such banners
+     * are payments; the card can be edited) on the account picked for its likely app, waiting for review. The banner
+     * leaves the "Not understood" list.
+     */
+    async addMiss(missId: string) {
+      const m = await repos.inbox.miss(ws, missId);
+      if (!m) throw new DomainError('NOT_FOUND', 'That notification is no longer kept');
+      const found = amountIn(m.text);
+      if (!found) throw new DomainError('INBOX_INCOMPLETE', 'No amount in that notification');
+      const app = BANNER_APPS.find(a => a === m.app);
+      const account = app ? accountOf(await catalog.load(), app) : null;
+      const caught = Date.parse(m.caught_at);
+      const date = jakartaToday(caught);
+      const amount = -found;
+      const id = crypto.randomUUID();
+      const [insert] = repos.inbox.insertStatements(
+        ws,
+        [
+          {
+            id,
+            source: 'TEXT',
+            app,
+            import_id: null,
+            content_hash: `miss|${m.id}`,
+            amount,
+            occurred_at: date,
+            merchant: null,
+            note: m.text.replace(/\s+/g, ' ').trim().slice(0, 120),
+            account_id: account?.id ?? null,
+            category_id: null,
+            suggested_entry_id: await savedTwin(account?.id ?? null, amount, date),
+            raw_text: m.text,
+            created_at: sqlTime(caught),
+          },
+        ],
+        false,
+      );
+      await repos.batch([insert, repos.inbox.removeMissStatement(ws, m.id)]);
+      return { id };
     },
 
     /**

@@ -1,7 +1,7 @@
 // Payment notifications (catch-notification slice 0): the sentences are the real ones caught on the owner's
 // iPhone on 2026-11-30 / 2026-12-01 (names masked by the bank itself), then the service against SQLite.
 import { describe, expect, it } from 'vitest';
-import { pairUp, readBanner } from '../src/domain/banner';
+import { amountIn, guessApp, pairUp, readAnyBanner, readBanner } from '../src/domain/banner';
 import { world } from './world';
 
 const BCA_SPENT = 'Financial Diary\nYou spent IDR 1,000.00 at Account Transfer.';
@@ -68,6 +68,30 @@ describe('reading a banner', () => {
     }
     expect(readBanner('OVO', BCA_SPENT)).toBeNull();
     expect(readBanner('MYBCA', OVO_GRAB)).toBeNull();
+  });
+});
+
+describe('a banner from either app (one automation sends them all)', () => {
+  it('tells the app by the sentence', () => {
+    for (const text of [BCA_SPENT, BCA_TOPUP, BCA_IN])
+      expect(readAnyBanner(text)?.app).toBe('MYBCA');
+    for (const text of [OVO_GRAB, OVO_WARTEG, OVO_TOPUP, OVO_FEE])
+      expect(readAnyBanner(text)?.app).toBe('OVO');
+    for (const text of PROMOS) expect(readAnyBanner(text)).toBeNull();
+  });
+
+  it('finds the amount in a sentence it does not know, and its likely app', () => {
+    const pln = 'OVO\nPembayaran tagihan PLN Rp150.000 berhasil';
+    expect(amountIn(pln)).toBe(150_000);
+    expect(guessApp(pln)).toBe('OVO');
+    const qris = 'Financial Diary\nQRIS payment of IDR 52,500.00 to KOPI KENANGAN';
+    expect(amountIn(qris)).toBe(52_500);
+    expect(guessApp(qris)).toBe('MYBCA');
+    // "Hingga 100JT" and points name no Rp / IDR amount: nothing to keep.
+    for (const text of PROMOS) {
+      expect(amountIn(text)).toBeNull();
+      expect(guessApp(text)).toBeNull();
+    }
   });
 });
 
@@ -228,5 +252,74 @@ describe('catching banners', () => {
     await svc().inbox.unpair(out.id!);
     expect((await svc().inbox.list()).items.every(i => i.pairId === null)).toBe(true);
     await expect(svc().inbox.move(out.id!)).rejects.toThrow(/on its own/);
+  });
+
+  it('without the app named, each sentence lands on its own app’s account', async () => {
+    const { svc, bca, ovo } = await setup();
+    expect(await svc().inbox.banner({ text: OVO_GRAB })).toMatchObject({ status: 'review' });
+    expect(await svc().inbox.banner({ text: BCA_SPENT })).toMatchObject({ status: 'review' });
+    const { items } = await svc().inbox.list();
+    expect(items.map(i => [i.app, i.accountId])).toEqual(
+      expect.arrayContaining([
+        ['OVO', ovo],
+        ['MYBCA', bca],
+      ]),
+    );
+  });
+
+  it('keeps a week of banners it could not read that name an amount, and adds one to the Inbox', async () => {
+    const { svc, ovo, later } = await setup();
+    const pln = {
+      text: 'OVO\nPembayaran tagihan PLN Rp150.000 berhasil',
+      at: '2026-12-01T15:45:00+07:00',
+    };
+    expect(await svc().inbox.banner(pln)).toEqual({ status: 'ignored' });
+    expect(await svc().inbox.banner(pln)).toEqual({ status: 'ignored' }); // sent again: kept once
+    for (const text of PROMOS) await svc().inbox.banner({ text });
+    let { misses, last } = await svc().inbox.banners();
+    expect(last).toBeNull();
+    expect(misses).toEqual([
+      {
+        id: expect.any(String),
+        app: 'OVO',
+        text: pln.text,
+        caughtAt: '2026-12-01T08:45:00Z',
+        amount: 150_000,
+      },
+    ]);
+
+    const { id } = await svc().inbox.addMiss(misses[0].id);
+    expect((await svc().inbox.banners()).misses).toEqual([]);
+    const card = (await svc().inbox.list()).items.find(i => i.id === id)!;
+    expect(card).toMatchObject({
+      amount: -150_000,
+      accountId: ovo,
+      app: 'OVO',
+      date: '2026-12-01',
+      note: 'OVO Pembayaran tagihan PLN Rp150.000 berhasil',
+    });
+    await expect(svc().inbox.addMiss(misses[0].id)).rejects.toThrow(/no longer kept/);
+
+    // A week later the list has let go of what it kept.
+    await svc().inbox.banner({
+      text: 'OVO\nCashback Rp5.000 masuk',
+      at: '2026-12-01T16:00:00+07:00',
+    });
+    later(8 * 24 * 60);
+    expect((await svc().inbox.banners()).misses).toEqual([]);
+  });
+
+  it('tells the last payment caught', async () => {
+    const { svc, later } = await setup();
+    await svc().inbox.banner({ text: OVO_GRAB });
+    later(5);
+    await svc().inbox.banner({ text: OVO_WARTEG });
+    expect((await svc().inbox.banners()).last).toEqual({
+      amount: -20_000,
+      merchant: 'warteg Mamoka Bahari, PAL',
+      note: null,
+      app: 'OVO',
+      caughtAt: '2026-12-01T08:50:00Z',
+    });
   });
 });
