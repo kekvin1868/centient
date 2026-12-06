@@ -12,6 +12,7 @@ import { createInstallmentsService } from '../modules/installments/service';
 import { createLedgerService } from '../modules/ledger/service';
 import { UNLOCK_COOKIE } from '../modules/lock/routes';
 import { createLockService } from '../modules/lock/service';
+import { createPhoneService, type PhoneSetup } from '../modules/phone/service';
 import { createPocketsService } from '../modules/pockets/service';
 import { createProjectsService } from '../modules/projects/service';
 import { createSender, vapidOf, type Sender } from '../modules/push/sender';
@@ -30,6 +31,7 @@ import { filesRepo, r2Files, type FileStore } from '../repos/files';
 import { inboxRepo } from '../repos/inbox';
 import { installmentsRepo } from '../repos/installments';
 import { lockRepo } from '../repos/lock';
+import { phoneRepo } from '../repos/phone';
 import { pricesRepo } from '../repos/prices';
 import { projectsRepo } from '../repos/projects';
 import { purgeRepo } from '../repos/purge';
@@ -54,6 +56,7 @@ export function createRepos(db: D1Database, store?: FileStore) {
     recurring: recurringRepo(db),
     inbox: inboxRepo(db),
     lock: lockRepo(db),
+    phone: phoneRepo(db),
     purge: purgeRepo(db),
     push: pushRepo(db),
     installments: installmentsRepo(db),
@@ -87,6 +90,8 @@ export function createServices(o: {
   fetch: typeof globalThis.fetch;
   /** Sends Web Push; left out when the server has no VAPID keys (and in most tests). */
   sender?: Sender | null;
+  /** The gate key and Shortcut link Connect iPhone hands out; left out when the server has none (and in tests). */
+  phone?: PhoneSetup;
 }) {
   const base = { ws: o.ws, now: o.now, repos: o.repos, catalog: createCatalog(o.ws, o.repos) };
   const ledger = createLedgerService(base);
@@ -105,6 +110,11 @@ export function createServices(o: {
     inbox: createInboxService({ ...base, ledger, accounts }),
     workspace: createWorkspaceService({ ...base, ledger, fetch: o.fetch, userId: o.user.id }),
     push: createPushService({ userId: o.user.id, repos: o.repos, sender: o.sender ?? null }),
+    phone: createPhoneService({
+      userId: o.user.id,
+      repos: o.repos,
+      setup: o.phone ?? { gate: null, shortcutLink: null },
+    }),
     lock: createLockService({
       userId: o.user.id,
       email: o.user.email,
@@ -127,12 +137,19 @@ export const init = (): MiddlewareHandler<AppEnv> => async (c, next) => {
     now: Date.now,
     fetch: send,
     sender: vapid && createSender(vapid, send),
+    phone: {
+      gate:
+        c.env.GATE_CLIENT_ID && c.env.GATE_CLIENT_SECRET
+          ? { id: c.env.GATE_CLIENT_ID, secret: c.env.GATE_CLIENT_SECRET }
+          : null,
+      shortcutLink: c.env.SHORTCUT_LINK ?? null,
+    },
   });
   c.set('services', services);
   c.set('ws', workspaceId);
   c.set('repos', repos);
-  // The app lock: while it is on, a browser without a live unlock session reaches only /api/lock. A service
-  // token (the Shortcut) has no screen to unlock on and may only add to the Inbox anyway, so it passes.
+  // The app lock: while it is on, a browser without a live unlock session reaches only /api/lock. A phone's
+  // Shortcut has no screen to unlock on, and auth() lets its key send banners only, so it passes.
   if (
     c.var.identity.via !== 'service' &&
     !c.req.path.startsWith('/api/lock') &&

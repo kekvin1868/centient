@@ -13,6 +13,7 @@ import { inboxRoutes } from './modules/inbox/routes';
 import { installmentsRoutes } from './modules/installments/routes';
 import { ledgerRoutes } from './modules/ledger/routes';
 import { lockRoutes } from './modules/lock/routes';
+import { phoneRoutes } from './modules/phone/routes';
 import { pocketsRoutes } from './modules/pockets/routes';
 import { projectsRoutes } from './modules/projects/routes';
 import { pushRoutes } from './modules/push/routes';
@@ -39,6 +40,7 @@ const routes = app
   .route('/api/inbox', inboxRoutes)
   .route('/api/lock', lockRoutes)
   .route('/api/push', pushRoutes)
+  .route('/api/phone', phoneRoutes)
   .route('/api', installmentsRoutes)
   .route('/api', reportsRoutes);
 

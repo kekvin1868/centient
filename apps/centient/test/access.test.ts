@@ -1,11 +1,16 @@
 // The production sign-in: a Cloudflare Access token is taken only when its signature, audience, issuer and
 // expiry hold, and a token signed with a key newer than our saved copy is taken once the keys are fetched again.
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { hashKey } from '../src/lib/phoneKey';
 import { identify } from '../src/middleware/auth';
+import { phoneRepo } from '../src/repos/phone';
+import { workspacesRepo } from '../src/repos/workspaces';
+import { migrationsSql, testD1 } from './d1shim';
 
 const TEAM = 'team.cloudflareaccess.com';
 const AUD = 'aud-tag';
-const env = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, SERVICE_TOKEN_EMAIL: 'owner@example.com' };
+const DB = testD1(migrationsSql());
+const env = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, DB };
 const NOW = Date.parse('2026-11-14T03:00:00Z');
 
 const b64url = (data: ArrayBuffer | string) =>
@@ -48,10 +53,13 @@ async function token(by: Signer, claims: Record<string, unknown> = {}) {
   return `${body}.${b64url(sig)}`;
 }
 
-const ask = (jwt: string) =>
+const ask = (jwt: string, phoneKey?: string) =>
   identify(
     new Request('https://cts.example.workers.dev/api/me', {
-      headers: { 'Cf-Access-Jwt-Assertion': jwt },
+      headers: {
+        'Cf-Access-Jwt-Assertion': jwt,
+        ...(phoneKey ? { 'X-Centient-Key': phoneKey } : {}),
+      },
     }),
     env,
   );
@@ -80,12 +88,18 @@ test('an Access token: who it names, and every way it is refused', async () => {
     via: 'access',
     signedInAt: NOW,
   });
-  // A service token (the Shortcut) has no email: it acts as the owner.
-  expect(await ask(await token(first, { email: undefined, common_name: 'shortcut' }))).toEqual({
-    email: 'owner@example.com',
+  // A service token is the gate key every phone shares: it has no email, and alone it names nobody. The personal
+  // key beside it says whose phone it is.
+  const gate = await token(first, { email: undefined, common_name: 'gate.access' });
+  expect(await ask(gate)).toBeNull();
+  const { userId } = await workspacesRepo(DB).ensure('friend@example.com');
+  await phoneRepo(DB).replace(userId, await hashKey('ck_friend'));
+  expect(await ask(gate, 'ck_friend')).toEqual({
+    email: 'friend@example.com',
     via: 'service',
     signedInAt: null,
   });
+  expect(await ask(gate, 'ck_someone-else')).toBeNull();
 
   expect(await ask(await token(first, { aud: ['another-app'] }))).toBeNull();
   expect(await ask(await token(first, { iss: 'https://evil.cloudflareaccess.com' }))).toBeNull();
