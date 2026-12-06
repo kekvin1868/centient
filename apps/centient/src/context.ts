@@ -10,6 +10,11 @@ export type Env = AuthEnv & {
   VAPID_SUBJECT?: string; // "mailto:you@example.com"
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
+  // Auto-log payments (Settings → Connect iPhone): the Cloudflare Access service token every phone's Shortcut sends
+  // to get past Access (the gate key), and the iCloud link of the shared "Send to Centient" Shortcut.
+  GATE_CLIENT_ID?: string;
+  GATE_CLIENT_SECRET?: string;
+  SHORTCUT_LINK?: string;
 };
 export type AppEnv = {
   Bindings: Env;

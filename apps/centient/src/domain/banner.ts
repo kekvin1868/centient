@@ -93,6 +93,36 @@ export function readBanner(app: BannerApp, text: string): Banner | null {
   return null;
 }
 
+/**
+ * The app and payment a banner tells of, trying every app's sentences: the phone's one automation sends the banners
+ * of all apps without saying which one posted it. myBCA writes English with IDR, OVO Indonesian with Rp, so no
+ * sentence of one app is ever read by the other's rules.
+ */
+export function readAnyBanner(text: string): { app: BannerApp; banner: Banner } | null {
+  for (const app of BANNER_APPS) {
+    const banner = readBanner(app, text);
+    if (banner) return { app, banner };
+  }
+  return null;
+}
+
+const IDR_AMOUNT = new RegExp(String.raw`\b${IDR}`, 'i');
+const RP_AMOUNT = new RegExp(String.raw`\b${RP}`, 'i');
+
+/**
+ * The first amount in a banner no rule reads, or null when it names none (a promo, points, "Hingga 100JT"). Such a
+ * banner is kept a while as "not understood": a payment in a sentence Centient doesn't know yet, or a promo with a
+ * price.
+ */
+export function amountIn(text: string): number | null {
+  const m = text.match(IDR_AMOUNT) ?? text.match(RP_AMOUNT);
+  return m ? Number(m[1].replace(/[.,]/g, '')) || null : null;
+}
+
+/** The app a banner no rule reads most likely came from: myBCA writes IDR, OVO Rp. */
+export const guessApp = (text: string): BannerApp | null =>
+  IDR_AMOUNT.test(text) ? 'MYBCA' : RP_AMOUNT.test(text) ? 'OVO' : null;
+
 /** A banner waiting in the Inbox, as pairing sees it. `amount` is signed (below zero = money out). */
 export type Caught = {
   id: string;

@@ -45,17 +45,25 @@ export const inboxRoutes = new Hono<AppEnv>()
   )
 
   // A payment notification, sent by the phone's Shortcut automation: `text` = the banner's title and body,
-  // `at` = when the phone caught it (ISO). Reply: `ignored` (not a payment), `review` or `paired`, a one-line summary.
+  // `at` = when the phone caught it (ISO), `app` = which app posted it (left out: Centient tells by the sentence).
+  // Reply: `ignored` (not a payment), `review` or `paired`, a one-line summary.
   .post(
     '/banner',
     json(
       z.object({
-        app: z.enum(BANNER_APPS),
+        app: z.enum(BANNER_APPS).optional(),
         text: z.string().min(1).max(2000),
         at: z.string().datetime({ offset: true }).optional(),
       }),
     ),
     async c => c.json(await c.var.services.inbox.banner(c.req.valid('json')), 201),
+  )
+
+  // Settings → Auto-log payments: the last payment caught, and the banners Centient didn't understand.
+  .get('/banners', async c => c.json(await c.var.services.inbox.banners()))
+
+  .post('/misses/:id/add', async c =>
+    c.json(await c.var.services.inbox.addMiss(c.req.param('id')), 201),
   )
 
   .post('/add-all', json(z.object({ importId: id.optional() })), async c =>

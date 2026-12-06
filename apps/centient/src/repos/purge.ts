@@ -21,6 +21,7 @@ const STATEMENTS = [
   inWs('projects'),
   inWs('tickets'),
   inWs('inbox_items'),
+  inWs('banner_misses'),
   inWs('bill_payments'),
   inWs('plan_interest'),
   inWs('card_interest'),
@@ -45,6 +46,7 @@ const STATEMENTS = [
   'DELETE FROM unlock_sessions WHERE user_id = ?1',
   'DELETE FROM lock_challenges WHERE user_id = ?1',
   'DELETE FROM push_subscriptions WHERE user_id = ?1',
+  'DELETE FROM phone_keys WHERE user_id = ?1',
   // Membership is how the workspaces are found, so they go last: the workspaces by a list read before.
 ];
 

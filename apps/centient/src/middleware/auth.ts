@@ -1,18 +1,21 @@
 // Identity: Cloudflare Access in production, a fixed email on localhost in development.
 import type { MiddlewareHandler } from 'hono';
 import type { AppEnv } from '../context';
+import { hashKey, KEY_HEADER } from '../lib/phoneKey';
+import { phoneRepo } from '../repos/phone';
 
 export type AuthEnv = {
   ACCESS_TEAM_DOMAIN?: string; // e.g. "yourteam.cloudflareaccess.com"
   ACCESS_AUD?: string; // the Access application's audience tag
-  SERVICE_TOKEN_EMAIL?: string; // the user an Access service token (the Shortcut) acts as
+  DB?: D1Database; // looks up the personal key a phone's Shortcut sends
   DEV_EMAIL?: string; // .dev.vars only; honoured on localhost, private LAN addresses and DEV_HOSTS
   DEV_HOSTS?: string; // .dev.vars only; comma-separated extra hosts, e.g. an ngrok domain behind ngrok OAuth
 };
 
 /**
  * Who a request is from, and how they got in: a person through Cloudflare Access (`signedInAt`: when that
- * sign-in happened, in ms), a service token acting as the owner (the Shortcut), or the development sign-in.
+ * sign-in happened, in ms), a phone's Shortcut (`service`: the shared gate key got it past Access, its personal key
+ * says whose it is), or the development sign-in.
  */
 export type Identity = {
   email: string;
@@ -20,11 +23,22 @@ export type Identity = {
   signedInAt: number | null;
 };
 
-/** Every /api request must be signed in; sets c.var.email and c.var.identity. */
+/** The one thing a phone's Shortcut may do: send a payment banner. */
+const BANNER_PATH = '/api/inbox/banner';
+
+/**
+ * Every /api request must be signed in; sets c.var.email and c.var.identity. A phone's key only sends banners: a
+ * leaked key can drop cards in its owner's Inbox, never read or change anything else.
+ */
 export const auth = (): MiddlewareHandler<AppEnv> => async (c, next) => {
   const identity = await identify(c.req.raw, c.env);
   if (!identity)
     return c.json({ code: 'UNAUTHORIZED', message: 'Sign in through Cloudflare Access' }, 401);
+  if (identity.via === 'service' && !(c.req.method === 'POST' && c.req.path === BANNER_PATH))
+    return c.json(
+      { code: 'FORBIDDEN', message: 'A phone key only sends payment notifications' },
+      403,
+    );
   c.set('email', identity.email);
   c.set('identity', identity);
   await next();
@@ -37,8 +51,8 @@ export async function identify(req: Request, env: AuthEnv): Promise<Identity | n
     const claims = await verifyAccessJwt(jwt, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
     if (claims?.email)
       return { email: claims.email, via: 'access', signedInAt: (claims.iat ?? 0) * 1000 || null };
-    if (claims?.common_name && env.SERVICE_TOKEN_EMAIL)
-      return { email: env.SERVICE_TOKEN_EMAIL, via: 'service', signedInAt: null };
+    // A service token has no email: it is the gate key every phone shares. Its personal key says whose it is.
+    if (claims?.common_name) return phone(req, env.DB);
     return null;
   }
   // Development only: DEV_EMAIL and DEV_HOSTS live in .dev.vars, which is never deployed. The host
@@ -49,8 +63,19 @@ export async function identify(req: Request, env: AuthEnv): Promise<Identity | n
     .map(h => h.trim())
     .filter(Boolean);
   if (env.DEV_EMAIL && (isLocalHost(host) || devHosts.includes(host)))
-    return { email: env.DEV_EMAIL, via: 'dev', signedInAt: null };
+    // A Shortcut tried against the Mac (no Access there) names its person by its key, like in production.
+    return req.headers.has(KEY_HEADER)
+      ? phone(req, env.DB)
+      : { email: env.DEV_EMAIL, via: 'dev', signedInAt: null };
   return null;
+}
+
+/** The person whose personal key the request carries (and their phone is noted as heard), or null. */
+async function phone(req: Request, db: D1Database | undefined): Promise<Identity | null> {
+  const key = req.headers.get(KEY_HEADER);
+  if (!key || !db) return null;
+  const email = await phoneRepo(db).answer(await hashKey(key));
+  return email ? { email, via: 'service', signedInAt: null } : null;
 }
 
 const isLocalHost = (host: string) =>
