@@ -4,23 +4,15 @@
 // that code while adding) → make the automation. Same phone again: copy the new code and paste it into the
 // shortcut already there (re-adding it would make a second copy the automation doesn't use).
 // No shortcut link on the server yet → no steps at all, only "not ready": there is nothing a person could do.
-import { ArrowSquareOut, Copy, HourglassMedium, Info } from '@phosphor-icons/react';
+import { HourglassMedium } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { errorText } from '../../lib/run';
-import { everyday } from '../../lib/state';
-import { BANNER_APPS } from '../../models/inbox';
 import { phoneApi, phoneQueries, setupCode, type Connection } from '../../models/phone';
 import { queryClient } from '../../models/query';
-import { Group } from '../../ui/List';
 import { Segmented } from '../../ui/Segmented';
 import { Sheet } from '../../ui/Sheet';
 import { showToast } from '../../ui/Toast';
-import { AppPickers } from './AppPickers';
-import { AddShortcutPic, AutomationPic, HoldEditPic, PasteCodePic } from './PhonePics';
-
-const PRESS = 'active:translate-y-[2px] active:shadow-none';
-const MAIN = `panel flex items-center justify-center gap-2 rounded-sm bg-miku px-3 py-3 text-[16px] text-on-miku ${PRESS}`;
-const QUIET = `panel flex items-center justify-center gap-2 rounded-sm bg-raised px-3 py-3 text-[16px] ${PRESS}`;
+import { AccountsStep, AddStep, AutomationStep, MAIN, NewCodeStep, QUIET } from './ConnectSteps';
 
 /** `action`: the step has its own main button, so Next steps back to a quiet one (one teal button per screen). */
 type Stage = { short: string; title: string; body: ReactNode; action?: boolean };
@@ -71,98 +63,6 @@ function Checkpoints({
   );
 }
 
-/** A quiet aside under a step's title: an icon says it is background, not something to do. */
-function Aside({ children }: { children: ReactNode }) {
-  return (
-    <p className="flex gap-2.5 rounded-sm bg-raised-2 px-3 py-2.5 text-[14px] leading-snug">
-      <Info size={18} weight="bold" className="mt-[1px] shrink-0 text-muted" aria-hidden="true" />
-      <span>{children}</span>
-    </p>
-  );
-}
-
-/** A rule with a label in its middle: everything below happens in that app, not in Centient. */
-function InApp({ name }: { name: string }) {
-  return (
-    <p className="flex items-center gap-3 pt-2 text-[13px] text-muted">
-      <span aria-hidden="true" className="flex-1 border-t-2 border-dashed border-edge" />
-      Then, in {name}
-      <span aria-hidden="true" className="flex-1 border-t-2 border-dashed border-edge" />
-    </p>
-  );
-}
-
-/** One numbered instruction with the phone screen it lands on right under it: the guide reads top to bottom,
- * instruction first, picture second, the same way step 3's list does. */
-function Shot({ n, caption, children }: { n: number; caption: string; children: ReactNode }) {
-  return (
-    <li className="flex flex-col gap-2">
-      <p className="flex items-start gap-2 text-[15px] leading-snug">
-        <span className="num flex h-5 w-5 shrink-0 items-center justify-center border-2 border-ink text-[12px]">
-          {n}
-        </span>
-        {caption}
-      </p>
-      {children}
-    </li>
-  );
-}
-
-const copyText = (code: string) =>
-  navigator.clipboard.writeText(code).then(
-    () => true,
-    () => false,
-  );
-
-/** An 8-bit warning sign: a yellow pixel triangle with a dark "!", drawn on an 11×10 grid with square pixels. */
-const TRIANGLE = [5, 4, 4, 3, 3, 2, 2, 1, 1, 0]
-  .map((x, y) => `M${x} ${y}h${11 - 2 * x}v1h-${11 - 2 * x}z`)
-  .join('');
-function PixelWarn() {
-  return (
-    <svg
-      viewBox="0 0 11 10"
-      width={17}
-      height={15}
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-      className="mt-0.5 shrink-0"
-    >
-      <path d={TRIANGLE} fill="var(--warn)" />
-      <path d="M5 3h1v4h-1zM5 8h1v1h-1z" fill="var(--on-tone)" />
-    </svg>
-  );
-}
-
-/** The code, shown in case the copy didn't land: pressing and holding it copies it by hand. */
-function CodeAgain({ code }: { code: string }) {
-  return (
-    <details className="text-[14px]">
-      <summary className="cursor-pointer text-muted">Paste didn't work?</summary>
-      <div className="mt-2 flex items-center gap-3 rounded-sm border border-edge bg-raised px-3 py-2">
-        <p className="min-w-0 flex-1 truncate font-mono text-[13px] select-all">{code}</p>
-        <button
-          type="button"
-          className={`${QUIET} px-2.5 py-1.5 text-[14px]`}
-          onClick={() =>
-            copyText(code).then(ok =>
-              showToast(ok ? 'Setup code copied' : "Couldn't copy. Press and hold the code."),
-            )
-          }
-        >
-          <Copy size={16} weight="bold" aria-hidden="true" /> Copy
-        </button>
-      </div>
-      <p className="mt-1.5 flex items-start gap-1.5 text-muted">
-        <PixelWarn />
-        <span>
-          Shown once only. <b className="text-bad">Renewal is required</b> if setup code is lost.
-        </span>
-      </p>
-    </details>
-  );
-}
-
 /** Shown instead of the steps when the server has no shortcut to hand out: nothing to do but wait. */
 function NotReady({ onClose }: { onClose: () => void }) {
   return (
@@ -179,6 +79,7 @@ function NotReady({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Mounted anew for each opening (AutoLog's `key`), so every opening starts at step 1 with a new key. */
 export function ConnectSheet({
   open,
   again,
@@ -195,34 +96,26 @@ export function ConnectSheet({
   const top = useRef<HTMLSpanElement>(null);
   // A new step starts at its top: the sheet would otherwise keep the last step's scroll and hide the checkpoints.
   // Only the sheet's own scroller moves (scrollIntoView also scrolled the page behind it away).
-  useEffect(() => {
-    for (let el = top.current?.parentElement; el; el = el.parentElement) {
-      if (el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY !== 'visible') {
-        el.scrollTop = 0;
-        return;
-      }
-      if (el.classList.contains('n-sheet')) return;
-    }
-  }, [at]);
-  const accounts = everyday();
-  const used = BANNER_APPS.filter(a => accounts.some(x => x.provider === a.app)).map(a => a.label);
+  useEffect(() => top.current?.closest('.app-sheet-body')?.scrollTo(0, 0), [at]);
 
   useEffect(() => {
-    if (!open) return;
-    setAt(0);
     // The latest request's key wins (a development double-run makes two; only the last one works).
     let latest = true;
     phoneApi
       .connect()
       .then(
         c => latest && setMade(c),
-        e => latest && showToast(errorText(e)),
+        e => {
+          if (!latest) return;
+          showToast(errorText(e));
+          onClose(); // no code, no steps: opening it again tries again
+        },
       )
       .finally(() => queryClient.invalidateQueries({ queryKey: phoneQueries.all() }));
     return () => {
       latest = false;
     };
-  }, [open]);
+  }, []);
 
   const title = again ? 'Connect again' : 'Connect iPhone';
   if (!made)
@@ -240,134 +133,33 @@ export function ConnectSheet({
     );
 
   const code = setupCode(made);
-  // Copy first, inside the tap (iOS only lets a tap write the clipboard), then the link opens Shortcuts.
-  const copyAndAdd = () => void copyText(code);
-
   const stages: Stage[] =
     which === 'same'
       ? [
           {
             short: 'PASTE',
             title: 'Put the new code in',
+            body: <NewCodeStep code={code} />,
             action: true,
-            body: (
-              <>
-                <Aside>
-                  Your old code stopped working. The shortcut already on your iPhone just needs the
-                  new one.
-                </Aside>
-                <button
-                  type="button"
-                  className={MAIN}
-                  onClick={() =>
-                    copyText(code).then(ok =>
-                      showToast(
-                        ok ? 'Setup code copied' : "Couldn't copy. Press and hold the code.",
-                      ),
-                    )
-                  }
-                >
-                  <Copy size={20} weight="bold" aria-hidden="true" /> Copy setup code
-                </button>
-                <InApp name="Shortcuts" />
-                <ol className="flex flex-col gap-5">
-                  <Shot n={1} caption="Hold Send to Centient, tap Edit">
-                    <HoldEditPic />
-                  </Shot>
-                  <Shot n={2} caption="Paste into Setup code, tap Done">
-                    <PasteCodePic edit />
-                  </Shot>
-                </ol>
-                <CodeAgain code={code} />
-              </>
-            ),
           },
         ]
       : [
-          {
-            short: 'PAY',
-            title: 'Where do payments go?',
-            body: (
-              <>
-                <Aside>
-                  Pick the account each app pays from. Centient only listens to the apps you pick.
-                </Aside>
-                <div className="-mx-4">
-                  <Group>
-                    <AppPickers />
-                  </Group>
-                </div>
-              </>
-            ),
-          },
+          { short: 'PAY', title: 'Where do payments go?', body: <AccountsStep /> },
           {
             short: 'ADD',
             title: 'Add the shortcut',
+            body: <AddStep code={code} link={made.shortcutLink} />,
             action: true,
-            body: (
-              <>
-                <Aside>
-                  Shortcuts is Apple's app for small automatic jobs. This step copies your{' '}
-                  <span className="text-bad">setup code</span>.
-                </Aside>
-                <a
-                  href={made.shortcutLink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={MAIN}
-                  onClick={copyAndAdd}
-                >
-                  <ArrowSquareOut size={20} weight="bold" aria-hidden="true" /> Add to Shortcuts
-                </a>
-                <InApp name="Shortcuts" />
-                <ol className="flex flex-col gap-5">
-                  <Shot n={1} caption="Tap Set Up Shortcut">
-                    <AddShortcutPic />
-                  </Shot>
-                  <Shot n={2} caption="Paste, tap Add Shortcut">
-                    <PasteCodePic />
-                  </Shot>
-                </ol>
-                <p className="text-[15px]">Then come back here and tap Next.</p>
-                <CodeAgain code={code} />
-              </>
-            ),
           },
           {
             short: 'AUTO',
             title: 'Run it on every payment',
+            body: <AutomationStep />,
             action: true,
-            body: (
-              <>
-                <Aside>
-                  An automation makes the shortcut run by itself each time a payment banner pops up.
-                </Aside>
-                <a href="shortcuts://" className={MAIN}>
-                  <ArrowSquareOut size={20} weight="bold" aria-hidden="true" /> Open Shortcuts
-                </a>
-                <InApp name="Shortcuts" />
-                <ol className="flex flex-col gap-2.5 text-[15px] leading-snug">
-                  {[
-                    'Tap Automation at the bottom, then +',
-                    `Choose Notification, tick ${(used.length ? used : BANNER_APPS.map(a => a.label)).join(' and ')}`,
-                    'Choose Run Immediately, then Next',
-                    'Pick Send to Centient',
-                  ].map((t, i) => (
-                    <li key={t} className="flex items-start gap-2">
-                      <span className="num flex h-5 w-5 shrink-0 items-center justify-center border-2 border-ink text-[12px]">
-                        {i + 1}
-                      </span>
-                      {t}
-                    </li>
-                  ))}
-                </ol>
-                <AutomationPic apps={used.length ? used : BANNER_APPS.map(a => a.label)} />
-              </>
-            ),
           },
         ];
-  const stage = stages[at] ?? stages[0]!;
-  const last = at >= stages.length - 1;
+  const stage = stages[at]!;
+  const last = at === stages.length - 1;
 
   return (
     <Sheet open={open} onClose={onClose} title={title}>

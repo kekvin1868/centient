@@ -1,5 +1,6 @@
 // Small drawings of the iPhone screens a person meets while connecting their phone (Settings → Auto-log payments),
-// so each step is a picture of what to tap rather than a paragraph. They stack one under another, each under its instruction. The part to tap glows in the app's teal.
+// so each step is a picture of what to tap rather than a paragraph, right under its instruction. The part to tap
+// glows in the app's teal.
 import type { ReactNode } from 'react';
 
 function Phone({ title, children }: { title: string; children: ReactNode }) {
@@ -26,9 +27,7 @@ function Line({ children, tap }: { children: ReactNode; tap?: boolean }) {
   );
 }
 
-const Box = ({ on }: { on: boolean }) => (
-  <span className="text-[15px] leading-none">{on ? '☑' : '☐'}</span>
-);
+const Ticked = () => <span className="text-[15px] leading-none">☑</span>;
 
 /** Add, screen 1: the page the link opens in Shortcuts. A shortcut that asks a question offers "Set Up Shortcut". */
 export function AddShortcutPic() {
@@ -53,24 +52,18 @@ export function HoldEditPic() {
   return (
     <Phone title="Shortcuts">
       <Line>⚡ Send to Centient</Line>
-      <Line tap>
-        <span>Edit</span>
-      </Line>
-      <Line>
-        <span>Share</span>
-      </Line>
+      <Line tap>Edit</Line>
+      <Line>Share</Line>
     </Phone>
   );
 }
 
-/** Add, screen 2 (or the shortcut's first box, when edited): the one setup code to paste. */
+/** The one setup code to paste: Add, screen 2, or (`edit`) the shortcut's first step, which the editor calls Text. */
 export function PasteCodePic({ edit }: { edit?: boolean }) {
   return (
     <Phone title={edit ? 'Edit' : 'Set Up'}>
-      <p className="px-1 text-[12px] text-muted">Setup code</p>
-      <Line tap>
-        <span>Paste</span>
-      </Line>
+      <p className="px-1 text-[12px] text-muted">{edit ? 'Text' : 'Setup code'}</p>
+      <Line tap>Paste</Line>
       <Line>
         <span className="mx-auto text-center leading-tight">{edit ? 'Done' : 'Add Shortcut'}</span>
       </Line>
@@ -86,14 +79,14 @@ export function AutomationPic({ apps, fresh }: { apps: string[]; fresh?: string 
       {apps.map(a => (
         <Line key={a} tap={!fresh || a === fresh}>
           <span>{a}</span>
-          <Box on />
+          <Ticked />
         </Line>
       ))}
       {!fresh && (
         <>
           <Line tap>
             <span>Run Immediately</span>
-            <Box on />
+            <Ticked />
           </Line>
           <Line tap>⚡ Send to Centient</Line>
         </>

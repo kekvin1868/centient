@@ -8,6 +8,10 @@ import { persist } from '../../models/query';
 import { PickerRow } from '../../ui/Fields';
 import { showToast } from '../../ui/Toast';
 
+/** The names of the apps that have an account, so the ones to tick on the phone. */
+export const appsInUse = () =>
+  BANNER_APPS.filter(a => everyday().some(x => x.provider === a.app)).map(a => a.label);
+
 /** A picker per app; `onSwitchOn` hears an app go from "I don't use it" to an account. */
 export function AppPickers({ onSwitchOn }: { onSwitchOn?: (label: string) => void }) {
   const accounts = everyday();
