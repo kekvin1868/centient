@@ -34,10 +34,12 @@ export const phoneApi = {
 };
 
 /**
- * The gate key as the Shortcut's "Gate key" field takes it: Cloudflare's two parts (client id, secret) in one value,
- * joined by `|`, which neither part contains; the Shortcut splits it again.
+ * The one code the "Send to Centient" Shortcut asks for: gate id, gate secret and the person's key joined by `|`
+ * (none of them contains it); the Shortcut splits it into its three headers. One paste instead of three.
+ * No gate (development: the Mac is reached without Cloudflare) → `-` holds its places.
  */
-export const gateKey = (gate: NonNullable<Connection['gate']>) => `${gate.id}|${gate.secret}`;
+export const setupCode = ({ gate, key }: Pick<Connection, 'gate' | 'key'>) =>
+  `${gate?.id ?? '-'}|${gate?.secret ?? '-'}|${key}`;
 
 /**
  * When something happened, as the Auto-log page says it: "just now", "5 min ago", "3 h ago", then the day and

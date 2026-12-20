@@ -1,5 +1,5 @@
 // Small drawings of the iPhone screens a person meets while connecting their phone (Settings → Auto-log payments),
-// so each step is a picture of what to tap rather than a paragraph. The part to tap glows in the app's teal.
+// so each step is a picture of what to tap rather than a paragraph. They stack one under another, each under its instruction. The part to tap glows in the app's teal.
 import type { ReactNode } from 'react';
 
 function Phone({ title, children }: { title: string; children: ReactNode }) {
@@ -30,32 +30,49 @@ const Box = ({ on }: { on: boolean }) => (
   <span className="text-[15px] leading-none">{on ? '☑' : '☐'}</span>
 );
 
-/** Step "Add the shortcut": the page the link opens. */
+/** Add, screen 1: the page the link opens in Shortcuts. A shortcut that asks a question offers "Set Up Shortcut". */
 export function AddShortcutPic() {
+  return (
+    <Phone title="Shortcuts">
+      <div className="flex flex-col items-center gap-1.5 py-1">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-miku text-[20px]">
+          ⚡
+        </span>
+        <span className="text-center text-[13px] font-bold leading-tight">Send to Centient</span>
+      </div>
+      <Line tap>
+        <span className="mx-auto text-center font-bold leading-tight">Set Up Shortcut</span>
+      </Line>
+      <p className="text-center text-[12px] text-muted">Don't Add</p>
+    </Phone>
+  );
+}
+
+/** Same iPhone, screen 1: pressing and holding the shortcut in Shortcuts brings up its menu, with Edit. */
+export function HoldEditPic() {
   return (
     <Phone title="Shortcuts">
       <Line>⚡ Send to Centient</Line>
       <Line tap>
-        <span className="mx-auto font-bold">Add Shortcut</span>
+        <span>Edit</span>
+      </Line>
+      <Line>
+        <span>Share</span>
       </Line>
     </Phone>
   );
 }
 
-/** Step "Paste your keys": the two questions the shortcut asks when added (or its two fields, when edited). */
-export function PasteKeysPic({ edit }: { edit?: boolean }) {
+/** Add, screen 2 (or the shortcut's first box, when edited): the one setup code to paste. */
+export function PasteCodePic({ edit }: { edit?: boolean }) {
   return (
-    <Phone title={edit ? 'Send to Centient · Edit' : 'Set up Send to Centient'}>
+    <Phone title={edit ? 'Edit' : 'Set Up'}>
+      <p className="px-1 text-[12px] text-muted">Setup code</p>
       <Line tap>
-        <span>Gate key</span>
-        <span>paste</span>
-      </Line>
-      <Line tap>
-        <span>Your key</span>
-        <span>paste</span>
+        <span>Paste</span>
       </Line>
       <Line>
-        <span className="mx-auto">{edit ? 'Done' : 'Add Shortcut'}</span>
+        <span className="mx-auto text-center leading-tight">{edit ? 'Done' : 'Add Shortcut'}</span>
       </Line>
     </Phone>
   );
