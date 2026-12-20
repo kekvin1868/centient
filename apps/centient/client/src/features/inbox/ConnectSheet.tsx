@@ -1,163 +1,200 @@
-// Connect iPhone (Settings → Auto-log payments): the steps that let a person's iPhone send their payment banners,
-// each a picture of the screen to tap. Opening it makes the person's key (shown only here; any key before stops).
-// First time or a new phone: where payments go, add the shortcut, paste the two keys, make the automation. Same
-// phone again: copy the keys and paste them into the shortcut already there (re-adding it would make a second copy
-// that the automation doesn't use).
-import { useEffect, useState, type ReactNode } from 'react';
+// Connect iPhone (Settings → Auto-log payments): the steps that let a person's iPhone send their payment banners.
+// Opening it makes the person's key (any key before stops). One step per screen under 8-bit checkpoints:
+// where payments go → add the shortcut (one tap copies the setup code and opens it in Shortcuts, which asks for
+// that code while adding) → make the automation. Same phone again: copy the new code and paste it into the
+// shortcut already there (re-adding it would make a second copy the automation doesn't use).
+// No shortcut link on the server yet → no steps at all, only "not ready": there is nothing a person could do.
+import { HourglassMedium } from '@phosphor-icons/react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { errorText } from '../../lib/run';
-import { everyday } from '../../lib/state';
-import { BANNER_APPS } from '../../models/inbox';
-import { gateKey, phoneApi, phoneQueries, type Connection } from '../../models/phone';
+import { phoneApi, phoneQueries, setupCode, type Connection } from '../../models/phone';
 import { queryClient } from '../../models/query';
-import { Group } from '../../ui/List';
 import { Segmented } from '../../ui/Segmented';
 import { Sheet } from '../../ui/Sheet';
 import { showToast } from '../../ui/Toast';
-import { AppPickers } from './AppPickers';
-import { AddShortcutPic, AutomationPic, PasteKeysPic } from './PhonePics';
+import { AccountsStep, AddStep, AutomationStep, MAIN, NewCodeStep, QUIET } from './ConnectSteps';
 
-const BUTTON =
-  'panel rounded-sm bg-miku px-3 py-2 text-[15px] text-on-miku active:translate-y-[2px] active:shadow-none';
+/** `action`: the step has its own main button, so Next steps back to a quiet one (one teal button per screen). */
+type Stage = { short: string; title: string; body: ReactNode; action?: boolean };
 
-function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+/** 8-bit checkpoints across the top: done ✓ in teal, this one a pink ◆, later ones empty; tap one to go there. */
+function Checkpoints({
+  stages,
+  at,
+  onPick,
+}: {
+  stages: Stage[];
+  at: number;
+  onPick: (i: number) => void;
+}) {
   return (
-    <section className="flex flex-col gap-3 px-4 py-4">
-      <h3 className="flex items-center gap-2.5 text-[18px] font-bold">
-        <span className="num flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink text-[15px] text-white dark:bg-miku dark:text-on-miku">
-          {n}
-        </span>
-        {title}
-      </h3>
-      {children}
-    </section>
+    <nav aria-label="Steps" className="flex flex-col gap-2 px-4 pt-4">
+      <p className="text-[13px] text-muted">
+        STEP <span className="num">{at + 1}</span>/<span className="num">{stages.length}</span>
+      </p>
+      <ol className="flex">
+        {stages.map((s, i) => (
+          <li key={s.short} className="relative flex flex-1 flex-col items-center">
+            {i < stages.length - 1 && (
+              // The rail to the next checkpoint: solid once this one is done, dashed while still ahead.
+              <span
+                aria-hidden="true"
+                className={`absolute top-[10px] left-1/2 w-full border-t-[3px] ${i < at ? 'border-miku' : 'border-dashed border-edge'}`}
+              />
+            )}
+            <button
+              type="button"
+              aria-current={i === at ? 'step' : undefined}
+              aria-label={`Step ${i + 1}: ${s.title}`}
+              onClick={() => onPick(i)}
+              className={`relative z-[1] flex h-6 w-6 items-center justify-center border-2 border-ink text-[13px] leading-none ${
+                i < at ? 'bg-miku text-on-miku' : i === at ? 'bg-pink text-white' : 'bg-raised'
+              }`}
+            >
+              {i < at ? '✓' : i === at ? '◆' : ''}
+            </button>
+            <span className={`mt-1 text-[12px] ${i === at ? 'text-ink' : 'text-muted'}`}>
+              {s.short}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 }
 
-/** One key with a Copy button: shown shortened, copied whole. */
-function CopyKey({ label, value }: { label: string; value: string | null }) {
-  const copy = () =>
-    value &&
-    navigator.clipboard.writeText(value).then(
-      () => showToast(`${label} copied`),
-      () => showToast("Couldn't copy. Press and hold the key instead."),
-    );
+/** Shown instead of the steps when the server has no shortcut to hand out: nothing to do but wait. */
+function NotReady({ onClose }: { onClose: () => void }) {
   return (
-    <div className="flex items-center gap-3 rounded-sm border border-edge bg-raised px-3 py-2">
-      <div className="min-w-0 flex-1">
-        <p className="text-[13px] text-muted">{label}</p>
-        <p className="truncate font-mono text-[14px] select-all">{value ?? 'Not set up yet'}</p>
-      </div>
-      {value && (
-        <button type="button" className={BUTTON} onClick={copy}>
-          Copy
-        </button>
-      )}
+    <div className="flex flex-col items-center gap-3 px-6 py-8 text-center">
+      <HourglassMedium size={40} weight="bold" className="text-muted" aria-hidden="true" />
+      <h3 className="text-[18px]">Not ready yet</h3>
+      <p className="text-[15px] text-muted">
+        Connecting an iPhone opens soon. There is nothing to set up on your side yet.
+      </p>
+      <button type="button" className={`${QUIET} mt-2 w-full`} onClick={onClose}>
+        Close
+      </button>
     </div>
   );
 }
 
-function Keys({ made }: { made: Connection | null }) {
-  return (
-    <>
-      <CopyKey label="Gate key" value={made?.gate ? gateKey(made.gate) : null} />
-      <CopyKey label="Your key" value={made?.key ?? null} />
-      <p className="text-[14px] text-muted">Shown only now. Lost it? Connect again.</p>
-    </>
-  );
-}
-
+/** Mounted anew for each opening (AutoLog's `key`), so every opening starts at step 1 with a new key. */
 export function ConnectSheet({
   open,
   again,
   onClose,
 }: {
   open: boolean;
-  /** A phone was connected before: offer "same iPhone" (paste the new key in) or "new iPhone" (full setup). */
+  /** A phone was connected before: offer "same iPhone" (paste the new code in) or "new iPhone" (full setup). */
   again: boolean;
   onClose: () => void;
 }) {
   const [which, setWhich] = useState<'same' | 'new'>(again ? 'same' : 'new');
+  const [at, setAt] = useState(0);
   const [made, setMade] = useState<Connection | null>(null);
-  const accounts = everyday();
-  const used = BANNER_APPS.filter(a => accounts.some(x => x.provider === a.app)).map(a => a.label);
+  const top = useRef<HTMLSpanElement>(null);
+  // A new step starts at its top: the sheet would otherwise keep the last step's scroll and hide the checkpoints.
+  // Only the sheet's own scroller moves (scrollIntoView also scrolled the page behind it away).
+  useEffect(() => top.current?.closest('.app-sheet-body')?.scrollTo(0, 0), [at]);
 
   useEffect(() => {
-    if (!open) return;
     // The latest request's key wins (a development double-run makes two; only the last one works).
     let latest = true;
     phoneApi
       .connect()
       .then(
         c => latest && setMade(c),
-        e => latest && showToast(errorText(e)),
+        e => {
+          if (!latest) return;
+          showToast(errorText(e));
+          onClose(); // no code, no steps: opening it again tries again
+        },
       )
       .finally(() => queryClient.invalidateQueries({ queryKey: phoneQueries.all() }));
     return () => {
       latest = false;
     };
-  }, [open]);
+  }, []);
+
+  const title = again ? 'Connect again' : 'Connect iPhone';
+  if (!made)
+    return (
+      <Sheet open={open} onClose={onClose} title={title}>
+        <p className="px-4 py-8 text-center text-[15px] text-muted">Getting your setup code…</p>
+      </Sheet>
+    );
+  // ponytail: the link is the readiness switch; deploy.md sets it together with the gate keys.
+  if (!made.shortcutLink)
+    return (
+      <Sheet open={open} onClose={onClose} title={title}>
+        <NotReady onClose={onClose} />
+      </Sheet>
+    );
+
+  const code = setupCode(made);
+  const stages: Stage[] =
+    which === 'same'
+      ? [
+          {
+            short: 'PASTE',
+            title: 'Put the new code in',
+            body: <NewCodeStep code={code} />,
+            action: true,
+          },
+        ]
+      : [
+          { short: 'PAY', title: 'Where do payments go?', body: <AccountsStep /> },
+          {
+            short: 'ADD',
+            title: 'Add the shortcut',
+            body: <AddStep code={code} link={made.shortcutLink} />,
+            action: true,
+          },
+          {
+            short: 'AUTO',
+            title: 'Run it on every payment',
+            body: <AutomationStep />,
+            action: true,
+          },
+        ];
+  const stage = stages[at]!;
+  const last = at === stages.length - 1;
 
   return (
-    <Sheet open={open} onClose={onClose} title={again ? 'Connect again' : 'Connect iPhone'}>
+    <Sheet open={open} onClose={onClose} title={title}>
+      <span ref={top} aria-hidden="true" />
       {again && (
         <Segmented
           label="Which iPhone"
           value={which}
-          onChange={setWhich}
+          onChange={v => {
+            setWhich(v);
+            setAt(0);
+          }}
           options={[
             { value: 'same', label: 'Same iPhone' },
             { value: 'new', label: 'New iPhone' },
           ]}
         />
       )}
-
-      {which === 'same' ? (
-        <>
-          <Step n={1} title="Copy your keys">
-            <Keys made={made} />
-          </Step>
-          <Step n={2} title="Paste them in">
-            <PasteKeysPic edit />
-            <p className="text-[15px]">Shortcuts → hold “Send to Centient” → Edit</p>
-          </Step>
-        </>
-      ) : (
-        <>
-          <Step n={1} title="Where do payments go?">
-            <div className="-mx-4">
-              <Group>
-                <AppPickers />
-              </Group>
-            </div>
-          </Step>
-          <Step n={2} title="Add the shortcut">
-            <AddShortcutPic />
-            {made?.shortcutLink ? (
-              <a
-                href={made.shortcutLink}
-                target="_blank"
-                rel="noreferrer"
-                className={`${BUTTON} text-center`}
-              >
-                Add to iPhone
-              </a>
-            ) : (
-              <p className="text-[15px] text-muted">The shortcut link isn't set up yet.</p>
-            )}
-          </Step>
-          <Step n={3} title="Paste these when asked">
-            <PasteKeysPic />
-            <Keys made={made} />
-          </Step>
-          <Step n={4} title="Make the automation">
-            <AutomationPic apps={used.length ? used : BANNER_APPS.map(a => a.label)} />
-            <p className="text-[15px]">Shortcuts → Automation → + → Notification</p>
-          </Step>
-        </>
-      )}
-      <div className="px-4 pb-4">
-        <button type="button" className={`${BUTTON} w-full`} onClick={onClose}>
-          Done
+      {stages.length > 1 && <Checkpoints stages={stages} at={at} onPick={setAt} />}
+      <section className="flex flex-col gap-3 px-4 py-4">
+        <h3 className="section-title text-[18px]">{stage.title}</h3>
+        {stage.body}
+      </section>
+      <div className="flex gap-3 border-t-2 border-edge px-4 py-4">
+        {at > 0 && (
+          <button type="button" className={`${QUIET} flex-1`} onClick={() => setAt(at - 1)}>
+            ◀ Back
+          </button>
+        )}
+        <button
+          type="button"
+          className={`${stage.action ? QUIET : MAIN} flex-1`}
+          onClick={() => (last ? onClose() : setAt(at + 1))}
+        >
+          {last ? 'Done' : 'Next ▶'}
         </button>
       </div>
     </Sheet>

@@ -58,7 +58,7 @@ export function Menu() {
         rows={rows}
         selected={at}
         onPick={pick}
-        className="mx-4 mt-3 [&_.n-row]:!py-[15px]"
+        className="mx-4 mt-3 !max-h-none [&_.n-row]:!py-[15px]"
       />
       <ImportSheet
         key={`import:${importing}`}

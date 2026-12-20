@@ -9,14 +9,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { formatMoney } from '../../lib/format';
-import { everyday, me } from '../../lib/state';
-import { appName, BANNER_APPS } from '../../models/inbox';
+import { me } from '../../lib/state';
+import { appName } from '../../models/inbox';
 import { agoText, phoneApi, phoneQueries } from '../../models/phone';
 import { persist } from '../../models/query';
 import { ConfirmSheet } from '../../ui/ConfirmSheet';
 import { Group, Row } from '../../ui/List';
 import { showToast } from '../../ui/Toast';
-import { AppPickers } from './AppPickers';
+import { AppPickers, appsInUse } from './AppPickers';
 import { ConnectSheet } from './ConnectSheet';
 import { AutomationPic } from './PhonePics';
 
@@ -31,9 +31,6 @@ export function AutoLog() {
   const [switchedOn, setSwitchedOn] = useState<string | null>(null);
   const today = me.value?.today ?? '';
   const ago = (iso: string) => agoText(iso, Date.now(), today);
-  const used = BANNER_APPS.filter(a => everyday().some(x => x.provider === a.app)).map(
-    a => a.label,
-  );
   const last = banners?.last;
 
   return (
@@ -46,7 +43,7 @@ export function AutoLog() {
       </Group>
       {switchedOn && (
         <div className="panel mx-4 mb-4 flex flex-col gap-3 rounded-2xl bg-white p-4 dark:bg-raised">
-          <AutomationPic apps={used} fresh={switchedOn} />
+          <AutomationPic apps={appsInUse()} fresh={switchedOn} />
           <p className="text-center text-[16px] font-bold">Also tick {switchedOn} on your iPhone</p>
           <p className="-mt-2 text-center text-[14px] text-muted">
             Shortcuts → Automation → your Centient one

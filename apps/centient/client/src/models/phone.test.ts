@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agoText, gateKey } from './phone';
+import { agoText, setupCode } from './phone';
 
 describe('auto-log page words', () => {
   const now = Date.parse('2026-12-07T05:00:00Z'); // 12:00 in Jakarta
@@ -12,7 +12,11 @@ describe('auto-log page words', () => {
     expect(agoText('2026-12-05T23:30:00Z', now, '2026-12-07')).toBe('Yesterday 06:30');
   });
 
-  it('joins the gate key into one value the Shortcut splits', () => {
-    expect(gateKey({ id: 'abc.access', secret: 'cfast_xyz' })).toBe('abc.access|cfast_xyz');
+  it('joins the gate and the key into one setup code the Shortcut splits', () => {
+    expect(setupCode({ gate: { id: 'abc.access', secret: 'cfast_xyz' }, key: 'k1' })).toBe(
+      'abc.access|cfast_xyz|k1',
+    );
+    // Development has no gate: the places stay, so the Shortcut's item 3 is still the key.
+    expect(setupCode({ gate: null, key: 'k1' })).toBe('-|-|k1');
   });
 });
