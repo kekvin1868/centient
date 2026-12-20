@@ -66,6 +66,15 @@ describe('connect iPhone', () => {
     });
   });
 
+  it('an empty or very long banner is ignored, not refused: the phone would send it again forever', async () => {
+    const { key } = (await call('POST', '/api/phone/connect')).body;
+    for (const text of ['', 'promo '.repeat(500)])
+      expect(await call('POST', '/api/inbox/banner', { key, body: { text } })).toMatchObject({
+        status: 201,
+        body: { status: 'ignored' },
+      });
+  });
+
   it('a phone key opens nothing but sending a banner', async () => {
     const { key } = (await call('POST', '/api/phone/connect')).body;
     for (const [method, path] of [

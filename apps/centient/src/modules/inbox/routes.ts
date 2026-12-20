@@ -46,13 +46,14 @@ export const inboxRoutes = new Hono<AppEnv>()
 
   // A payment notification, sent by the phone's Shortcut automation: `text` = the banner's title and body,
   // `at` = when the phone caught it (ISO), `app` = which app posted it (left out: Centient tells by the sentence).
-  // Reply: `ignored` (not a payment), `review` or `paired`, a one-line summary.
+  // Reply: `ignored` (not a payment), `review` or `paired`, a one-line summary. An empty banner (phones do send
+  // them) or a very long one is never refused: the phone keeps what is refused and sends it again with each payment.
   .post(
     '/banner',
     json(
       z.object({
         app: z.enum(BANNER_APPS).optional(),
-        text: z.string().min(1).max(2000),
+        text: z.string().transform(t => t.slice(0, 2000)),
         at: z.string().datetime({ offset: true }).optional(),
       }),
     ),
