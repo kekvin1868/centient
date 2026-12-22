@@ -3,8 +3,8 @@
 // - Pickers: the account picked here (its `provider`) is where an app's banners wait in the Inbox; one account per
 //   app (picking another moves it). "I don't use it" = none. Switching an app on later shows the one phone step it
 //   needs: tick that app in the iPhone automation too.
-// - iPhone: "heard" = the phone sent anything (promos too); "Last payment" = the last one caught. Never heard =
-//   the phone setup is broken; heard but no new payment = a sentence Centient doesn't know.
+// - iPhone: "Last contact" = the phone sent anything (promos too); "Last payment" = the last one caught. Never =
+//   the phone setup is broken; contact but no new payment = a sentence Centient doesn't know.
 // - Not understood: banners with an amount and no known sentence, kept 7 days; Add puts one in the Inbox.
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -18,7 +18,7 @@ import { Group, Row } from '../../ui/List';
 import { showToast } from '../../ui/Toast';
 import { AppPickers, appsInUse } from './AppPickers';
 import { ConnectSheet } from './ConnectSheet';
-import { AutomationPic } from './PhonePics';
+import { AppsPic } from './PhonePics';
 
 export function AutoLog() {
   const { data: phone } = useQuery(phoneQueries.status());
@@ -43,10 +43,10 @@ export function AutoLog() {
       </Group>
       {switchedOn && (
         <div className="panel mx-4 mb-4 flex flex-col gap-3 rounded-2xl bg-white p-4 dark:bg-raised">
-          <AutomationPic apps={appsInUse()} fresh={switchedOn} />
-          <p className="text-center text-[16px] font-bold">Also tick {switchedOn} on your iPhone</p>
+          <AppsPic apps={appsInUse()} fresh={switchedOn} />
+          <p className="text-center text-[16px] font-bold">Also add {switchedOn} on your iPhone</p>
           <p className="-mt-2 text-center text-[14px] text-muted">
-            Shortcuts → Automation → your Centient one
+            Shortcuts → ‹ Library → Automation → your Centient one → +
           </p>
           <button
             type="button"
@@ -60,7 +60,7 @@ export function AutoLog() {
 
       <Group label="iPhone">
         <Row
-          title="Heard"
+          title="Last contact"
           trail={!phone?.connected ? 'Not connected' : phone.heardAt ? ago(phone.heardAt) : 'Never'}
         />
         <Row
@@ -83,12 +83,7 @@ export function AutoLog() {
             setOpen(true);
           }}
         />
-        {phone?.connected && (
-          <Row
-            title={<span className="text-bad">Disconnect</span>}
-            onClick={() => setLeaving(true)}
-          />
-        )}
+        {phone?.connected && <Row title="Disconnect" danger onClick={() => setLeaving(true)} />}
       </Group>
 
       {Boolean(banners?.misses.length) && (
