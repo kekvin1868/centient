@@ -20,6 +20,7 @@ const CATEGORY_EMOJI: Record<string, string> = {
   'Opening balance': '🏁',
   'Balance adjustment': '⚖️',
   'Other income': '💰',
+  Returns: '↩️',
 };
 
 export function categoryEmoji(name: string | undefined, type: Command['type'] = 'EXPENSE'): string {

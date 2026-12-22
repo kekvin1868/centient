@@ -2,24 +2,40 @@
 import { ArrowSquareOut, Copy, Info } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import { BANNER_APPS } from '../../models/inbox';
+import { keyStyle } from '../../ui/Key';
 import { Group } from '../../ui/List';
+import { PixelSign } from '../../ui/PixelSign';
+import { Tag } from '../../ui/Tag';
 import { showToast } from '../../ui/Toast';
-import { AppPickers, appsInUse } from './AppPickers';
-import { AddShortcutPic, AutomationPic, HoldEditPic, PasteCodePic } from './PhonePics';
+import { AppPickers } from './AppPickers';
+import { Shot } from './PhonePics';
 
-const PRESS = 'active:translate-y-[2px] active:shadow-none';
-const BUTTON = `panel flex items-center justify-center gap-2 rounded-sm ${PRESS}`;
-/** The one teal button of a screen, and the quiet ones beside it. */
-export const MAIN = `${BUTTON} bg-miku px-3 py-3 text-[16px] text-on-miku`;
-export const QUIET = `${BUTTON} bg-raised px-3 py-3 text-[16px]`;
+/** The one teal button of a step. */
+const MAIN = keyStyle({ main: true, size: 'sheet' });
 
-/** A quiet aside under a step's title: an icon says it is background, not something to do. */
+/** The grey box both kinds of note sit in. */
+const NOTE_BOX = 'rounded-sm bg-raised-2 px-3 py-2.5';
+
+/** A quiet aside: background, not something to do (the info icon says so). */
 function Aside({ children }: { children: ReactNode }) {
   return (
-    <p className="flex gap-2.5 rounded-sm bg-raised-2 px-3 py-2.5 text-[14px] leading-snug">
+    <p className={`flex gap-2.5 ${NOTE_BOX} text-[14px] leading-snug`}>
       <Info size={18} weight="bold" className="mt-[1px] shrink-0 text-muted" aria-hidden="true" />
       <span>{children}</span>
     </p>
+  );
+}
+
+/**
+ * A must-not-skip warning: the app's yellow tag (dark ink on yellow, 10.9:1), then the reason in plain ink. Yellow
+ * stays a small tag (styles.css palette rule), never a fill or a text colour.
+ */
+function Warn({ tag, children }: { tag: string; children: ReactNode }) {
+  return (
+    <div role="note" className={`flex flex-col items-start gap-1.5 ${NOTE_BOX}`}>
+      <Tag tone="warn">⚠ {tag}</Tag>
+      <p className="text-[14px] leading-snug">{children}</p>
+    </div>
   );
 }
 
@@ -35,16 +51,32 @@ function InShortcuts() {
   );
 }
 
-/** One numbered instruction, with the phone screen it lands on (if any) right under it. */
-function Todo({ n, text, children }: { n: number; text: string; children?: ReactNode }) {
+/**
+ * One numbered instruction: `note` is a quiet line under its words, `children` the phone screen it lands on (or a
+ * box about it), full width under both.
+ */
+function Todo({
+  n,
+  text,
+  note,
+  children,
+}: {
+  n: number;
+  text: string;
+  note?: string;
+  children?: ReactNode;
+}) {
   return (
     <li className="flex flex-col gap-2">
-      <p className="flex items-start gap-2 text-[15px] leading-snug">
+      <div className="flex items-start gap-2 text-[15px] leading-snug">
         <span className="num flex h-5 w-5 shrink-0 items-center justify-center border-2 border-ink text-[12px]">
           {n}
         </span>
-        {text}
-      </p>
+        <p className="flex flex-col gap-1">
+          {text}
+          {note && <span className="text-[14px] text-muted">{note}</span>}
+        </p>
+      </div>
       {children}
     </li>
   );
@@ -60,26 +92,6 @@ async function copyCode(code: string) {
   }
 }
 
-/** An 8-bit warning sign: a yellow pixel triangle with a dark "!", drawn on an 11×10 grid with square pixels. */
-const TRIANGLE = [5, 4, 4, 3, 3, 2, 2, 1, 1, 0]
-  .map((x, y) => `M${x} ${y}h${11 - 2 * x}v1h-${11 - 2 * x}z`)
-  .join('');
-function PixelWarn() {
-  return (
-    <svg
-      viewBox="0 0 11 10"
-      width={17}
-      height={15}
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-      className="mt-0.5 shrink-0"
-    >
-      <path d={TRIANGLE} fill="var(--warn)" />
-      <path d="M5 3h1v4h-1zM5 8h1v1h-1z" fill="var(--on-tone)" />
-    </svg>
-  );
-}
-
 /** The code, shown in case the copy didn't land: pressing and holding it copies it by hand. */
 function CodeAgain({ code }: { code: string }) {
   return (
@@ -89,17 +101,15 @@ function CodeAgain({ code }: { code: string }) {
         <p className="min-w-0 flex-1 truncate font-mono text-[13px] select-all">{code}</p>
         <button
           type="button"
-          className={`${BUTTON} bg-raised px-2.5 py-1.5 text-[14px]`}
+          className={keyStyle({ size: 'small' })}
           onClick={() => copyCode(code)}
         >
           <Copy size={16} weight="bold" aria-hidden="true" /> Copy
         </button>
       </div>
       <p className="mt-1.5 flex items-start gap-1.5 text-muted">
-        <PixelWarn />
-        <span>
-          Shown once only. <b className="text-bad">Renewal is required</b> if setup code is lost.
-        </span>
+        <PixelSign sign="warn" size={18} />
+        <span>Shown once only. Lost it? Open Connect again for a new one.</span>
       </p>
     </details>
   );
@@ -117,11 +127,12 @@ export function NewCodeStep({ code }: { code: string }) {
       </button>
       <InShortcuts />
       <ol className="flex flex-col gap-5">
-        <Todo n={1} text="Hold Send to Centient, tap Edit">
-          <HoldEditPic />
+        <Todo n={1} text="In All Shortcuts, hold Send to Centient. Tap Edit.">
+          <Shot of="hold" />
         </Todo>
-        <Todo n={2} text="Clear the first Text box, paste, tap Done">
-          <PasteCodePic edit />
+        {/* iOS 27's editor has no Done: going back saves. */}
+        <Todo n={2} text="In the Text box, delete the old code and paste. Tap ‹ to save.">
+          <Shot of="edit" />
         </Todo>
       </ol>
       <CodeAgain code={code} />
@@ -148,8 +159,7 @@ export function AddStep({ code, link }: { code: string; link: string }) {
   return (
     <>
       <Aside>
-        Shortcuts is Apple's app for small automatic jobs. This step copies your{' '}
-        <span className="text-bad">setup code</span>.
+        Shortcuts is Apple's app for small automatic jobs. This button also copies your setup code.
       </Aside>
       {/* One tap does both: iOS only lets a tap write the clipboard, then the link opens Shortcuts. */}
       <a
@@ -164,10 +174,10 @@ export function AddStep({ code, link }: { code: string; link: string }) {
       <InShortcuts />
       <ol className="flex flex-col gap-5">
         <Todo n={1} text="Tap Set Up Shortcut">
-          <AddShortcutPic />
+          <Shot of="setup" />
         </Todo>
         <Todo n={2} text="Paste, tap Add Shortcut">
-          <PasteCodePic />
+          <Shot of="paste" />
         </Todo>
       </ol>
       <p className="text-[15px]">Then come back here and tap Next.</p>
@@ -176,25 +186,52 @@ export function AddStep({ code, link }: { code: string; link: string }) {
   );
 }
 
+/** "myBCA and OVO": the apps whose banners the server can read (readAnyBanner). */
+const READABLE_APPS = new Intl.ListFormat('en', { type: 'conjunction' }).format(
+  BANNER_APPS.map(a => a.label),
+);
+
 export function AutomationStep() {
-  const used = appsInUse();
-  const apps = used.length ? used : BANNER_APPS.map(a => a.label);
   return (
     <>
-      <Aside>
-        An automation makes the shortcut run by itself each time a payment banner pops up.
-      </Aside>
+      <Aside>This makes Send to Centient run by itself after every payment notification.</Aside>
       <a href="shortcuts://" className={MAIN}>
         <ArrowSquareOut size={20} weight="bold" aria-hidden="true" /> Open Shortcuts
       </a>
       <InShortcuts />
-      <ol className="flex flex-col gap-2.5">
-        <Todo n={1} text="Tap Automation at the bottom, then +" />
-        <Todo n={2} text={`Choose Notification, tick ${apps.join(' and ')}`} />
-        <Todo n={3} text="Choose Run Immediately, then Next" />
-        <Todo n={4} text="Pick Send to Centient" />
+      <ol className="flex flex-col gap-5">
+        <Todo n={1} text="Tap ‹ until you see Library. Tap Automation.">
+          <Shot of="library" />
+        </Todo>
+        <Todo n={2} text="Tap +, then Edit. Tap Automation, then Notification.">
+          <Shot of="notification" />
+        </Todo>
+        <Todo n={3} text="Tap App, pick your bank or e-wallet app. Tap + to add another.">
+          <Shot of="app" />
+          {/* Any other app's banner with an amount is kept a week as a miss (keepMiss): AutoLog's list. */}
+          <Aside>
+            Centient reads {READABLE_APPS} only. Payments from other banks show up at the bottom of
+            Centient's Menu&nbsp;→&nbsp;Settings, under Not understood. Tap Add to log one.
+          </Aside>
+        </Todo>
+        <Todo n={4} text="Search Run Shortcut and add it. Tap Shortcut, pick Send to Centient.">
+          <Shot of="run" />
+        </Todo>
+        <Todo
+          n={5}
+          text="Tap › next to Send to Centient. Tap Choose Variable, pick Notification. Tap Notification again, pick Body."
+        >
+          <Warn tag="Don't skip">
+            Without Body, Centient gets no words, so no payment ever arrives.
+          </Warn>
+          <Shot of="body" />
+        </Todo>
+        <Todo
+          n={6}
+          text="Tap ‹ to save."
+          note="A shortcut named Run Shortcut appears in your list. Keep it: it is this automation."
+        />
       </ol>
-      <AutomationPic apps={apps} />
     </>
   );
 }

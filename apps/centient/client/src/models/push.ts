@@ -35,12 +35,10 @@ export const pushQueries = {
     }),
 };
 
-type Server = { available: boolean };
 type Device = { canPush: boolean; hasWorker: boolean };
 
-/** Why reminders can't be turned on here, in the words the row shows; null when they can. */
-export function pushBlocker(server: Server, device: Device): string | null {
-  if (!server.available) return 'Not set up on this server yet.';
+/** Why reminders can't be turned on on this device, in the words the row shows; null when they can. */
+export function pushBlocker(device: Device): string | null {
   if (!device.canPush)
     return 'On iPhone, add Centient to the Home Screen first (Share, then Add to Home Screen) and open it from there.';
   if (!device.hasWorker) return 'Needs the installed app; this is a development build.';

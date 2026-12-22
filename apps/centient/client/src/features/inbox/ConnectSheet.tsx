@@ -11,8 +11,12 @@ import { phoneApi, phoneQueries, setupCode, type Connection } from '../../models
 import { queryClient } from '../../models/query';
 import { Segmented } from '../../ui/Segmented';
 import { Sheet } from '../../ui/Sheet';
+import { keyStyle } from '../../ui/Key';
 import { showToast } from '../../ui/Toast';
-import { AccountsStep, AddStep, AutomationStep, MAIN, NewCodeStep, QUIET } from './ConnectSteps';
+import { AccountsStep, AddStep, AutomationStep, NewCodeStep } from './ConnectSteps';
+
+const MAIN = keyStyle({ main: true, size: 'sheet' });
+const QUIET = keyStyle({ size: 'sheet' });
 
 /** `action`: the step has its own main button, so Next steps back to a quiet one (one teal button per screen). */
 type Stage = { short: string; title: string; body: ReactNode; action?: boolean };

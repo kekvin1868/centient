@@ -3,14 +3,9 @@ import { pushBlocker } from './push';
 
 describe('why reminders cannot be turned on', () => {
   const ok = { canPush: true, hasWorker: true };
-  it('names the first thing in the way, the server first', () => {
-    expect(pushBlocker({ available: true }, ok)).toBeNull();
-    expect(pushBlocker({ available: false }, { canPush: false, hasWorker: false })).toBe(
-      'Not set up on this server yet.',
-    );
-    expect(pushBlocker({ available: true }, { ...ok, canPush: false })).toMatch(/Home Screen/);
-    expect(pushBlocker({ available: true }, { ...ok, hasWorker: false })).toMatch(
-      /development build/,
-    );
+  it('names the first thing in the way', () => {
+    expect(pushBlocker(ok)).toBeNull();
+    expect(pushBlocker({ canPush: false, hasWorker: false })).toMatch(/Home Screen/);
+    expect(pushBlocker({ ...ok, hasWorker: false })).toMatch(/development build/);
   });
 });

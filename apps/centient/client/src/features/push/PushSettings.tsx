@@ -1,6 +1,7 @@
 // Settings' "Reminders" group: a switch for bill reminders on this device (a notification 3 days before a bill
 // is due and on the day), and "Send a test" once it is on, with the tests left on its right (the server gives
-// each person a few, then the row is gone). When they can't be turned on here, the row says why.
+// each person a few, then the row is gone). When they can't be turned on here, the row says why. While the server
+// can't send them at all (no push keys yet), the group is gone.
 import { useQuery } from '@tanstack/react-query';
 import { attempt } from '../../lib/run';
 import { pushApi, pushBlocker, pushQueries } from '../../models/push';
@@ -12,8 +13,8 @@ import { showToast } from '../../ui/Toast';
 export function PushSettings() {
   const { data: server } = useQuery(pushQueries.server());
   const { data: device } = useQuery(pushQueries.device());
-  if (!server || !device) return null;
-  const blocker = pushBlocker(server, device);
+  if (!server?.available || !device) return null;
+  const blocker = pushBlocker(device);
   const { publicKey } = server;
 
   const set = async (on: boolean) => {

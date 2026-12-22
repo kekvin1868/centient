@@ -32,16 +32,10 @@ export function SecurityPage({ back }: { back: Back }) {
       </Group>
 
       <Group>
+        <Row title="Reset Centient" danger onClick={() => setReset(true)} />
         <Row
-          title={
-            <span className="k-color-brand-red font-semibold text-primary">Reset Centient</span>
-          }
-          onClick={() => setReset(true)}
-        />
-        <Row
-          title={
-            <span className="k-color-brand-red font-semibold text-primary">Delete everything</span>
-          }
+          title="Delete everything"
+          danger
           sub="For good, from the server too"
           onClick={() => setDeleting(true)}
         />
