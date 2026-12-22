@@ -46,13 +46,17 @@ type RowProps = {
   media?: ReactNode;
   onClick?: () => void;
   chevron?: boolean;
+  /** A destructive action (Disconnect, Delete everything): the app's delete pink, in pixel bold. */
+  danger?: boolean;
 };
 
 /** One list row. Tappable rows render a real button, so they work from the keyboard too. */
-export function Row({ title, sub, trail, media, onClick, chevron }: RowProps) {
+export function Row({ title, sub, trail, media, onClick, chevron, danger }: RowProps) {
   return (
     <ListItem
-      title={title}
+      title={
+        danger ? <span className="k-color-brand-red pixel-bold text-primary">{title}</span> : title
+      }
       subtitle={sub && <span className="text-muted">{sub}</span>}
       after={trail}
       media={media}

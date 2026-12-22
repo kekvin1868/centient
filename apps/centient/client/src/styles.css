@@ -1276,8 +1276,12 @@ body::after {
 
 /* Section titles (Q46). The pixel face has one weight and fake bold is off (it smears), so these titles draw each
    letter twice 1px apart (a crisp pixel bold), with NieR's pink ◆ in front and a staff line under them. */
-.section-title {
+/* The same crisp pixel bold for words that must stand out in a row (Row `danger`). */
+.section-title,
+.pixel-bold {
   text-shadow: 1px 0 0 currentColor;
+}
+.section-title {
   border-bottom: 2px solid currentColor;
   padding-bottom: 6px;
 }
