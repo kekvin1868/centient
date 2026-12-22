@@ -10,7 +10,7 @@ const DAYS = Array.from({ length: 7 }, (_, i) => ({ value: String(i + 1), label:
 export function ForecastStart() {
   const [day, setDay] = useState(loadStartDay);
   return (
-    <Group foot="Early in the month, a few purchases can make the forecast jump. It stays hidden until this day, every month.">
+    <Group foot="Hidden until this day, so a few early buys don't make it jump.">
       <PickerRow
         label="Forecast starts on day"
         value={String(day)}
