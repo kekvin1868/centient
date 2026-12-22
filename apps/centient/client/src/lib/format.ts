@@ -34,6 +34,8 @@ export const MONTH_DAYS = Array.from({ length: 31 }, (_, i) => ({
 }));
 
 export const POCKET_KINDS = { SPENDING: 'Spending', SAVINGS: 'Savings', GOAL: 'Goal' } as const;
+/** A category's kind in plain words, in the order Settings lists them. */
+export const CATEGORY_KINDS = { EXPENSE: 'Spending', INCOME: 'Income' } as const;
 
 /** "Today", "Yesterday", else "Mon 12 Oct" (dates are YYYY-MM-DD in Jakarta time). */
 export function dayLabel(day: string, today: string): string {

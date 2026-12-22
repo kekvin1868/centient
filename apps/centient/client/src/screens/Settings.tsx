@@ -1,5 +1,5 @@
-// Settings (a page of the Menu): categories, hidden items, when the month and the forecast start, reminders,
-// which account each app's payment notifications land on.
+// Settings (a page of the Menu): spending and income categories (one group per kind, one line each), hidden items,
+// when the month and the forecast start, reminders, and which account each app's payment notifications land on.
 // "Hide" keeps history.
 import { useState } from 'react';
 import type { Category } from '../../../src/repos/categories';
@@ -11,6 +11,7 @@ import { PushSettings } from '../features/push/PushSettings';
 import { HiddenItems } from '../features/workspace/HiddenItems';
 import { MonthStart } from '../features/workspace/MonthStart';
 import { Page, type Back } from '../layouts/Page';
+import { CATEGORY_KINDS } from '../lib/format';
 import { categoryEmoji } from '../lib/labels';
 import { active, catalog } from '../lib/state';
 import { Group, Row } from '../ui/List';
@@ -18,28 +19,31 @@ import { BOOKKEEPING_CATEGORIES } from '../../../src/domain/categories';
 
 export function Settings({ back }: { back: Back }) {
   const [category, setCategory] = useState<Category | null>(null);
-  const [adding, setAdding] = useState(false);
-  const cat = catalog.value;
+  const [adding, setAdding] = useState<Category['kind'] | null>(null);
+  const cats = active(catalog.value.categories).filter(
+    c => !BOOKKEEPING_CATEGORIES.includes(c.name),
+  );
 
   return (
     <Page title="Settings" back={back}>
-      <Group label="Categories">
-        {active(cat.categories)
-          .filter(c => !BOOKKEEPING_CATEGORIES.includes(c.name))
-          .map(c => (
-            <Row
-              key={c.id}
-              title={`${categoryEmoji(c.name, c.kind)} ${c.name}`}
-              sub={c.kind === 'EXPENSE' ? 'Spending' : 'Income'}
-              chevron
-              onClick={() => setCategory(c)}
-            />
-          ))}
-        <Row
-          title={<span className="text-primary">Add category</span>}
-          onClick={() => setAdding(true)}
-        />
-      </Group>
+      {(Object.keys(CATEGORY_KINDS) as Category['kind'][]).map(kind => (
+        <Group key={kind} label={`${CATEGORY_KINDS[kind]} categories`}>
+          {cats
+            .filter(c => c.kind === kind)
+            .map(c => (
+              <Row
+                key={c.id}
+                title={`${categoryEmoji(c.name, c.kind)} ${c.name}`}
+                chevron
+                onClick={() => setCategory(c)}
+              />
+            ))}
+          <Row
+            title={<span className="text-primary">Add category</span>}
+            onClick={() => setAdding(kind)}
+          />
+        </Group>
+      ))}
 
       <HiddenItems />
       <MonthStart />
@@ -55,8 +59,9 @@ export function Settings({ back }: { back: Back }) {
       />
       <AddCategorySheet
         key={`add-category:${adding}`}
-        open={adding}
-        onClose={() => setAdding(false)}
+        open={adding !== null}
+        initialKind={adding ?? 'EXPENSE'}
+        onClose={() => setAdding(null)}
       />
     </Page>
   );
