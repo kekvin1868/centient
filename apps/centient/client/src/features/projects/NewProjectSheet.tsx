@@ -32,7 +32,7 @@ export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () 
   const [form, setForm] = useState(emptyProject('', first));
   const [from, setFrom] = useState<string | null>(first);
   const currency = accounts.find(a => a.id === form.into)?.currency_code ?? 'IDR';
-  const error = projectProblem(form) ?? (!running && !from ? 'Pick the accounts' : null);
+  const error = projectProblem(form) ?? (!running && !from ? 'Pick where the money is from' : null);
 
   const save = () => {
     if (error) return;

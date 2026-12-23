@@ -44,7 +44,7 @@ export function projectProblem(f: ProjectForm): string | null {
   if (!f.rate || !(ratePct >= 0 && ratePct <= 100)) return 'Enter the expected %';
   if (!(Number.isInteger(roundDays) && roundDays >= 1 && roundDays <= 366))
     return 'Round length: 1 to 366 days';
-  if (!f.into) return 'Pick the accounts';
+  if (!f.into) return 'Pick where it pays';
   if (f.started > jakartaToday()) return "The start day can't be after today";
   return null;
 }
