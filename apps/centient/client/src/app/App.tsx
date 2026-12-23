@@ -46,7 +46,11 @@ export function App() {
   useEffect(() => {
     if (restoring || isLocked) return;
     if (seedBasics()) setReady(true);
-    attempt(loadBasics).then(() => setReady(true));
+    attempt(loadBasics).then(() => {
+      setReady(true);
+      if (me.value?.workspace.onboarded_at)
+        whenIdle(() => void import('./fetchAhead').then(m => m.fetchAhead()).catch(() => {}));
+    });
     whenIdle(() => {
       loadAhead();
       waitingLib().catch(() => {});
