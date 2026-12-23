@@ -174,6 +174,10 @@ test('adds a project already running, tied to the account it pays into', async (
   await expect(row).toContainText('4% → BCA');
   await expect(row).toContainText('Rp5.000.000');
 
+  // The two add buttons stay in sight, however far the list is scrolled.
+  await menu().evaluate(list => list.scrollTo(0, 0));
+  await expect(add).toBeInViewport({ ratio: 0.95 }); // WebKit clips a fraction of a pixel
+
   // A name used twice would be refused halfway through the save: CONFIRM asks for another one first.
   const name = page.getByRole('textbox', { name: 'Account name' });
   await page.getByRole('button', { name: 'RENAME' }).tap();

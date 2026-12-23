@@ -535,7 +535,7 @@
   /* The list clips what leaves it, so it reaches further left than its rows: room for the cursor's swing and glow. */
   margin-left: -12px;
   padding-left: 28px;
-  max-height: min(32vh, 260px);
+  max-height: 32vh;
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: none;
@@ -565,9 +565,18 @@
 .n-row {
   animation: n-rowboot 0.36s steps(6) backwards;
 }
-/* The "+" rows share a line, so the panel below keeps its room. */
+/* The "+" rows share a line, so the panel below keeps its room. It stays in sight; the other rows scroll behind it. */
 .n-row.add {
   grid-column: auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  min-height: 44px;
+  background: linear-gradient(var(--n-mid), var(--n-mid)) var(--n-bg);
+  box-shadow: 0 0 0 3px var(--n-bg);
+}
+.n-list:has(.add) {
+  scroll-padding-bottom: 50px;
 }
 /* Back from a page inside the Menu: the list is already known, so it is simply there. */
 .fx-in-left .n-row {
