@@ -18,8 +18,7 @@ import {
   type Budget,
   type BudgetForm,
 } from '../../models/budget';
-import { addDays } from '../../models/dates';
-import { monthDay } from '../../models/forecast';
+import { addDays, monthDay } from '../../models/dates';
 import { AmountField } from '../../ui/AmountField';
 import { ConfirmSheet } from '../../ui/ConfirmSheet';
 import { CurrencyPicker } from '../../ui/CurrencyPicker';

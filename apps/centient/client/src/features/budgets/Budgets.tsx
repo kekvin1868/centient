@@ -15,7 +15,8 @@ import {
   type Budget,
   type BudgetCycle,
 } from '../../models/budget';
-import { forecastView, loadStartDay, monthDay, startDayFor } from '../../models/forecast';
+import { monthDay } from '../../models/dates';
+import { forecastView, loadStartDay, startDayFor } from '../../models/forecast';
 import { Group, Row } from '../../ui/List';
 import { StatusTag } from './StatusTag';
 import { WinButton } from '../../ui/WinButton';

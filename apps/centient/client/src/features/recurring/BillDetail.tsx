@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { formatMoney } from '../../lib/format';
 import { catalog, nameOf } from '../../lib/state';
 import { paidLate, rowsOf, type BillRow } from '../../models/billRun';
-import { dayWords, daysBetween } from '../../models/dates';
+import { dayWords, daysBetween, monthDay } from '../../models/dates';
 import { persist } from '../../models/query';
 import { dueWords, recurringApi, recurringQueries, type Recurring } from '../../models/recurring';
 import { repeatWords } from '../../models/recurringForm';
@@ -13,7 +13,6 @@ import { showToast } from '../../ui/Toast';
 
 const heading = 'mx-4 mb-1.5 mt-5 text-[14px] uppercase tracking-[0.06em]';
 const panel = 'panel mx-4 bg-white dark:bg-raised';
-const short = (day: string) => dayWords(day, { day: 'numeric', month: 'short' });
 
 export function BillDetail({
   item,
@@ -62,7 +61,7 @@ export function BillDetail({
             {item.paused
               ? 'Paused: no reminders, outside the month'
               : next
-                ? `${dueWords(next.due, today)} · ${short(next.due)}`
+                ? `${dueWords(next.due, today)} · ${monthDay(next.due)}`
                 : 'Nothing more due'}
           </span>
           {/* Its PAID? key; once this one is paid and the next is far off, the last payment's stamp. */}
@@ -113,8 +112,8 @@ export function BillDetail({
                 className="flex min-h-14 items-center gap-2.5 border-b border-edge px-2.5 py-2 last:border-b-0"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-[15px]">Due {short(r.due)}</span>
-                  <span className="text-[14px] text-muted">Paid {short(r.paidOn ?? r.due)}</span>
+                  <span className="text-[15px]">Due {monthDay(r.due)}</span>
+                  <span className="text-[14px] text-muted">Paid {monthDay(r.paidOn ?? r.due)}</span>
                 </span>
                 <span className="num text-[14px] font-extrabold">
                   {formatMoney(r.amount ?? 0, item.currency)}

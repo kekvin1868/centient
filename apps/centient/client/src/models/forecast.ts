@@ -2,7 +2,7 @@
 // the Home headline's sum, and how temporary budgets write their dates. The server always sends the projection; this decides what the screen shows.
 import { shortMoney } from '../lib/format';
 import { load, save } from '../lib/storage';
-import { dayWords } from './dates';
+import { monthDay } from './dates';
 
 export type BudgetStatus = 'ON_TRACK' | 'LIKELY_OVER' | 'OVER';
 export const STATUS_LABEL: Record<BudgetStatus, string> = {
@@ -32,8 +32,6 @@ export const saveStartDay = (day: number) => save(KEY, readStartDay(day));
 export const startDayFor = (n: number, days: number) =>
   Math.max(1, Math.min(n, Math.floor(days / 2)));
 
-/** "24 Nov". */
-export const monthDay = (day: string) => dayWords(day, { day: 'numeric', month: 'short' });
 /** A temporary budget's days, last one included: "10–23 Nov", or "28 Nov–4 Dec" across months. */
 export function period(startsOn: string, endsOn: string) {
   const last = new Date(Date.parse(endsOn) - 864e5).toISOString().slice(0, 10);
@@ -62,11 +60,7 @@ export function forecastView(
 
 /** "At this rate: Rp3,6jt by 30 Nov", plus "runs out around day K" when the limit is reached before the end. */
 export function forecastLine(r: Row, to: string): string {
-  const last = new Date(Date.parse(to) - 864e5).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  });
+  const last = monthDay(new Date(Date.parse(to) - 864e5).toISOString().slice(0, 10));
   const line = `At this rate: ${shortMoney(r.projected ?? 0, r.currency)} by ${last}`;
   if (r.projected === null || r.daysGone === null || r.projected <= r.limit || r.spent <= 0)
     return line;

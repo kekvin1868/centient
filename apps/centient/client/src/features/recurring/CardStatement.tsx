@@ -30,7 +30,7 @@ import {
   statementGap,
   statementOf,
 } from '../../models/recurring';
-import { dayWords } from '../../models/dates';
+import { monthDay } from '../../models/dates';
 import { outboxItems } from '../../models/outbox';
 import { blankForm, toCommand, type LogItem } from '../entries/form';
 import { LogSheet } from '../entries/LogSheet';
@@ -67,8 +67,6 @@ const STAMP_INK = {
   bad: 'var(--paper-bad)',
   ink: 'var(--paper-ink)',
 } as const;
-
-const short = (day: string) => dayWords(day, { day: 'numeric', month: 'short' });
 
 /** A note under the receipt: a tag, a line in bold, then what it means. */
 function Callout({
@@ -188,8 +186,8 @@ export function CardStatement({ account }: { account: Account }) {
                 </span>
                 <p className="bill-receipt-name">{account.name}</p>
                 <p className="bill-receipt-sub">
-                  Closed {short(card.cutOff)}
-                  {card.dueOn && ` · pay by ${short(card.dueOn)}`}
+                  Closed {monthDay(card.cutOff)}
+                  {card.dueOn && ` · pay by ${monthDay(card.dueOn)}`}
                 </p>
                 <ul className="mt-3" aria-label="Bill lines">
                   {billLines(card).map(l => {
@@ -242,9 +240,9 @@ export function CardStatement({ account }: { account: Account }) {
                   {card.paidSince > 0 && (
                     <li
                       className="bill-receipt-paid"
-                      aria-label={`Paid since ${short(card.cutOff)}, −${money(card.paidSince)}`}
+                      aria-label={`Paid since ${monthDay(card.cutOff)}, −${money(card.paidSince)}`}
                     >
-                      <span>Paid since {short(card.cutOff)}</span>
+                      <span>Paid since {monthDay(card.cutOff)}</span>
                       <span className="num">−{money(card.paidSince)}</span>
                     </li>
                   )}

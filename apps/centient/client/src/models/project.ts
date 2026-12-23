@@ -7,7 +7,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { call, client, type Req, type Res } from './api';
 import { everyday } from '../lib/state';
-import { dayWords } from './dates';
+import { monthDay } from './dates';
 
 import { bpOf, dayOf, dueOf, expectedOf, lateDays, payoutOf } from '../../../src/domain/rounds';
 import { outbox, outboxItems, type OutboxItem, type ProjectOp } from './outbox';
@@ -113,8 +113,7 @@ export const payAccounts = (currency?: string) =>
   );
 
 /** A day as the cards print it: "3 DEC". */
-export const dayShort = (d: string) =>
-  dayWords(d, { day: 'numeric', month: 'short' }).toUpperCase();
+export const dayShort = (d: string) => monthDay(d).toUpperCase();
 
 /** The words for a round's state on its card chip: "DAY 9/14 · 3 DEC", "2 DAYS LATE". */
 export function roundChip(p: Project) {
