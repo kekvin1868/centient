@@ -84,7 +84,7 @@ export const CONTROLS: [string, [string, string][]][] = [
     [
       ['0–9 · ⌫', 'Type the amount'],
       ['K · J', 'Add 000 · 000000'],
-      ['+ - * / ( )', 'Work out a sum'],
+      ['+ − × ÷', 'Work out a sum'],
       ['DEL', 'Clear'],
       ['?', 'Leave it ???'],
       ['⏎', 'Set'],
