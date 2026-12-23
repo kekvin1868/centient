@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import { sent } from './sent';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -30,10 +31,14 @@ type Acc = {
   default_envelope_id: string;
   currency_code: string;
 };
-const accounts = async () => (await (await api('/catalog')).json()).accounts as Acc[];
+const accounts = async () => {
+  await sent(page);
+  return (await (await api('/catalog')).json()).accounts as Acc[];
+};
 const accountId = async (name: string) => (await accounts()).find(a => a.name === name)!.id;
-const balances = async () =>
-  (await (await api('/balances')).json()) as {
+const balances = async () => {
+  await sent(page);
+  return (await (await api('/balances')).json()) as {
     accounts: { name: string; balance: number }[];
     envelopes: {
       id: string;
@@ -43,6 +48,7 @@ const balances = async () =>
       color: string | null;
     }[];
   };
+};
 const balance = async (name: string) =>
   (await balances()).accounts.find(a => a.name === name)!.balance;
 const tab = (name: string) => page.getByRole('button', { name, exact: true });

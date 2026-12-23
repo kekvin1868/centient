@@ -3,6 +3,7 @@
 // resets at the end, so the next file starts from a fresh workspace. The server's clock is real, so dates are
 // relative to today.
 import { expect, test, type Page } from '@playwright/test';
+import { sent } from './sent';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -31,6 +32,7 @@ const csv = [
 const tab = (name: string) => page.getByRole('button', { name, exact: true });
 const sheet = (name: string) => page.getByRole('dialog', { name });
 const balance = async () => {
+  await sent(page);
   const b = (await (await page.request.get('/api/balances')).json()) as {
     accounts: { name: string; balance: number }[];
   };
