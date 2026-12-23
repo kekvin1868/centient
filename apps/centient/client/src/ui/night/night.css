@@ -690,6 +690,9 @@
   opacity: 0.5;
 }
 .n-row .nm {
+  /* Room for the tails of g, p and y, which the clipping cut off; the row stays as tall. */
+  padding-bottom: 3px;
+  margin-bottom: -3px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
