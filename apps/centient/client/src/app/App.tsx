@@ -2,9 +2,10 @@
 // inside Konsta's iOS theme. A tab change slides the new screen in from the side its tab is on.
 import { useIsRestoring } from '@tanstack/react-query';
 import { App as KonstaApp } from 'konsta/react';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAutoLock } from '../features/lock/useAutoLock';
 import { BottomNav, TABS, type Screen } from '../layouts/BottomNav';
+import { loadAhead, onDemand } from '../ui/onDemand';
 import { endToast, Toast } from '../ui/Toast';
 import { signedOut } from '../lib/api';
 import { locked } from '../lib/lockState';
@@ -14,21 +15,19 @@ import { me } from '../lib/state';
 import { waitingLib } from '../models/useWaiting';
 import { loadBasics, seedBasics, useBasicsLive } from '../models/workspace';
 
-// Only Home is in the first download. The first run loads when it shows; the other tabs load while the phone is
-// idle after the first paint (or at once when tapped first).
-// The lock screen is fetched only on a device that uses the lock.
-const LockScreen = lazy(() =>
-  import('../features/lock/LockScreen').then(m => ({ default: m.LockScreen })),
-);
-const FirstRun = lazy(() => import('../screens/FirstRun').then(m => ({ default: m.FirstRun })));
-const loadMoney = () => import('../screens/Money');
-const loadBills = () => import('../screens/Bills');
-const loadProjects = () => import('../screens/Projects');
-const loadMenu = () => import('../screens/Menu');
-const Money = lazy(() => loadMoney().then(m => ({ default: m.Money })));
-const Bills = lazy(() => loadBills().then(m => ({ default: m.Bills })));
-const Projects = lazy(() => loadProjects().then(m => ({ default: m.Projects })));
-const Menu = lazy(() => loadMenu().then(m => ({ default: m.Menu })));
+// Only Home is in the first download. The other tabs, and every sheet, load while the phone is idle after the first
+// paint (or at once when tapped first).
+const Money = onDemand(() => import('../screens/Money').then(m => m.Money));
+const Bills = onDemand(() => import('../screens/Bills').then(m => m.Bills));
+const Projects = onDemand(() => import('../screens/Projects').then(m => m.Projects));
+const Menu = onDemand(() => import('../screens/Menu').then(m => m.Menu));
+// Fetched only when they show: most opens need neither.
+const FirstRun = onDemand(() => import('../screens/FirstRun').then(m => m.FirstRun), {
+  ahead: false,
+});
+const LockScreen = onDemand(() => import('../features/lock/LockScreen').then(m => m.LockScreen), {
+  ahead: false,
+});
 const whenIdle = (fn: () => void) =>
   'requestIdleCallback' in window ? requestIdleCallback(fn) : setTimeout(fn, 1500);
 
@@ -48,19 +47,10 @@ export function App() {
     if (restoring || isLocked) return;
     if (seedBasics()) setReady(true);
     attempt(loadBasics).then(() => setReady(true));
-    whenIdle(
-      () =>
-        void Promise.all([
-          loadMoney(),
-          loadBills(),
-          loadProjects(),
-          loadMenu(),
-          waitingLib(),
-          // Home's tap-only sheets (ui/lazySheet): ready before the first tap.
-          import('../features/entries/LogSheet'),
-          import('../features/entries/EntrySheet'),
-        ]).catch(() => {}),
-    );
+    whenIdle(() => {
+      loadAhead();
+      waitingLib().catch(() => {});
+    });
   }, [restoring, isLocked]);
   useEffect(() => {
     if (prev.current !== screen) {
@@ -81,29 +71,23 @@ export function App() {
   return (
     <KonstaApp theme="ios" safeAreas>
       {isLocked ? (
-        <Suspense fallback={null}>
-          <LockScreen />
-        </Suspense>
+        <LockScreen />
       ) : !ready || !me.value ? null : !me.value.workspace.onboarded_at ? (
-        <Suspense fallback={null}>
-          <FirstRun onDone={() => setScreen('home')} />
-        </Suspense>
+        <FirstRun onDone={() => setScreen('home')} />
       ) : (
         <>
           <div key={screen} className={from ? `fx-in-${from}` : ''}>
-            <Suspense fallback={null}>
-              {screen === 'home' && (
-                <Home
-                  onGoMoney={() => go('money')}
-                  onGoBills={() => go('bills')}
-                  onGoProjects={() => go('projects')}
-                />
-              )}
-              {screen === 'money' && <Money onShowAccount={() => go('home')} />}
-              {screen === 'bills' && <Bills />}
-              {screen === 'projects' && <Projects />}
-              {screen === 'menu' && <Menu />}
-            </Suspense>
+            {screen === 'home' && (
+              <Home
+                onGoMoney={() => go('money')}
+                onGoBills={() => go('bills')}
+                onGoProjects={() => go('projects')}
+              />
+            )}
+            {screen === 'money' && <Money onShowAccount={() => go('home')} />}
+            {screen === 'bills' && <Bills />}
+            {screen === 'projects' && <Projects />}
+            {screen === 'menu' && <Menu />}
           </div>
           <BottomNav current={screen} onGo={go} />
         </>

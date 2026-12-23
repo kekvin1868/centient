@@ -12,7 +12,7 @@ import {
 } from '../../models/useWaiting';
 import { budgetQueries } from '../../models/budget';
 import { afterCardBills, cardsOwed } from '../../models/recurring';
-import { lazySheet } from '../../ui/lazySheet';
+import { lazySheet } from '../../ui/onDemand';
 import { useState } from 'react';
 import { usePrices, type Prices } from '../../models/price';
 import { BigMoney } from '../../ui/BigMoney';
@@ -28,7 +28,7 @@ import {
 } from '../../models/account';
 import { HomeBudgets } from './HomeBudgets';
 
-// The breakdown behind "After card bills": downloaded when tapped.
+// The breakdown behind "After card bills": downloaded after Home's first paint.
 const AfterBillsSheet = lazySheet(() => import('./AfterBillsSheet').then(m => m.AfterBillsSheet));
 
 type Head = {

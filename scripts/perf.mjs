@@ -22,6 +22,7 @@ const NETS = {
   '4G': { rtt: 50, kbps: 10000, target: 1000 },
 };
 const REPEAT_TARGET = 1000;
+const TAP_TARGET = 150; // a tab's first tap, once the phone had a moment to load it
 
 const run = cmd => execSync(cmd, { cwd: app, stdio: ['ignore', 'ignore', 'inherit'] });
 console.log('Building…');
@@ -92,6 +93,24 @@ try {
     check(
       total <= net.target,
       `${name} first visit: Home in ~${total.toFixed(0)} ms (${first} measured + ${transfer.toFixed(0)} transfer; target ${net.target})`,
+    );
+    await page.waitForTimeout(4000); // idle: the other tabs are loaded
+    const taps = await page.evaluate(async () => {
+      const out = [];
+      for (const tab of ['Money', 'Bills', 'Projects', 'Menu']) {
+        const t0 = performance.now();
+        [...document.querySelectorAll('nav button')]
+          .find(b => b.textContent.trim() === tab)
+          .click();
+        while (![...document.querySelectorAll('h1')].some(h => h.textContent === tab))
+          await new Promise(requestAnimationFrame);
+        out.push([tab, Math.round(performance.now() - t0)]);
+      }
+      return out;
+    });
+    check(
+      taps.every(([, ms]) => ms <= TAP_TARGET),
+      `${name} first tap: ${taps.map(t => t.join(' ')).join(', ')} ms (target ${TAP_TARGET})`,
     );
     if (name === 'slow 4G') {
       const again = await home(); // code cached; data restored from the device

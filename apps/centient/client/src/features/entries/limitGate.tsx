@@ -1,14 +1,13 @@
 // Wraps a save in the over-the-limit check (./OverLimit). OVER THE LIMIT itself is downloaded the first time a
 // spend is over, not with Home's first paint.
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useBalances } from '../../models/useWaiting';
 import type { Form } from './form';
 import { shortOf, type Before, type Short } from './OverLimit';
+import { onDemand } from '../../ui/onDemand';
 
-const OverLimitSheet = lazy(() =>
-  import('./OverLimitSheet').then(m => ({ default: m.OverLimitSheet })),
-);
+const OverLimitSheet = onDemand(() => import('./OverLimitSheet').then(m => m.OverLimitSheet));
 
 /**
  * Wraps a save: `gate(forms, go)` saves at once when every spend fits; else OVER THE LIMIT opens for the first one
@@ -49,19 +48,17 @@ export function useLimitGate(before?: Before) {
   const sheet: ReactNode =
     ask && short
       ? createPortal(
-          <Suspense fallback={null}>
-            <OverLimitSheet
-              form={ask.forms[ask.at]}
-              short={short}
-              balances={data?.accounts ?? []}
-              onBack={() => setAsk(null)}
-              onDone={(form, trusted) => {
-                const forms = ask.forms.map((f, i) => (i === ask.at ? form : f));
-                setAsk(null);
-                void gate(forms, ask.go, trusted ? new Set([...ask.passed, ask.at]) : ask.passed);
-              }}
-            />
-          </Suspense>,
+          <OverLimitSheet
+            form={ask.forms[ask.at]}
+            short={short}
+            balances={data?.accounts ?? []}
+            onBack={() => setAsk(null)}
+            onDone={(form, trusted) => {
+              const forms = ask.forms.map((f, i) => (i === ask.at ? form : f));
+              setAsk(null);
+              void gate(forms, ask.go, trusted ? new Set([...ask.passed, ask.at]) : ask.passed);
+            }}
+          />,
           document.body,
         )
       : null;

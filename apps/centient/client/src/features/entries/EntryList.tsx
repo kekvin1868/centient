@@ -22,7 +22,7 @@ import { PixelSign, type Sign } from '../../ui/PixelSign';
 import { KeyChip } from '../../ui/KeyChip';
 import { BillPeople } from './BillPeople';
 import { deleteWithUndo } from './deleteWithUndo';
-import { lazySheet } from '../../ui/lazySheet';
+import { lazySheet } from '../../ui/onDemand';
 import { Group } from '../../ui/List';
 
 /** `pocket`: set in a goal's log, where a row shows what moved in or out of that pocket and its balance after. */
@@ -36,7 +36,7 @@ export type Entry = EntryView & {
 };
 
 /** The word on a row that is not on the server yet; none for one that just went through. */
-// Sheets a row's actions open: downloaded when first opened, not with Home's first paint.
+// Sheets a row's actions open: downloaded after Home's first paint, not with it.
 const TiedSheet = lazySheet(() => import('./TiedSheet').then(m => m.TiedSheet));
 const IconSheet = lazySheet(() =>
   import('./IconSheet').then(
