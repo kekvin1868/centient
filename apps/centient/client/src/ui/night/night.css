@@ -26,7 +26,7 @@
   --n-bg-rgb: 218 212 187;
   --n-ink-rgb: 78 75 66;
   --n-pink-rgb: 194 24 111;
-  --n-cyan-rgb: 0 110 100;
+  --n-cyan-rgb: 0 95 87;
   --n-shade-rgb: 78 75 66;
   --n-dim: #5f5a4c;
   --n-void: #cdc7ae;
@@ -106,7 +106,7 @@
   -webkit-font-smoothing: antialiased;
 }
 .night .unk {
-  color: var(--n-pink);
+  color: var(--negative);
   text-shadow: 0 0 6px rgb(var(--n-pink-rgb) / 0.55);
   font-family: 'DotGothic16', var(--font-mono);
 }
@@ -1306,7 +1306,7 @@
   overflow-wrap: anywhere;
 }
 .k-sum.bad {
-  color: var(--n-pink);
+  color: var(--negative);
 }
 .k-amt {
   text-align: center;
@@ -1372,7 +1372,7 @@
 }
 .n-card.unset {
   border-color: var(--n-pink);
-  color: var(--n-pink);
+  color: var(--negative);
 }
 .k-days {
   display: grid;
@@ -1407,7 +1407,7 @@
   color: var(--n-cyan);
 }
 .k-day b.unk {
-  color: var(--n-pink);
+  color: var(--negative);
 }
 .k-days .n-note {
   margin: 2px 0 0;
@@ -2063,7 +2063,7 @@ body:has(.night) .k-toast {
 }
 .k-short {
   margin: 10px 14px 0 !important;
-  color: var(--n-pink);
+  color: var(--negative);
   font-size: 15px;
 }
 .k-back {
