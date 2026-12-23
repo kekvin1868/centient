@@ -42,13 +42,6 @@ export function Budgets() {
       </WinButton>
     </span>
   );
-  const label = (cur: string, first: boolean) =>
-    [
-      `Budgets${groups.length > 1 ? ` in ${cur}` : ''}`,
-      first ? `${days} day${days === 1 ? '' : 's'} left` : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
 
   return (
     <>
@@ -56,13 +49,18 @@ export function Budgets() {
         <Group
           key={`budgets:${cur}`}
           aside={i === 0 ? help : undefined}
-          label={label(cur, i === 0)}
+          label={`Budgets${groups.length > 1 ? ` in ${cur}` : ''}`}
+          foot={
+            i === 0 && data.budgets.length
+              ? `${days} day${days === 1 ? '' : 's'} left this cycle`
+              : undefined
+          }
         >
           {!data.budgets.length && (
             <Row
               title={
-                <span className="text-muted">
-                  No budgets yet. A budget shows what you can still spend each day.
+                <span className="text-[15px] text-muted">
+                  No budgets yet. A budget shows what you can spend each day.
                 </span>
               }
             />
@@ -109,7 +107,7 @@ function BudgetRow({
     b.startsOn &&
     (b.daysGone === null ? `Starts ${monthDay(b.startsOn)}` : `Ends ${monthDay(b.endsOn!)}`);
   const emoji = b.categoryId ? `${categoryEmoji(nameOf(cat.categories, b.categoryId))} ` : '';
-  const perDay = b.safePerDay !== null && !over ? ` · ${formatMoney(b.safePerDay, cur)}/day` : '';
+  const perDay = b.safePerDay !== null && !over ? `${formatMoney(b.safePerDay, cur)} a day` : '';
 
   return (
     <Row
@@ -127,11 +125,11 @@ function BudgetRow({
       }
       trail={
         over ? (
-          <span className="k-color-brand-red text-sm font-semibold text-primary">
+          <span className="k-color-brand-red pl-3 text-sm font-semibold text-primary">
             {formatMoney(-b.remaining, cur)} over
           </span>
         ) : (
-          <span className="text-sm font-semibold text-muted">
+          <span className="pl-3 text-sm font-semibold text-muted">
             {formatMoney(b.remaining, cur)} left
           </span>
         )
@@ -139,18 +137,17 @@ function BudgetRow({
       sub={
         <>
           {formatMoney(b.spent, cur)} of {formatMoney(b.limit, cur)}
-          {perDay}
-          {(f.status || f.hint) && (
-            <span className="mt-1 block">
-              {f.status && <StatusTag status={f.status} />}
-              {f.line && ` · ${f.line}`}
-              {f.hint}
-            </span>
-          )}
           <Progressbar
-            className={`mt-1.5 ${over ? 'k-color-brand-red' : ''}`}
+            className={`my-2 ${over ? 'k-color-brand-red' : ''}`}
             progress={Math.min(1, b.percent / 100)}
           />
+          {(f.status || perDay) && (
+            <span className="flex items-center gap-2">
+              {f.status && <StatusTag status={f.status} />}
+              {perDay}
+            </span>
+          )}
+          {(f.line || f.hint) && <span className="mt-1 block">{f.line ?? f.hint}</span>}
         </>
       }
     />

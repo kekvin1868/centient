@@ -58,18 +58,8 @@ export function AccountPockets({
         <ArrowsLeftRight size={18} weight="bold" className="mr-1.5" aria-hidden="true" />
         Move money
       </Button>
-      <div className="mb-3 mt-6 flex items-center justify-between gap-3">
-        <div>
-          <h3 className="section-title text-[17px] tracking-[-0.02em]">Pockets</h3>
-          <p className="text-[13px] font-semibold text-muted">Inside {a.name}</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="shrink-0 rounded-full border border-dashed border-current/40 px-3 py-1.5 text-[14px] font-bold active:opacity-70"
-        >
-          + New pocket
-        </button>
+      <div className="mb-4 mt-7 flex">
+        <h3 className="section-title text-[17px] tracking-[0.02em]">Pockets in {a.name}</h3>
       </div>
       <PocketCards
         pockets={rows}
@@ -79,6 +69,27 @@ export function AccountPockets({
           setActOpen(true);
         }}
       />
+      {/* The next pocket's place: a solid card, always last. With no pockets yet it also says what one is for. */}
+      <button
+        type="button"
+        onClick={() => setAdding(true)}
+        className="panel flex w-full items-center gap-3.5 rounded-[14px] bg-raised p-3.5 text-left active:opacity-80"
+      >
+        <span
+          className="grid size-12 shrink-0 place-items-center rounded-[10px] border border-edge bg-miku text-on-miku"
+          aria-hidden="true"
+        >
+          <Plus size={24} weight="bold" />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-[17px] font-bold leading-tight">New pocket</span>
+          {!rows.length && (
+            <span className="mt-1 block text-[14px] leading-snug text-muted">
+              Set money aside, like for rent or a trip.
+            </span>
+          )}
+        </span>
+      </button>
       {/* Sheets are keyed by what they show, so each opening starts from fresh state set at mount. */}
       <Sheet
         open={actOpen}

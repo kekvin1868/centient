@@ -5,7 +5,7 @@ import { Button } from 'konsta/react';
 import { useState, type ReactNode } from 'react';
 import type { Account } from '../../../../src/repos/accounts';
 import type { Envelope } from '../../../../src/repos/envelopes';
-import { formatMoney } from '../../lib/format';
+import { dayLabel, formatMoney } from '../../lib/format';
 import { idrValue, priceAge } from '../../lib/prices';
 import { usePrices } from '../../models/price';
 import { BigMoney } from '../../ui/BigMoney';
@@ -60,16 +60,9 @@ export function PickedAccount({
       <div className="overflow-hidden">
         {a ? (
           <div className="pb-2 pt-2">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="truncate text-[22px] font-extrabold leading-none tracking-[-0.03em]">
-                {a.name}
-              </span>
-              {a.reconciled_at && (
-                <span className="shrink-0 text-[13px] text-muted">
-                  Checked {a.reconciled_at.slice(0, 10)}
-                </span>
-              )}
-            </div>
+            <h2 className="truncate text-[22px] font-extrabold leading-tight tracking-[0.02em]">
+              {a.name}
+            </h2>
             {iouBelow && (
               <div className="mt-2 text-[15px] font-semibold text-muted">You owe {a.name}</div>
             )}
@@ -114,6 +107,11 @@ export function PickedAccount({
               </div>
             )}
             {a.currency_code !== 'IDR' && <CryptoValue account={a} />}
+            {a.reconciled_at && (
+              <p className="mt-2 text-[14px] text-muted">
+                Checked {dayLabel(a.reconciled_at.slice(0, 10), me.value?.today ?? '')}
+              </p>
+            )}
             {isStandIn(a.id) ? (
               <p className="mt-4 text-[15px] text-muted" role="status">
                 Waiting to send. {a.name} gets a tab, and Paid back, once the bill is sent.

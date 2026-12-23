@@ -278,8 +278,8 @@ test('tapping the account Home already shows keeps it (v2 #8)', async () => {
 test('pockets live inside an account: add one, move money in, the account balance stays', async () => {
   await pick('Main Account');
   const pockets = page.getByRole('region', { name: 'Pockets in Main Account' });
-  await expect(pockets).toContainText('No pockets yet'); // Main is the account's balance, not a pocket
-  await pockets.getByRole('button', { name: '+ New pocket' }).tap();
+  await expect(pockets).toContainText('Set money aside'); // Main is the account's balance, not a pocket
+  await pockets.getByRole('button', { name: 'New pocket' }).tap();
   const add = page.getByRole('dialog', { name: 'New pocket in Main Account' });
   await add.getByRole('textbox', { name: 'Name' }).fill('Rent');
   await add.getByRole('radio', { name: 'Lilac' }).tap();
@@ -336,7 +336,7 @@ test('a crypto account has no pockets yet and keeps its balance', async () => {
   await tab('Money').tap();
   await pick('TokoCrypto');
   await expect(page.getByRole('region', { name: 'Pockets in TokoCrypto' })).toContainText(
-    'No pockets yet',
+    'Set money aside',
   );
 });
 
@@ -766,8 +766,9 @@ test('budgets are grouped per currency, and the ? beside the heading explains th
   });
   await page.reload();
   await tab('Money').tap();
-  const idr = page.getByText(/^Budgets in IDR · \d+ days? left$/);
+  const idr = page.getByText('Budgets in IDR', { exact: true });
   await expect(idr).toBeVisible();
+  await expect(page.getByText(/^\d+ days? left this cycle$/)).toBeVisible();
   await expect(page.getByText('Budgets in USD', { exact: true })).toBeVisible();
   await expect(page.getByText('USD 0.00 of USD 50.00')).toBeVisible();
 

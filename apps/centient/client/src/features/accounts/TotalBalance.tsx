@@ -14,10 +14,7 @@ export function TotalBalance({ accounts }: { accounts: (Account & { balance: num
   const age = [...priced].map(c => priceAge(c, p)).find(Boolean);
   return (
     <div className="mx-4 mt-4">
-      <div className="text-[15px] font-semibold text-muted">
-        Your money{priced.size ? ' ≈' : ''}
-      </div>
-      <BigMoney minor={total} max={60} className="mt-3" />
+      <BigMoney minor={total} max={60} />
       {priced.size > 0 && (
         <div
           className={`mt-2 text-[14px] font-semibold ${age?.stale ? 'text-negative' : 'text-muted'}`}
