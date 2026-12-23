@@ -181,7 +181,7 @@ function ProjectPage({ p, back }: { p: ShownProject; back: Back }) {
 
 export function Projects() {
   const { data } = useProjects();
-  const [id, open, back] = useSubPage<string>();
+  const [id, open, back, returned] = useSubPage<string>();
   const [adding, setAdding] = useState(false);
   const [showClosed, setShowClosed] = useState(false);
   const picked = data?.items.find(p => p.id === id);
@@ -192,7 +192,7 @@ export function Projects() {
   const cur = t?.currency ?? 'IDR';
   const month = data ? dayWords(data.today, { month: 'short' }).toUpperCase() : '';
   return (
-    <Page title="Projects">
+    <Page title="Projects" returned={returned}>
       <Hero
         left={['OUT', formatMoney(t?.out ?? 0, cur)]}
         right={[`EARNED ${month}`, formatMoney(t?.earnedMonth ?? 0, cur)]}

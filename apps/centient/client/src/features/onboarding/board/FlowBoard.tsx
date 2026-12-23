@@ -36,7 +36,7 @@ export function FlowBoard({ draft, board, setBoard, undo, onClose }: Props) {
   const view = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
   const { cam, setCam, gliding, glide, local, toWorld, zoomBy, panBy } = useCamera(view);
-  const { leave, cls } = useFx(undefined, ['tv', 'glitch']);
+  const { leave, cls } = useFx('tv');
   const [tool, setTool] = useState<Tool>('move');
   const [src, setSrc] = useState<string | null>(null); // first port of a tap-tap link
   const [live, setLive] = useState<Board | null>(null); // the board mid-gesture; committed on release

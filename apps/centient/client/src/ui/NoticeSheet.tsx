@@ -12,7 +12,6 @@ export function NoticeSheet({ message, onClose }: { message: string | null; onCl
       fixed
       open={message !== null}
       place="mid"
-      fx="glitch"
       label={message ?? ''}
       title="WARNING"
       onClose={() => {

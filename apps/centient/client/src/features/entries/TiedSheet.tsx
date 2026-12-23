@@ -33,7 +33,6 @@ export function TiedSheet({ open, title, people, currency, onPick, onCancel }: P
       fixed
       open={open}
       place="mid"
-      fx="glitch"
       label={title}
       title="PAID BACK"
       onClose={() => {

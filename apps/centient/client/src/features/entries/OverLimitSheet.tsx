@@ -55,7 +55,6 @@ export function OverLimitSheet({
       fixed
       open
       place="mid"
-      fx="glitch"
       label="Over the limit"
       title="OVER THE LIMIT"
       onClose={onBack}

@@ -1,5 +1,5 @@
-// The app's dialog: the retro NightSheet (title bar with an old Windows close button, a random TV / glitch /
-// render on the way in and out) over the whole screen. Closes on the backdrop, Escape or the close
+// The app's dialog: the retro NightSheet (title bar with an old Windows close button) rising from
+// the bottom of the screen. Closes on the backdrop, Escape or the close
 // button; a parent setting `open` false gets the exit animation too. `onClosed` runs once it is gone either way
 // (and has handed focus back), so a sheet opened from this one starts after it.
 import { useEffect, useRef, type ReactNode } from 'react';

@@ -27,7 +27,6 @@ export function TypePicker({
       title={`TYPE · ${account.name}`}
       meta={n}
       place="mid"
-      fx="glitch"
       onClose={onClose}
       onKey={(e, close) => {
         const k = e.key;

@@ -545,6 +545,10 @@
 .n-row {
   animation: n-rowboot 0.36s steps(6) backwards;
 }
+/* Back from a page inside the Menu: the list is already known, so it is simply there. */
+.fx-in-left .n-row {
+  animation: none;
+}
 /* A row renders in: a bright scanline at its middle opens to full height, flickering. */
 @keyframes n-rowboot {
   0% {
@@ -1176,55 +1180,45 @@
     clip-path: inset(50% 0 50% 0);
   }
 }
-/* render: drawn top to bottom in hard steps under a bright scan bar, then wiped away upward */
-.fx-in-render {
-  animation: fx-render-in 0.42s steps(10) backwards;
+/* rise: a sheet comes up from the bottom edge, and drops back faster than it came. */
+.fx-in-rise {
+  animation: fx-rise 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
+.fx-out-rise {
+  animation: fx-drop 0.18s cubic-bezier(0.6, 0, 0.8, 0.2) forwards;
+}
+@keyframes fx-rise {
+  from {
+    transform: translateY(105%);
+  }
+}
+@keyframes fx-drop {
+  to {
+    transform: translateY(105%);
+  }
+}
+/* Screens: a tab or a page inside a screen comes in from the side it sits on; going back comes from the left. */
+.fx-in-right {
+  --from: 36px;
+  animation: fx-side 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.fx-in-left {
+  --from: -36px;
+  animation: fx-side 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes fx-side {
+  from {
+    transform: translateX(var(--from));
+    opacity: 0;
+  }
+}
+/* render: drawn top to bottom in hard steps (menu rows, the account panel). */
 @keyframes fx-render-in {
   from {
     clip-path: inset(0 0 100% 0);
   }
   to {
     clip-path: inset(0);
-  }
-}
-.n-sheet.fx-in-render::after,
-.n-canvas.fx-in-render::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 3px;
-  z-index: 5;
-  background: #fff;
-  box-shadow:
-    0 0 14px var(--n-cyan),
-    0 0 4px #fff;
-  animation: fx-scan 0.42s steps(10) both;
-}
-@keyframes fx-scan {
-  from {
-    top: 0;
-  }
-  99% {
-    opacity: 1;
-  }
-  to {
-    top: 100%;
-    opacity: 0;
-  }
-}
-.fx-out-render {
-  animation: fx-render-out 0.36s steps(8) forwards;
-}
-@keyframes fx-render-out {
-  from {
-    clip-path: inset(0);
-  }
-  to {
-    clip-path: inset(0 0 100% 0);
-    filter: brightness(2);
   }
 }
 .n-sheet .t-list {

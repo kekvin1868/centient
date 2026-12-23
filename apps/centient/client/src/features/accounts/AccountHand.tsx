@@ -232,7 +232,7 @@ function Card({
   return (
     <div
       className="size-full"
-      style={{ animation: `deal 520ms cubic-bezier(.2,.9,.3,1.2) ${Math.min(i, 8) * 60}ms both` }}
+      style={{ animation: `deal 320ms cubic-bezier(.2,.9,.3,1.2) ${Math.min(i, 4) * 35}ms both` }}
     >
       <div className="bob size-full" style={{ animationDelay: `${i * -0.7}s` }}>
         <button

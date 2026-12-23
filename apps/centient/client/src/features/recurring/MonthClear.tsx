@@ -31,7 +31,6 @@ export function MonthClear({
       fixed
       open={open}
       place="mid"
-      fx="glitch"
       label="Month clear"
       title="BILLS"
       onClose={() => {

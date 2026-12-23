@@ -50,7 +50,7 @@ export function Bills() {
   /** The card whose bill is open (its lines and I paid it, as on Money). */
   const [viewing, setViewing] = useState<string | null>(null);
   /** The bill whose page is open. */
-  const [opened, open, back] = useSubPage<string>();
+  const [opened, open, back, returned] = useSubPage<string>();
   const item = data?.items.find(i => i.id === opened);
   // Removed from its own page: back to the list.
   useEffect(() => {
@@ -152,6 +152,7 @@ export function Bills() {
   return (
     <Page
       title="Bills"
+      returned={returned}
       action={
         <WinButton label="Add a bill" onClick={() => setEditing({ item: null })}>
           + ADD

@@ -26,7 +26,7 @@ type Key = (typeof ROWS)[number]['key'];
 type Sub = Exclude<Key, 'inbox' | 'import'>;
 
 export function Menu() {
-  const [sub, open, back] = useSubPage<Sub>();
+  const [sub, open, back, returned] = useSubPage<Sub>();
   /** The row the cursor is on: the last one tapped. */
   const [at, setAt] = useState(0);
   const [importing, setImporting] = useState(false);
@@ -52,7 +52,7 @@ export function Menu() {
   };
 
   return (
-    <Page title="Menu">
+    <Page title="Menu" returned={returned}>
       <NightList
         label="Menu"
         rows={rows}

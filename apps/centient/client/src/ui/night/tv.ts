@@ -15,19 +15,16 @@ export function useLeave(ms = 340) {
   return [leaving, leave] as const;
 }
 
-/** Retro transitions, each an enter class and an exit class (fx-in-<name>, fx-out-<name>) in night.css:
- *  tv = a white line opens into the picture / collapses back to a dot; glitch = sliced, shifted, hue-torn;
- *  render = drawn in line by line under a scan bar / wiped away. */
-export type Fx = 'tv' | 'glitch' | 'render';
-const OUT_MS: Record<Fx, number> = { tv: 340, glitch: 270, render: 360 };
-export const FX: Fx[] = ['tv', 'glitch', 'render'];
-export const randomFx = (from: Fx[] = FX): Fx => from[Math.floor(Math.random() * from.length)];
+/** Dialog transitions, each an enter class and an exit class (fx-in-<name>, fx-out-<name>) in night.css. One
+ *  meaning each, never picked at random: rise = a sheet comes up from the bottom edge and drops back; glitch = a
+ *  question or warning in the middle of the screen; tv = the first run's full-screen board. */
+export type Fx = 'rise' | 'glitch' | 'tv';
+const OUT_MS: Record<Fx, number> = { rise: 180, glitch: 270, tv: 340 };
 
-/** An element that enters and leaves with one effect (random unless given): spread `cls` on it, await leave(). */
-export function useFx(fixed?: Fx, from?: Fx[]) {
-  const [fx] = useState(() => fixed ?? randomFx(from));
+/** An element that enters and leaves with one effect: spread `cls` on it, await leave(). */
+export function useFx(fx: Fx) {
   const [leaving, leave] = useLeave(OUT_MS[fx]);
-  return { fx, leaving, leave, cls: leaving ? `fx-out-${fx}` : `fx-in-${fx}` };
+  return { leaving, leave, cls: leaving ? `fx-out-${fx}` : `fx-in-${fx}` };
 }
 
 /** A dialog shown by an `open` flag: mounted while open and through its exit after it turns false. `gen` changes

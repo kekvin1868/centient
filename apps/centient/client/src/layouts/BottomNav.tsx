@@ -6,7 +6,7 @@ import { buzz } from '../lib/motion';
 
 export type Screen = 'home' | 'money' | 'bills' | 'projects' | 'menu';
 
-const TABS: { screen: Screen; label: string; icon: Icon }[] = [
+export const TABS: { screen: Screen; label: string; icon: Icon }[] = [
   { screen: 'home', label: 'Home', icon: House },
   { screen: 'money', label: 'Money', icon: Wallet },
   { screen: 'bills', label: 'Bills', icon: CalendarDots },
