@@ -11,7 +11,7 @@ from fontTools.ttLib import TTFont
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'node_modules/@fontsource/dotgothic16/files/dotgothic16-latin-400-normal.woff2'
-OUT = pathlib.Path(sys.argv[3]) if len(sys.argv) > 3 else ROOT / 'apps/centient/client/src/ui/night/fonts'
+OUT = ROOT / 'apps/centient/client/src/ui/night/fonts'
 # How much wider a stem gets, in dots (the face is drawn on a 16-dot grid).
 GROW = {400: float(sys.argv[1]), 700: float(sys.argv[2])} if len(sys.argv) > 2 else {400: 0.5, 700: 0.9}
 # Letters with stems one dot apart would fill in; they grow by half as much.

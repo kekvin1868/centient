@@ -6,7 +6,7 @@ export const wait = (ms: number) =>
   new Promise<void>(r => setTimeout(r, reducedMotion() ? Math.min(ms, 30) : ms));
 
 /** Exit animation before unmount: render with `leaving` (a TV switch-off class), await leave(), then go. */
-export function useLeave(ms = 340) {
+export function useLeave(ms: number) {
   const [leaving, setLeaving] = useState(false);
   const leave = useCallback(async () => {
     setLeaving(true);
@@ -18,7 +18,7 @@ export function useLeave(ms = 340) {
 /** Dialog transitions, each an enter class and an exit class (fx-in-<name>, fx-out-<name>) in night.css. One
  *  meaning each, never picked at random: rise = a sheet comes up from the bottom edge and drops back; glitch = a
  *  question or warning in the middle of the screen; tv = the first run's full-screen board. */
-export type Fx = 'rise' | 'glitch' | 'tv';
+type Fx = 'rise' | 'glitch' | 'tv';
 const OUT_MS: Record<Fx, number> = { rise: 180, glitch: 270, tv: 340 };
 
 /** An element that enters and leaves with one effect: spread `cls` on it, await leave(). */
