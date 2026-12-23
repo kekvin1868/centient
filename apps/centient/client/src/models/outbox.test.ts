@@ -32,6 +32,8 @@ function setup(o: { stored?: OutboxItem[]; online?: boolean } = {}) {
     stored: o.stored ?? ([] as OutboxItem[]),
     sent: [] as OutboxItem[],
     refreshed: 0,
+    /** The signal is gone right after a send: refreshes don't come through. */
+    noRefresh: false,
     synced: [] as string[],
     timers: [] as (() => void)[],
     /** What the server does with the next sends, first come first served; none left = it works. */
@@ -47,7 +49,10 @@ function setup(o: { stored?: OutboxItem[]; online?: boolean } = {}) {
       return (await a?.(item)) ?? {};
     },
     fetchEntry: async id => ({ ...saved(id, 7), people: null }),
-    refresh: async () => void world.refreshed++,
+    refresh: async () => {
+      if (world.noRefresh) throw new OfflineError();
+      world.refreshed++;
+    },
     read: () => world.stored,
     write: items => (world.stored = items),
     online: () => world.online,
@@ -143,6 +148,18 @@ describe('sending', () => {
     expect(world.refreshed).toBe(1);
     expect(box.items()).toEqual([]);
     expect(world.stored).toEqual([]);
+  });
+
+  it('keeps a sent entry on screen when the signal goes before the refresh, and never sends it twice', async () => {
+    const { box, world, state } = setup();
+    world.noRefresh = true;
+    const id = box.create(kopi());
+    await box.idle();
+    expect(state()).toEqual([`create:${id}:sent`]);
+    world.noRefresh = false;
+    await box.wake();
+    expect(box.items()).toEqual([]);
+    expect(world.sent).toHaveLength(1);
   });
 
   it('keeps an entry with the same ticket and id when no answer comes, and retries later', async () => {

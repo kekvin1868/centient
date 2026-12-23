@@ -126,7 +126,7 @@ export type OutboxDeps = {
   send: (item: OutboxItem) => Promise<{ version?: number }>;
   /** The entry as the server has it now (for a clash). */
   fetchEntry: (id: string) => Promise<EntryItem>;
-  /** Refetches what the screens show; sent items are dropped once it is done. */
+  /** Refetches what the screens show; sent items are dropped once it is done. Rejects when there was no signal for it. */
   refresh: () => Promise<unknown>;
   read: () => OutboxItem[];
   write: (items: OutboxItem[]) => void;
@@ -203,7 +203,6 @@ export function createOutbox(d: OutboxDeps) {
   }
 
   async function run() {
-    let sent = false;
     for (;;) {
       const item = items.find(i => i.state === 'waiting');
       if (!item) break;
@@ -224,7 +223,6 @@ export function createOutbox(d: OutboxDeps) {
         failure = e as Coded;
       }
       if (outcome === 'done') {
-        sent = true;
         if (item.held) d.synced?.([item.entryId]);
         // The way through is back: what was refused meanwhile may have been refused by a hiccup. One more go.
         if (down) {
@@ -257,10 +255,14 @@ export function createOutbox(d: OutboxDeps) {
         patch(item.key, { state: 'refused', code: failure?.code, reason: failure?.message });
       }
     }
-    if (sent) {
-      // The server's rows take over from the phone's: drop ours only once the screens hold the new data.
-      await d.refresh().catch(() => {});
-      set(items.filter(i => i.state !== 'sent'));
+    if (items.some(i => i.state === 'sent')) {
+      // The server's rows take over from the phone's: drop ours only once the screens hold the new data. If the
+      // signal went in between, ours stay on screen and the next flush (signal back, app reopened) tries again.
+      const refreshed = await d.refresh().then(
+        () => true,
+        () => false,
+      );
+      if (refreshed) set(items.filter(i => i.state !== 'sent'));
     }
   }
 
@@ -472,7 +474,15 @@ async function send(i: OutboxItem): Promise<{ version?: number }> {
 export const outbox = createOutbox({
   send,
   fetchEntry: id => call(client.api.entries[':id'].$get({ param: { id } })),
-  refresh: () => queryClient.invalidateQueries(),
+  refresh: async () => {
+    await queryClient.invalidateQueries();
+    // Without a signal that ends well too: a refetch is put on hold, or fails and keeps the old data.
+    const missed = queryClient
+      .getQueryCache()
+      .findAll({ type: 'active' })
+      .some(q => q.state.fetchStatus === 'paused' || q.state.error instanceof OfflineError);
+    if (missed) throw new OfflineError();
+  },
   read: () => load<OutboxItem[]>('outbox', []),
   write: items => save('outbox', items),
   online: () => typeof navigator === 'undefined' || navigator.onLine !== false,

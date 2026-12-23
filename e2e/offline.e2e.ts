@@ -2,6 +2,7 @@
 // moves the balance; with it back, it is sent once and becomes an ordinary row. A reload in between loses
 // nothing. Skips the first run through the API and resets at the end, so the next file starts fresh.
 import { expect, test, type Page } from '@playwright/test';
+import { sent } from './sent';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -140,3 +141,37 @@ test('offline: deleting a saved entry hides it and gives the money back; online 
   await expect.poll(async () => (await logged()).length).toBe(2);
   await expect(hero()).toContainText('473.000');
 });
+
+for (const [how, cut] of [
+  ['the phone says offline', () => page.context().setOffline(true)],
+  ['nothing answers', () => page.route('**/api/**', r => r.abort())],
+] as const)
+  test(`signal lost right after a save (${how}): the entry and the balance stay on screen`, async () => {
+    const name = how === 'nothing answers' ? 'Roti' : 'Teh';
+    const before = (await logged()).length;
+    const left = Number((await hero().innerText()).match(/(\d{3})\.000/)![1]);
+    // The server saves it; the signal goes before the app can fetch the new list and balance.
+    await page.route(
+      '**/api/quickadd/save',
+      async route => {
+        const response = await route.fetch();
+        await cut();
+        await route.fulfill({ response });
+      },
+      { times: 1 },
+    );
+    await log(`${name} 10rb`);
+    await expect.poll(async () => (await logged()).length).toBe(before + 1);
+    // Refetches give up after about 3 seconds: still there after that.
+    await page.waitForTimeout(4_000);
+    await expect(row(name)).toBeVisible();
+    await expect(hero()).toContainText(`${left - 10}.000`);
+
+    await page.unroute('**/api/**');
+    await page.context().setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await sent(page);
+    await expect(row(name)).toHaveCount(1);
+    await expect(hero()).toContainText(`${left - 10}.000`);
+    expect(await logged()).toHaveLength(before + 1);
+  });
