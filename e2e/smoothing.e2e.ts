@@ -544,8 +544,10 @@ test('a manual entry is a receipt: type the title, pick a pocket stamp, enter th
   await expect(date).toHaveAttribute('data-value', jakartaDay());
   await sheet.getByRole('button', { name: 'Log it' }).tap();
   await expect(sheet).toBeHidden();
-  const rent = (await balances()).envelopes.find(e => e.name === 'Rent')!;
-  expect(rent.balance).toBe(1_400_000); // 1.5jt set aside, 100rb spent from it
+  // The sheet closes first and the entry is sent after it: 1.5jt set aside, 100rb spent from it.
+  await expect
+    .poll(async () => (await balances()).envelopes.find(e => e.name === 'Rent')!.balance)
+    .toBe(1_400_000);
   // Editing shows the same receipt, stamped, with only Save.
   await page
     .locator('.entry-row', { hasText: 'Sewa' })
@@ -746,9 +748,7 @@ test('the Budget forecast stays hidden until its start day, which is set on this
   const names = await settingsCombos();
   expect(names[names.indexOf('Month starts on day') + 1]).toBe('Forecast starts on day');
   await expect(
-    page.getByText(
-      'Early in the month, a few purchases can make the forecast jump. It stays hidden until this day, every month.',
-    ),
+    page.getByText("Hidden until this day, so a few early buys don't make it jump."),
   ).toBeVisible();
   await page.getByRole('combobox', { name: 'Forecast starts on day' }).selectOption('5');
   await page.reload();

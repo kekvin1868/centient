@@ -173,7 +173,7 @@ test('a photo of a payment screen is read on the phone and waits in the Inbox', 
   await expect(inbox.getByText('Kopi Senja')).toBeVisible({ timeout: 90_000 });
   const card = inbox.getByRole('listitem').filter({ hasText: 'Kopi Senja' });
   await expect(card).toContainText('−Rp25.000');
-  await expect(card).toContainText('from a photo');
+  await expect(card).toContainText('Photo');
   await expect(card).toContainText('Yesterday');
 
   // Edit opens the entry form with what was read; logging it from there adds the entry. The category save is held
