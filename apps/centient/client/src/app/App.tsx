@@ -12,6 +12,9 @@ import { locked } from '../lib/lockState';
 import { attempt } from '../lib/run';
 import { Home } from '../screens/Home';
 import { me } from '../lib/state';
+import { accountQueries } from '../models/account';
+import { budgetQueries } from '../models/budget';
+import { queryClient } from '../models/query';
 import { waitingLib } from '../models/useWaiting';
 import { loadBasics, seedBasics, useBasicsLive } from '../models/workspace';
 
@@ -46,7 +49,13 @@ export function App() {
   useEffect(() => {
     if (restoring || isLocked) return;
     if (seedBasics()) setReady(true);
-    attempt(loadBasics).then(() => {
+    // With nothing saved yet, the first paint also waits for Home's top (asked for at the same time, index.html), so
+    // the log box isn't pushed down a moment later. No retries: if one fails, Home shows and asks again itself.
+    Promise.all([
+      attempt(loadBasics),
+      queryClient.prefetchQuery({ ...accountQueries.balances(), retry: false }),
+      queryClient.prefetchQuery({ ...budgetQueries.status(), retry: false }),
+    ]).then(() => {
       setReady(true);
       if (me.value?.workspace.onboarded_at)
         whenIdle(() => void import('./fetchAhead').then(m => m.fetchAhead()).catch(() => {}));

@@ -29,6 +29,47 @@
     <link rel="preload" href="/api/catalog" as="fetch" crossorigin="anonymous" />
     <link rel="preload" href="/api/quickadd/context" as="fetch" crossorigin="anonymous" />
     <link rel="preload" href="/api/balances" as="fetch" crossorigin="anonymous" />
+    <!-- What Home shows under the total: here, the page fills in one go instead of jumping as each one lands. Low
+         priority for what the first paint does not wait for, so the code still comes first. -->
+    <link rel="preload" href="/api/budgets" as="fetch" crossorigin="anonymous" />
+    <link
+      rel="preload"
+      href="/api/recurring"
+      as="fetch"
+      crossorigin="anonymous"
+      fetchpriority="low"
+    />
+    <link
+      rel="preload"
+      href="/api/inbox/count"
+      as="fetch"
+      crossorigin="anonymous"
+      fetchpriority="low"
+    />
+    <link
+      rel="preload"
+      href="/api/projects"
+      as="fetch"
+      crossorigin="anonymous"
+      fetchpriority="low"
+    />
+    <!-- The recent entries too, for the account this device last picked (lib/state.ts), so the address matches. -->
+    <script>
+      (function () {
+        var account = null;
+        try {
+          account = JSON.parse(localStorage.getItem('centient:account'));
+        } catch (e) {}
+        var link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'fetch';
+        link.crossOrigin = 'anonymous';
+        link.fetchPriority = 'low';
+        link.href =
+          '/api/entries?limit=20' + (account ? '&account=' + encodeURIComponent(account) : '');
+        document.head.append(link);
+      })();
+    </script>
     <!-- Konsta's dark: classes key off a .dark class; follow the device setting before first paint. -->
     <script>
       (function () {
