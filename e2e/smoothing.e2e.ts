@@ -779,7 +779,7 @@ test('budgets are grouped per currency, and the ? beside the heading explains th
   // leaves nothing to hand back to).
   await help.focus();
   await help.press('Enter');
-  const guide = page.getByRole('dialog', { name: 'Insights Glossary' });
+  const guide = page.getByRole('dialog', { name: 'Budget words' });
   for (const word of ['On track', 'Likely over', 'Over'])
     await expect(guide.getByText(word, { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');

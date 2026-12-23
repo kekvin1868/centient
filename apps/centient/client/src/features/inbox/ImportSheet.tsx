@@ -115,9 +115,8 @@ export function ImportSheet({
       {!file || !map || !columns ? (
         <Block>
           <p className="text-[15px]">
-            Bring in history from another app or your bank as a CSV file. From Excel or Google
-            Sheets, save the sheet as CSV first. The file is read on this phone, and every row waits
-            in the Inbox for your OK.
+            Pick a CSV file from your bank or another app. In Excel or Google Sheets, save it as CSV
+            first. Every row waits in the Inbox for your OK.
           </p>
           <Button large rounded className="mt-4" onClick={() => input.current?.click()}>
             Choose a CSV file

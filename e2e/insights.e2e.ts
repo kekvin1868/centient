@@ -180,7 +180,7 @@ test('T4.32, T4.35, T4.39 previous periods, the arrows, the year view and the al
   await expect(page.getByRole('heading', { name: monthOf(2).label })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Previous period' })).toBeDisabled(); // the oldest entry
   await expect(totals()).toContainText('−25%');
-  await expect(totals()).toContainText('Spent more than came in');
+  await expect(totals()).toContainText('More out than in');
   const sign = totals().getByRole('img', { name: 'Warning' });
   await expect(sign).toBeVisible();
   // Reduced motion (the e2e setting): the alarm stays still.
@@ -199,7 +199,7 @@ test('T3.33 the ? on Insights opens the budget words; closing hands focus back',
   // leaves nothing to hand back to).
   await help.focus();
   await help.press('Enter');
-  const guide = page.getByRole('dialog', { name: 'Insights Glossary' });
+  const guide = page.getByRole('dialog', { name: 'Budget words' });
   for (const word of ['On track', 'Likely over', 'Over'])
     await expect(guide.getByText(word, { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -395,7 +395,7 @@ test('Q49 the ? on Daily spendings and on Daily average spendings opens one guid
     const row = page.getByRole('heading', { name: title, exact: true }).locator('..');
     await row.getByRole('button', { name: 'How daily and daily average spendings differ' }).tap();
     const guide = page.getByRole('dialog', { name: 'Daily vs daily average' });
-    await expect(guide).toContainText('which day of the week costs me most?');
+    await expect(guide).toContainText('Which weekday costs me most?');
     await expect(guide.getByTestId('charts-guide-summary')).toContainText('Saturday Rp250.000');
     await page.keyboard.press('Escape');
     await expect(guide).toBeHidden();

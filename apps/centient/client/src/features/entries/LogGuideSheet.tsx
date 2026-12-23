@@ -1,6 +1,6 @@
 // How to type a line in the log box: every rule the quick add parser reads, with examples it is tested on. The word
 // lists come from @centient/quickadd's dictionary, so the guide stays true when a word is added. Opened by the `?`
-// keycap; same look as the Insights Glossary.
+// keycap; same look as the Budget words guide.
 import { CURRENCY_WORDS } from '@centient/money';
 import {
   CASH_WORDS,
@@ -26,15 +26,11 @@ const units = [...SUFFIXES].filter(s => !(s in CURRENCY_WORDS));
 
 export const RULES: [rule: string, examples: string, words?: string][] = [
   ['Amounts', 'kopi 25rb · grab 18k · gaji 9,5jt · laptop 2m', `Units: ${list(units)}`],
-  [
-    'A bare number',
-    'parkir 2 → Rp2.000',
-    'Sized by what it is; when several sizes fit, the card asks',
-  ],
+  ['A bare number', 'parkir 2 → Rp2.000', 'Centient guesses the size. Not sure? The card asks'],
   [
     'Several at once',
     'kopi 25rb, grab 18k',
-    'Split by a comma, ;, dan, and, & or +. A part without an amount (makan 30rb dan es teh) is a note',
+    'Put a comma, ;, dan, and, & or + between them. No amount? It becomes a note',
   ],
   [
     'Which account',
@@ -51,7 +47,7 @@ export const RULES: [rule: string, examples: string, words?: string][] = [
   [
     'Sums',
     'kopi 25rb+18rb= → kopi 43.000 · dimsum 19k/3= → dimsum 6.333',
-    '= works it out as you type; Undo, backspace or Cmd/Ctrl+Z brings the sum back. To split a bill, use bagi',
+    '= works it out. Backspace brings the sum back. To split a bill, use bagi',
   ],
   [
     'Another day',

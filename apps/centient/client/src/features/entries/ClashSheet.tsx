@@ -40,7 +40,7 @@ export function ClashSheet({ entry, onClose }: { entry: Entry; onClose: () => vo
     <Sheet open onClose={onClose} title="Changed elsewhere">
       <Group
         label="Yours, from this phone"
-        foot="This entry was changed somewhere else while your edit was waiting. Nothing was overwritten."
+        foot="This entry was also changed somewhere else. Pick which one to keep."
       >
         {mine.map((f, i) => (
           <Row
@@ -53,7 +53,7 @@ export function ClashSheet({ entry, onClose }: { entry: Entry; onClose: () => vo
           />
         ))}
       </Group>
-      <Group label="Now, on the server">
+      <Group label="Now in Centient">
         {theirs ? (
           theirs.map((f, i) => (
             <Row

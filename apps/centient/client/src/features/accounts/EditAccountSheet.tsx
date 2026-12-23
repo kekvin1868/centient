@@ -142,8 +142,8 @@ export function EditAccountSheet({
           <CurrencyPicker value={currency} onChange={setCurrency} />
         </Group>
         <BlockFooter inset>
-          Currency can change only before the account has entries; card or pay later to another
-          type, or back, only before it has entries or pockets.
+          Currency can change until the first entry. Changing to or from a card or pay later needs
+          no entries and no pockets.
         </BlockFooter>
         <Block className="flex flex-col gap-2.5">
           <Button large rounded disabled={Boolean(missing)} onClick={save}>

@@ -300,9 +300,8 @@ export function CardStatement({ account }: { account: Account }) {
                   title={`+${money(extra)} paid extra`}
                   label="Paid extra"
                 >
-                  You paid more than this bill, so it counts toward your {nextBillName(card)} bill.
-                  This happens when a line is removed after you paid it, like an interest the bank
-                  waived. Nothing to do.
+                  You paid more than this bill. The extra counts toward your {nextBillName(card)}{' '}
+                  bill. Nothing to do.
                 </Callout>
               )}
               {min?.kind === 'minimum' && (
@@ -311,7 +310,7 @@ export function CardStatement({ account }: { account: Account }) {
                   title={`${money(min.carries)} carries to the ${nextBillName(card)} bill`}
                   label="Minimum paid"
                 >
-                  Minimum paid ✓ · the bank will likely charge interest on what carries over.
+                  Minimum paid ✓ · expect interest on what carries over.
                 </Callout>
               )}
               {min?.kind === 'below' && (
@@ -354,8 +353,8 @@ export function CardStatement({ account }: { account: Account }) {
                   title={`The app has ${money(-gap)} more than the statement`}
                   label="Statement gap"
                 >
-                  Check the lines on the bill: a wrong amount, a refund not logged yet, or a spend
-                  the bank puts on the next bill.
+                  Check the bill for a wrong amount, a missing refund, or a spend that belongs on
+                  the next bill.
                 </Callout>
               )}
               {card.spentSince > 0 && (

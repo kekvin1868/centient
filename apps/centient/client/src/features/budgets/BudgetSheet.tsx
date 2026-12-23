@@ -100,8 +100,8 @@ export function BudgetSheet({
         <Group
           foot={
             form.temporary
-              ? `Ends ${monthDay(addDays(form.startsOn, form.days))} at 00:00. Spending in these days still counts toward a monthly budget too.`
-              : 'A new limit counts from this month on; past months keep theirs.'
+              ? `Ends ${monthDay(addDays(form.startsOn, form.days))} at 00:00. This spending also counts toward your monthly budget.`
+              : 'Counts from this month on. Past months keep their limit.'
           }
         >
           <PickerRow

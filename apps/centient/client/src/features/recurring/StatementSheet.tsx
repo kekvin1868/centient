@@ -128,7 +128,7 @@ export function StatementSheet({
         </section>
       )}
       {sources.length > 0 && (
-        <Group foot="Only interest the statement charges that is not listed above. Until you type the Total yourself, it goes up with the interest.">
+        <Group foot="Interest on the statement that is not listed above. The Total goes up with it until you type your own.">
           <AmountField
             label={logged.length ? 'More interest (optional)' : 'Interest (optional)'}
             value={interest}

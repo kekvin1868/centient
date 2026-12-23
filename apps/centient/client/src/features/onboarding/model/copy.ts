@@ -13,32 +13,29 @@ export const KIND_NOTES: Record<string, string> = {
 
 /** Shown once each, after 8 quiet seconds in that place. */
 export const HINTS = {
-  menu: 'Tap a row, tap again to rename. Tap the big balance or a pocket to set it. Complete guide & actions is provided on {cyan|?} symbol up top.',
+  menu: 'Tap a row to pick it, tap again to rename. Tap a balance or a pocket to set it. {cyan|?} up top has the full guide.',
   pocket:
-    'Rough is fine. Punch it in, pick where the money comes from, hit {pink|SET}. Not sure? {cyan|LEAVE ???}.',
+    'Rough is fine. Type it, pick where the money comes from, hit {pink|SET}. Not sure? {cyan|LEAVE ???}.',
   delete: '{cyan|BACK TO BALANCE} keeps the account total. {pink|REMOVE MONEY} drops it.',
   type: 'Pick a type. Tap outside to keep the old one.',
-  card: 'Punch in the limit, step the two days with {cyan|◂ ▸}. Both are on your statement. Then {pink|SET}.',
+  card: 'Type the limit, set the two days with {cyan|◂ ▸}. Both are on your statement. Then {pink|SET}.',
   confirm: "Look it over. {pink|CONFIRM} if it's right, tap outside to keep editing.",
   board: 'Drag the board to look around, pinch to zoom. {cyan|LINK} draws arrows pocket to pocket.',
 };
 
 export const GUIDE: [string, string][] = [
-  [
-    'START HERE',
-    'This is your setup. Nothing saves until you hit {pink|CONFIRM}, and you see every change first.',
-  ],
+  ['START HERE', 'Nothing saves until you hit {pink|CONFIRM}. You see every change first.'],
   [
     'ACCOUNTS',
-    'Where money lives: a bank, an e-wallet, cash. Three are ready. Keep, drop or rename them, or add your own, up to 20.',
+    'Where money lives: a bank, an e-wallet, cash. Three are ready. Keep, drop, rename, or add your own (up to 20).',
   ],
   [
     'BALANCE',
-    'The big number on an account: money not set aside in a pocket. Raise it with {cyan|FROM ANOTHER ACCOUNT} to take money from another account or one of its pockets.',
+    'Money not set aside in a pocket. {cyan|FROM ANOTHER ACCOUNT} fills it from another account or pocket.',
   ],
   [
     'POCKETS',
-    "Set money aside for savings or bills. An account's total is its balance plus its pockets. A pocket's money comes {cyan|FROM BALANCE} (the total stays), as {pink|ADDITIONAL BUDGET} (new money, the total grows) or {cyan|FROM ANOTHER ACCOUNT}. Lower a pocket and the rest goes back to the balance.",
+    'Money set aside for savings or bills. Fill one {cyan|FROM BALANCE} (same total), {cyan|FROM ANOTHER ACCOUNT}, or as {pink|ADDITIONAL BUDGET} (new money). Lower it and the rest goes back to the balance.',
   ],
   [
     '{pink|???}',
@@ -46,11 +43,11 @@ export const GUIDE: [string, string][] = [
   ],
   [
     'TYPES',
-    'Bank, debit, e-wallet, cash, credit, pay later, crypto. Hold a row or tap {cyan|TYPE} to pick one. A card or pay later needs its {pink|LIMIT + BILL DAYS} (both days are on your statement); its balance is what is already used.',
+    'Hold a row or tap {cyan|TYPE} to pick one. A card or pay later needs its {pink|LIMIT + BILL DAYS}, both on your statement. Its balance is what you already used.',
   ],
   [
     'FLOW MAP',
-    'The board button, bottom right, opens a canvas. Draw arrows between pockets to sketch where your money moves.',
+    'The board button, bottom right. Draw arrows between pockets to sketch where money moves.',
   ],
 ];
 

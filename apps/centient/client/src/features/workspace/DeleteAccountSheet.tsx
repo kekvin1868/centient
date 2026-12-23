@@ -35,10 +35,9 @@ export function DeleteAccountSheet({ open, onClose }: { open: boolean; onClose: 
   };
   return (
     <Sheet open={open} onClose={onClose} title="Delete everything">
-      <p className="mx-4 my-4 text-muted">
-        This erases your accounts, entries, Pockets, budgets, bills, files and the app lock from the
-        server, including what earlier resets left behind. It cannot be undone, and no copy is kept.
-        Signing in again starts from the first screen.
+      <p className="mx-4 my-4">
+        Erases everything: accounts, entries, budgets, bills, files and the app lock. Copies kept by
+        earlier resets go too. This cannot be undone.
       </p>
       <Group foot={`Type ${WORD} to go on.`}>
         <ToggleRow label="Download a backup first" checked={backup} onChange={setBackup} />

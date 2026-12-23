@@ -17,20 +17,23 @@ export function ListsGuideSheet({ open, onClose }: { open: boolean; onClose: () 
       <Group>
         <Row
           title="Top merchants"
-          sub="Spending added up per shop, with how many visits. Entries without a merchant name are left out."
+          sub="Where do I keep spending? Added up per shop. Entries without a shop name are left out."
         />
         <Row
           title="Biggest expenses"
-          sub="Your largest single purchases, one row each, with or without a merchant. A split bill counts your share."
+          sub="What were my big one-off buys? One row each. A split bill counts your share."
         />
       </Group>
-      <Group label="Example: this month you spent">
+      <Group label="Example: one month">
         {SPENT.map(([what, day, amount]) => (
           <Row
             key={`spent:${day}`}
             title={what}
-            sub={day}
-            trail={<span className="num">{amount}</span>}
+            trail={
+              <span className="num">
+                {day} · {amount}
+              </span>
+            }
           />
         ))}
       </Group>
@@ -52,8 +55,7 @@ export function ListsGuideSheet({ open, onClose }: { open: boolean; onClose: () 
         </div>
       </div>
       <p className="mx-4 mb-6 text-[15px] text-muted">
-        Top merchants: where do I keep spending? Biggest expenses: what were my biggest one-off
-        buys? The Rp800.000 buy has no merchant, so it never shows under Top merchants.
+        The Rp800.000 buy has no shop name, so it only shows under Biggest expenses.
       </p>
     </Sheet>
   );

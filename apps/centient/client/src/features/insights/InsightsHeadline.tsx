@@ -29,7 +29,12 @@ export function InsightsHeadline({ currency, spending, income, savingsRate, prev
         </div>
         <div>
           <dt className="text-sm text-muted">Savings rate</dt>
-          {rate.kind === 'none' && <dd className="text-[17px] font-semibold">404 Income Error</dd>}
+          {rate.kind === 'none' && (
+            <dd>
+              <span className="block text-[17px] font-semibold">404 Income Error</span>
+              <span className="mt-0.5 block text-sm text-muted">No income yet</span>
+            </dd>
+          )}
           {rate.kind === 'ok' && (
             <dd className="text-[17px] font-semibold tabular-nums">{rate.text}</dd>
           )}
@@ -39,7 +44,7 @@ export function InsightsHeadline({ currency, spending, income, savingsRate, prev
                 <NuclearSign label="Warning" />
                 {rate.text}
               </span>
-              <span className="mt-0.5 block text-sm">Spent more than came in</span>
+              <span className="mt-0.5 block text-sm">More out than in</span>
             </dd>
           )}
         </div>

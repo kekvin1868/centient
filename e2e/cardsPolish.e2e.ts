@@ -150,7 +150,7 @@ test('Edit statement: interest already on the bill is tagged and not offered twi
   await save();
   const gap = billBox().getByRole('status', { name: 'Statement gap' });
   await expect(gap).toContainText('The app has Rp45.000 more than the statement');
-  await expect(gap).toContainText('Check the lines on the bill');
+  await expect(gap).toContainText('Check the bill for a wrong amount');
   await expect(row('Bank statement, Rp800.000, Rp45.000 over')).toBeVisible();
   await expect(billBox().getByRole('button', { name: /accept/i })).toHaveCount(0);
 });
@@ -199,7 +199,7 @@ test('I paid it: Full / Minimum fill the amount; paying the minimum stamps MIN P
   await expect(stamp()).toHaveText('MIN PAID');
   const min = billBox().getByRole('status', { name: 'Minimum paid' });
   await expect(min).toContainText(/Rp760\.500 carries to the \w{3} bill/);
-  await expect(min).toContainText('the bank will likely charge interest');
+  await expect(min).toContainText('expect interest on what carries over');
 });
 
 test('paid in full stamps PAID; deleting an interest line after makes it PAID + with a credit note', async () => {

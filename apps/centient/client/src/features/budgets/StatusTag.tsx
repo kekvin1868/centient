@@ -1,5 +1,5 @@
 // A budget status as a small coloured tag: On track green, Likely over yellow, Over red. Used on Budgets rows and in
-// the Insights Glossary, in the same order. Colours are palette tokens (`--ok` / `--warn` / `--bad` in styles.css).
+// the Budget words guide, in the same order. Colours are palette tokens (`--ok` / `--warn` / `--bad` in styles.css).
 import { STATUS_LABEL, type BudgetStatus } from '../../models/forecast';
 
 const TONE: Record<BudgetStatus, string> = {

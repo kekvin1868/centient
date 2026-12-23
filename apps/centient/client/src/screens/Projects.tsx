@@ -64,15 +64,14 @@ function ProjectPage({ p, back }: { p: ShownProject; back: Back }) {
             <p className="text-[14px] text-muted">
               Due {dayShort(p.current.dueOn)} · pays into{' '}
               {nameOf(catalog.value.accounts, p.paysIntoId)}
-              {p.mode === 'FIXED' ? ' · fixed: everything comes back then' : ''}. Top up happens
-              inside PAID, for the next round.
+              {p.mode === 'FIXED' ? ' · everything comes back then' : ''}. Top up inside PAID.
             </p>
           </>
         )}
       </div>
       {p.local ? (
-        <p className="mx-4 mt-3 text-[13px] text-muted">
-          Waiting to be sent: edit, past rounds and take back open once it is saved.
+        <p className="mx-4 mt-3 text-[14px] text-muted">
+          Waiting to be sent. You can change it once it is saved.
         </p>
       ) : (
         <button
@@ -194,7 +193,7 @@ export function Projects() {
   return (
     <Page title="Projects" returned={returned}>
       <Hero
-        left={['OUT', formatMoney(t?.out ?? 0, cur)]}
+        left={['MONEY OUT', formatMoney(t?.out ?? 0, cur)]}
         right={[`EARNED ${month}`, formatMoney(t?.earnedMonth ?? 0, cur)]}
       />
       <div className="mx-4 mt-4 flex flex-col gap-3">

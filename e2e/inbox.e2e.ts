@@ -117,7 +117,7 @@ test('undo the import: its entries go, the linked coffee stays', async () => {
   const inbox = sheet('Inbox');
   await inbox.getByRole('button', { name: 'Undo this import' }).tap();
   await page.getByRole('button', { name: 'Undo import' }).tap();
-  await expect(inbox.getByText('Imports')).toHaveCount(0);
+  await expect(inbox.getByText('Imports', { exact: true })).toHaveCount(0);
   expect(await balance()).toBe(975_000);
 });
 

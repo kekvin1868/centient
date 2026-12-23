@@ -36,7 +36,7 @@ export function SecurityPage({ back }: { back: Back }) {
         <Row
           title="Delete everything"
           danger
-          sub="For good, from the server too"
+          sub="For good. No copy is kept."
           onClick={() => setDeleting(true)}
         />
       </Group>
