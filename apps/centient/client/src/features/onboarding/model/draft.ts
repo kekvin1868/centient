@@ -205,11 +205,16 @@ export const editPocket = (
 export const removePocket = (d: Draft, k: string, pk: string) =>
   map(d, k, a => ({ ...a, pockets: a.pockets.filter(p => p.main || p.key !== pk) }));
 
-/** Where a pocket's (or a BALANCE's) extra money comes from when it is raised. */
+/**
+ * Where a pocket's (or a BALANCE's) extra money comes from when it is raised. ACCOUNT is any row that holds money:
+ * another account's BALANCE or pocket, or another pocket of this account.
+ */
 export type Source =
   { kind: 'BALANCE' } | { kind: 'BUDGET' } | { kind: 'ACCOUNT'; account: string; pocket: string };
+/** The keypad's switch: POCKET and ACCOUNT are both a picked row, listed apart. */
+export type Mode = Source['kind'] | 'POCKET';
 
-/** A row another account can give from: its BALANCE (Main) or one of its pockets. */
+/** A row that can give money: an account's BALANCE (Main) or one of its pockets. */
 export type SourceRow = {
   account: string;
   pocket: string;
@@ -217,27 +222,44 @@ export type SourceRow = {
   main: boolean;
   balance: number | null;
 };
+const sourceRow = (a: AccountDraft, p: PocketDraft): SourceRow => ({
+  account: a.key,
+  pocket: p.key,
+  name: p.main ? a.name : p.name,
+  main: p.main,
+  balance: p.balance,
+});
 
-/** Other kept accounts that hold money (not cards / pay later), each BALANCE first with its pockets under it. */
+/** Other kept accounts that hold money now (not cards / pay later), each BALANCE first with its pockets under it. */
 export const sources = (d: Draft, k: string): SourceRow[] =>
   d
-    .filter(a => a.kept && a.key !== k && !isCard(a.kind))
+    .filter(a => a.kept && a.key !== k && !isCard(a.kind) && accountBalance(a))
     .flatMap(a =>
-      [...a.pockets]
-        .sort((x, y) => Number(y.main) - Number(x.main))
-        .map(p => ({
-          account: a.key,
-          pocket: p.key,
-          name: p.main ? a.name : p.name,
-          main: p.main,
-          balance: p.balance,
-        })),
+      [...a.pockets].sort((x, y) => Number(y.main) - Number(x.main)).map(p => sourceRow(a, p)),
     );
 
-/** The mode a raise starts in: From Balance, unless this account's BALANCE holds nothing (then new money). */
-export function defaultSource(a: AccountDraft, main: boolean): Source {
-  const have = a.pockets.find(p => p.main)?.balance ?? 0;
-  return !main && have > 0 ? { kind: 'BALANCE' } : { kind: 'BUDGET' };
+/** This account's other pockets that hold money. */
+export const pocketSources = (a: AccountDraft, pk: string): SourceRow[] =>
+  a.pockets.filter(p => !p.main && p.key !== pk && p.balance).map(p => sourceRow(a, p));
+
+/**
+ * The ways to raise a pocket (or the BALANCE), the likeliest first: only the ones that have money to give, plus new
+ * money. An emptied BALANCE (Rp0) means the total is known, so another pocket gives first; a BALANCE never set (???)
+ * means the pockets are still being typed in, so new money comes first.
+ */
+export function modesFor(d: Draft, a: AccountDraft, p: PocketDraft): Mode[] {
+  const balance = a.pockets.find(x => x.main)?.balance ?? null;
+  const has: Record<Mode, boolean> = {
+    BALANCE: !p.main && Boolean(balance),
+    POCKET: pocketSources(a, p.key).length > 0,
+    BUDGET: true,
+    ACCOUNT: sources(d, a.key).length > 0,
+  };
+  const order: Mode[] =
+    p.main || balance === null
+      ? ['BUDGET', 'POCKET', 'ACCOUNT']
+      : ['BALANCE', 'POCKET', 'BUDGET', 'ACCOUNT'];
+  return order.filter(m => has[m]);
 }
 
 /** What a source row holds now (null when it is gone). */
@@ -248,13 +270,15 @@ export function sourceHas(d: Draft, k: string, s: Source): { name: string; have:
     s.kind === 'ACCOUNT' ? a?.pockets.find(x => x.key === s.pocket) : a?.pockets.find(x => x.main);
   if (!a || !p) return null;
   const owner = a.name.endsWith('s') ? `${a.name}'` : `${a.name}'s`;
-  return { name: p.main ? `${owner} balance` : `${a.name} · ${p.name}`, have: p.balance ?? 0 };
+  const name = p.main ? `${owner} balance` : a.key === k ? p.name : `${a.name} · ${p.name}`;
+  return { name, have: p.balance ?? 0 };
 }
 
 /**
- * Sets a pocket (or the BALANCE) to `amount`. Raising takes the extra from `source`: this BALANCE, another account's
- * row, or nowhere (Additional Budget); `short` when the source has less. Lowering a pocket gives the difference back
- * to this BALANCE; the BALANCE itself just takes the number. Null = back to ??? (a pocket's money goes back first).
+ * Sets a pocket (or the BALANCE) to `amount`. Raising takes the extra from `source`: this BALANCE, a picked row
+ * (another pocket or account), or nowhere (new money); `short` when the source has less. Lowering a pocket gives the
+ * difference back to this BALANCE; the BALANCE itself just takes the number. Null = back to ??? (a pocket's money goes
+ * back first).
  */
 export function setAmount(
   d: Draft,

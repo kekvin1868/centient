@@ -85,7 +85,7 @@ test('first run: the night menu sets starting balances, then Home', async () => 
     'true',
   );
   await expect(sheet).toContainText('Rp300.000 · SAME');
-  await sheet.getByRole('radio', { name: 'ADDITIONAL BUDGET' }).tap();
+  await sheet.getByRole('radio', { name: 'NEW MONEY' }).tap();
   await expect(sheet).toContainText('Rp400.000 ↑');
   await sheet.getByRole('radio', { name: 'FROM BALANCE' }).tap();
   await sheet.getByRole('button', { name: 'SET ▸' }).tap();

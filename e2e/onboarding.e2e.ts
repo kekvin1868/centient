@@ -87,7 +87,7 @@ test('rename, retype, set balances, add a pocket, drop and undo', async () => {
   await page.getByRole('button', { name: /^Balance/ }).tap();
   const dp = page.getByRole('dialog', { name: 'Balance in Dailies' });
   await page.keyboard.type('4j');
-  await dp.getByRole('radio', { name: 'FROM ANOTHER ACCOUNT' }).tap();
+  await dp.getByRole('radio', { name: 'OTHER ACCOUNT' }).tap();
   await expect(dp.getByRole('radio', { name: /^BCA/ })).toHaveAttribute('aria-checked', 'true');
   await expect(dp.getByRole('radio', { name: /^Rent/ })).toBeVisible();
   await dp.getByRole('button', { name: 'SET ▸' }).tap();
@@ -114,6 +114,38 @@ test('rename, retype, set balances, add a pocket, drop and undo', async () => {
   await page.getByRole('button', { name: 'UNDO' }).tap();
   await expect(menu().getByRole('option', { name: /Miscs/ })).not.toContainText('DROPPED');
   await page.getByRole('button', { name: 'DROP' }).tap();
+});
+
+test('moves money between two pockets of one account, with a sum typed on the keys', async () => {
+  // The owner's OVO: Rp500.000 typed in and all of it put in Food, so the balance is Rp0.
+  await menu()
+    .getByRole('option', { name: /Dailies/ })
+    .tap();
+  await page.getByRole('button', { name: /^Balance/ }).tap();
+  const pad = page.getByRole('dialog', { name: /in Dailies$/ });
+  const keys = async (...ks: string[]) => {
+    for (const k of ks) await pad.getByRole('button', { name: k, exact: true }).tap();
+  };
+  await keys('5', '0', '0', '000', 'SET ▸');
+  await expect(pad).toBeHidden();
+  for (const name of ['Food', 'Transportation']) {
+    await page.getByRole('button', { name: '+ POCKET' }).tap();
+    await pad.getByRole('textbox', { name: 'Pocket name' }).fill(name);
+    await page.keyboard.press('Enter');
+    if (name === 'Food') await keys('5', '0', '0', '000', 'SET ▸');
+    else await keys('1', '8', '000', 'Plus', '2', '000');
+    if (name === 'Food') await expect(pad).toBeHidden();
+  }
+  // The empty balance is not offered; Food gives, and the account's total stays.
+  await expect(pad.getByRole('radio', { name: 'FROM BALANCE' })).toHaveCount(0);
+  await expect(pad.getByRole('radio', { name: 'FROM POCKET' })).toBeChecked();
+  await expect(pad.getByRole('radio', { name: /^Food/ })).toContainText('Rp500.000 → Rp480.000');
+  await expect(pad).toContainText('Rp500.000 · SAME');
+  await keys('SET ▸');
+  await expect(pad).toBeHidden();
+  await expect(menu().getByRole('option', { name: /Dailies/ })).toContainText('Rp500.000');
+  await expect(page.getByRole('button', { name: 'Balance, Rp0' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Transportation/ })).toContainText('Rp20.000');
 });
 
 test('the guide has two tabs and closes on a tap outside', async () => {
@@ -144,6 +176,9 @@ test('confirm saves names, types, balances and pockets, then Home', async () => 
   const b = await balances();
   expect(b.accounts.find(a => a.name === 'BCA')!.balance).toBe(5_000_000);
   expect(b.envelopes.find(e => e.name === 'Rent')!.balance).toBe(2_000_000);
+  expect(b.accounts.find(a => a.name === 'Dailies')!.balance).toBe(500_000);
+  expect(b.envelopes.find(e => e.name === 'Food')!.balance).toBe(480_000);
+  expect(b.envelopes.find(e => e.name === 'Transportation')!.balance).toBe(20_000);
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'ACCOUNTS' })).toHaveCount(0);

@@ -9,7 +9,8 @@ import {
   fromCatalog,
   MAX_ACCOUNTS,
   deletePocket,
-  defaultSource,
+  modesFor,
+  pocketSources,
   setAmount,
   sources,
   removePocket,
@@ -107,7 +108,7 @@ describe('draft', () => {
     expect(accountBalance(d[1])).toBe(2_500_000);
   });
 
-  it('Additional Budget is new money on top', () => {
+  it('New money goes on top', () => {
     const t = dailies();
     const d = ok(setAmount(t.d, t.k, t.pk, 400_000, { kind: 'BUDGET' }));
     expect(accountBalance(d[1])).toBe(2_900_000);
@@ -140,8 +141,7 @@ describe('draft', () => {
     expect(sources(d, t.k).map(r => [r.name, r.main])).toEqual([
       ['Main Account', true],
       ['Pocket 1', false],
-      ['Miscs', true],
-    ]);
+    ]); // Miscs holds nothing (???), so it is not offered
     d = ok(setAmount(d, t.k, t.pk, 400_000, { kind: 'ACCOUNT', account: m.key, pocket: e.key }));
     expect(d[0].pockets.map(p => p.balance)).toEqual([5_000_000, 600_000]);
     expect(accountBalance(d[1])).toBe(2_900_000);
@@ -164,10 +164,44 @@ describe('draft', () => {
     expect(accountBalance(deletePocket(d, t.k, t.pk, false)[1])).toBe(2_100_000);
   });
 
-  it('starts on From Balance, or new money when the balance holds nothing', () => {
-    const t = dailies();
-    expect(defaultSource(t.d[1], false)).toEqual({ kind: 'BALANCE' });
-    expect(defaultSource(t.d[2], false)).toEqual({ kind: 'BUDGET' });
-    expect(defaultSource(t.d[1], true)).toEqual({ kind: 'BUDGET' });
+  /** The owner's OVO: 500.000 typed in, all of it put in Food, then Transportation added. */
+  const ovo = () => {
+    let d = seed();
+    const a = d[1];
+    d = editPocket(d, a.key, a.pockets[0].key, { balance: 500_000 });
+    const food = addPocket(d, a.key);
+    d = editPocket(food.draft, a.key, food.key, { name: 'Food' });
+    d = ok(setAmount(d, a.key, food.key, 500_000, { kind: 'BALANCE' }));
+    const ride = addPocket(d, a.key);
+    return { d: ride.draft, k: a.key, food: food.key, ride: ride.key };
+  };
+
+  it('From pocket moves money inside the account: the balance stays Rp0 and the total 500.000', () => {
+    const t = ovo();
+    expect(pocketSources(t.d[1], t.ride).map(r => r.name)).toEqual(['Food']);
+    const from = { kind: 'ACCOUNT', account: t.k, pocket: t.food } as const;
+    const d = ok(setAmount(t.d, t.k, t.ride, 20_000, from));
+    expect(d[1].pockets.map(p => p.balance)).toEqual([0, 480_000, 20_000]);
+    expect(accountBalance(d[1])).toBe(500_000);
+    expect(setAmount(t.d, t.k, t.ride, 600_000, from)).toEqual({
+      short: { name: 'Food', have: 500_000 },
+    });
+  });
+
+  it('offers only places that hold money, the likeliest first', () => {
+    const t = ovo();
+    const modes = (d: Draft, i: number, p: number) => modesFor(d, d[i], d[i].pockets[p]);
+    // An emptied balance can't give, so the other pocket comes first.
+    expect(modes(t.d, 1, 2)).toEqual(['POCKET', 'BUDGET']);
+    expect(modes(t.d, 1, 0)).toEqual(['BUDGET', 'POCKET']);
+    expect(modes(t.d, 0, 0)).toEqual(['BUDGET', 'ACCOUNT']);
+    // A balance that holds money gives first.
+    const w = dailies();
+    expect(modes(w.d, 1, 1)).toEqual(['BALANCE', 'BUDGET']);
+    // A balance never set: the pockets are still being typed in, so a second one is new money first.
+    const m = t.d[0];
+    const one = addPocket(t.d, m.key);
+    const two = addPocket(editPocket(one.draft, m.key, one.key, { balance: 100 }), m.key);
+    expect(modes(two.draft, 0, 2)).toEqual(['BUDGET', 'POCKET', 'ACCOUNT']);
   });
 });

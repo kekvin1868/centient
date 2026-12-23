@@ -1,22 +1,24 @@
 // One pocket's balance on Cash App's keypad, plus its name and kind when it isn't Main. Main is shown as the account's
-// BALANCE (never named). Raising an amount asks where the extra comes from, live on the pour bar: a pocket takes it
-// From Balance (this account's, the total stays), as Additional Budget (new money, the total grows) or from another
-// account (its balance or a pocket, picked in a tree); the BALANCE is Set or filled from another account. Lowering a
-// pocket gives the difference back to the balance. SET switches the sheet off like a TV; LEAVE ??? keeps it unknown.
-import { useState } from 'react';
+// BALANCE (never named). Raising an amount asks where the extra comes from, live on the pour bar: From balance or From
+// pocket (this account's, the total stays), New money (the total grows) or another account (its balance or a pocket).
+// Only places that hold money are offered. Lowering a pocket gives the difference back to the balance. LEAVE ??? keeps
+// it unknown.
+import { useLayoutEffect, useRef, useState } from 'react';
 import { formatMoney, POCKET_KINDS } from '../../../lib/format';
 import { Keypad, keypadKey, keypadValue, pressKey } from '../../../ui/night/Keypad';
 import { NightSheet } from '../../../ui/night/NightSheet';
 import { typing } from '../../../ui/night/useLayers';
 import {
   accountBalance,
-  defaultSource,
   editPocket,
+  modesFor,
   NAME_MAX,
+  pocketSources,
   setAmount,
   sources,
   type AccountDraft,
   type Draft,
+  type Mode,
   type PocketDraft,
   type PocketKind,
   type Source,
@@ -34,18 +36,26 @@ type Props = {
   onClose: () => void;
 };
 
-type Mode = Source['kind'];
+const MODES: Record<Mode, string> = {
+  BALANCE: 'FROM BALANCE',
+  POCKET: 'FROM POCKET',
+  BUDGET: 'NEW MONEY',
+  ACCOUNT: 'OTHER ACCOUNT',
+};
 
 export function PocketSheet({ draft, account, pocket, onSave, onDelete, onClose }: Props) {
   const [digits, setDigits] = useState(pocket.balance === null ? '' : String(pocket.balance));
   const [name, setName] = useState(pocket.name);
   const [kind, setKind] = useState<PocketKind>(pocket.kind);
-  const [mode, setMode] = useState<Mode>(defaultSource(account, pocket.main).kind);
-  const rows = sources(draft, account.key);
-  const [from, setFrom] = useState(rows.find(r => (r.balance ?? 0) > 0) ?? null);
+  const modes = modesFor(draft, account, pocket);
+  const [mode, setMode] = useState<Mode>(modes[0]);
+  const rows = mode === 'POCKET' ? pocketSources(account, pocket.key) : sources(draft, account.key);
+  const [picked, setPicked] = useState<string | null>(null);
+  const from = rows.find(r => r.pocket === picked) ?? rows.find(r => r.balance) ?? null;
   const [refused, setRefused] = useState(0);
   const at = account.pockets.indexOf(pocket);
   const owe = isCard(account.kind);
+  const body = useRef<HTMLDivElement>(null);
 
   const press = (k: string) => {
     const next = pressKey(digits, k);
@@ -58,16 +68,27 @@ export function PocketSheet({ draft, account, pocket, onSave, onDelete, onClose 
   // While not raising, the switch is hidden and nothing is taken from anywhere.
   const source: Source = !raising
     ? { kind: 'BUDGET' }
-    : mode === 'ACCOUNT'
-      ? from
+    : mode !== 'ACCOUNT' && mode !== 'POCKET'
+      ? { kind: mode }
+      : from
         ? { kind: 'ACCOUNT', account: from.account, pocket: from.pocket }
-        : { kind: 'BALANCE' }
-      : { kind: mode };
+        : { kind: 'BUDGET' };
   const named = pocket.main ? draft : editPocket(draft, account.key, pocket.key, { name, kind });
   const result = (amount: number | null) =>
     setAmount(named, account.key, pocket.key, amount, source);
   const preview = v !== null && digits ? result(v) : null;
   const short = preview && 'short' in preview ? preview.short : null;
+
+  const listed = raising && (mode === 'POCKET' || mode === 'ACCOUNT');
+  /** What a row holds after this: only the picked one changes. */
+  const left = (key: string) =>
+    preview && 'draft' in preview
+      ? preview.draft.flatMap(a => a.pockets).find(p => p.key === key)?.balance
+      : null;
+  // On a short phone the name scrolls away, never where the money comes from.
+  useLayoutEffect(() => {
+    if (raising && body.current) body.current.scrollTop = body.current.scrollHeight;
+  }, [raising, mode]);
 
   const save = (amount: number | null, close: () => void) => {
     const r = result(amount);
@@ -76,8 +97,8 @@ export function PocketSheet({ draft, account, pocket, onSave, onDelete, onClose 
       return;
     }
     const took = source.kind === 'ACCOUNT' && from && amount !== null ? amount - old : 0;
-    const owner = draft.find(a => a.key === from?.account)?.name;
-    onSave(r.draft, took > 0 ? `MOVED ${formatMoney(took)} FROM ${owner}` : undefined);
+    const giver = mode === 'POCKET' ? from : draft.find(a => a.key === from?.account);
+    onSave(r.draft, took > 0 ? `MOVED ${formatMoney(took)} FROM ${giver?.name}` : undefined);
     close();
   };
   /** SET: what was typed, or a shake when it is a sum that can't be worked out or the source is short. */
@@ -90,57 +111,47 @@ export function PocketSheet({ draft, account, pocket, onSave, onDelete, onClose 
     <>
       How much is already used on <em>{account.name}</em>?
     </>
-  ) : pocket.main ? (
+  ) : (
     <>
       What's in <em>{account.name}</em>?
     </>
-  ) : (
-    <>How much is in this pocket?</>
   );
-  const modes: { value: Mode; label: string }[] = pocket.main
-    ? [
-        { value: 'BUDGET', label: 'SET AMOUNT' },
-        { value: 'ACCOUNT', label: 'FROM ANOTHER ACCOUNT' },
-      ]
-    : [
-        { value: 'BALANCE', label: 'FROM BALANCE' },
-        { value: 'BUDGET', label: 'ADDITIONAL BUDGET' },
-        { value: 'ACCOUNT', label: 'FROM ANOTHER ACCOUNT' },
-      ];
   const bar = raising && preview && 'draft' in preview ? pour(preview.draft) : null;
 
   /** The pour bar for the preview: what stays, what pours in, what is new. */
   function pour(next: Draft) {
     const delta = v! - old;
     const label = pocket.main ? 'Balance' : name || pocket.name;
-    if (source.kind === 'ACCOUNT' && from) {
-      const left = next.find(a => a.key === from.account)?.pockets.find(p => p.key === from.pocket);
+    if (mode === 'ACCOUNT' && from) {
       const src = draft.find(a => a.key === from.account);
       return (
         <PourBar
           title={from.main ? `${src?.name} · BALANCE` : `${src?.name} · ${from.name}`}
           total={formatMoney(from.balance ?? 0)}
           parts={[
-            { label: 'Stays', amount: left?.balance ?? 0, tone: 'base' },
-            { label: `→ ${account.name} · ${label}`, amount: delta, tone: 'slice' },
+            { label: 'Stays', amount: left(from.pocket) ?? 0, tone: 'base' },
+            { label, amount: delta, tone: 'slice' },
           ]}
+          legend={false}
         />
       );
     }
-    if (pocket.main) return null; // Set amount: just the number
+    if (pocket.main && mode !== 'POCKET') return null; // Set amount: just the number
     const a = next.find(x => x.key === account.key)!;
-    const main = a.pockets.find(p => p.main)!;
-    const others = a.pockets.filter(p => !p.main && p.key !== pocket.key);
-    const parts: Part[] = [
-      { label: 'Balance', amount: main.balance ?? 0, tone: 'base' },
-      ...others.map(p => ({ label: p.name, amount: p.balance ?? 0, tone: 'other' as const })),
-    ];
-    if (source.kind === 'BALANCE') parts.push({ label, amount: v!, tone: 'slice' });
-    else
+    const giver = mode === 'POCKET' ? from?.pocket : a.pockets.find(p => p.main)!.key;
+    const parts: Part[] = a.pockets
+      .filter(p => p.key !== pocket.key)
+      .map(p => ({
+        label: p.main ? 'Balance' : p.name,
+        amount: p.balance ?? 0,
+        tone: p.key === giver ? 'base' : 'other',
+      }));
+    if (mode === 'BUDGET')
       parts.push(
         { label, amount: old, tone: 'slice' },
-        { label: 'Additional', amount: delta, tone: 'new' },
+        { label: 'New', amount: delta, tone: 'new' },
       );
+    else parts.push({ label, amount: v!, tone: 'slice' });
     const before = accountBalance(account) ?? 0;
     const after = accountBalance(a) ?? 0;
     return (
@@ -148,6 +159,7 @@ export function PocketSheet({ draft, account, pocket, onSave, onDelete, onClose 
         title={account.name}
         total={`${formatMoney(after)}${after === before ? ' · SAME' : ' ↑'}`}
         parts={parts}
+        legend={!listed}
       />
     );
   }
@@ -203,9 +215,10 @@ export function PocketSheet({ draft, account, pocket, onSave, onDelete, onClose 
     >
       {close => (
         <>
-          <div className="k-body">
-            <p className="k-q">{question}</p>
-            {!pocket.main && (
+          <div className="k-body" ref={body}>
+            {pocket.main ? (
+              <p className="k-q">{question}</p>
+            ) : (
               <>
                 <div className="k-name">
                   <input
@@ -237,7 +250,7 @@ export function PocketSheet({ draft, account, pocket, onSave, onDelete, onClose 
               refused={refused}
               between={
                 <>
-                  {raising && (
+                  {raising && modes.length > 1 && (
                     <div
                       className="k-modes"
                       role="radiogroup"
@@ -245,47 +258,47 @@ export function PocketSheet({ draft, account, pocket, onSave, onDelete, onClose 
                     >
                       {modes.map(m => (
                         <button
-                          key={m.value}
+                          key={m}
                           type="button"
                           role="radio"
-                          aria-checked={mode === m.value}
-                          onClick={() => setMode(m.value)}
+                          aria-checked={mode === m}
+                          onClick={() => setMode(m)}
                         >
-                          {m.label}
+                          {pocket.main && m === 'BUDGET' ? 'SET AMOUNT' : MODES[m]}
                         </button>
                       ))}
                     </div>
                   )}
-                  {raising && mode === 'ACCOUNT' && (
+                  {listed && (
                     <div className="n-pockets k-tree" role="radiogroup" aria-label="Take from">
-                      {rows.length ? (
-                        rows.map(r => (
-                          <button
-                            key={r.pocket}
-                            type="button"
-                            role="radio"
-                            className={`n-pk ${r.main ? '' : 'sub'}`}
-                            aria-checked={from?.pocket === r.pocket}
-                            disabled={!r.balance}
-                            onClick={() => setFrom(r)}
-                          >
-                            <span>
-                              {!r.main && <i aria-hidden="true">└ </i>}
-                              {r.name}
-                            </span>
-                            <small>{r.main ? 'BALANCE' : ''}</small>
-                            <span className="money">
-                              {r.balance === null ? (
-                                <span className="unk">???</span>
-                              ) : (
-                                formatMoney(r.balance)
-                              )}
-                            </span>
-                          </button>
-                        ))
-                      ) : (
-                        <p className="n-note">No other account holds money yet.</p>
-                      )}
+                      {rows.map(r => (
+                        <button
+                          key={r.pocket}
+                          type="button"
+                          role="radio"
+                          className={`n-pk ${r.main || mode === 'POCKET' ? '' : 'sub'}`}
+                          aria-checked={from?.pocket === r.pocket}
+                          disabled={!r.balance}
+                          onClick={() => setPicked(r.pocket)}
+                        >
+                          <span>
+                            {!r.main && mode === 'ACCOUNT' && <i aria-hidden="true">└ </i>}
+                            {r.name}
+                          </span>
+                          <small>{r.main ? 'BALANCE' : ''}</small>
+                          <span className="money">
+                            {r.balance === null ? (
+                              <span className="unk">???</span>
+                            ) : (
+                              formatMoney(r.balance)
+                            )}
+                            {from?.pocket === r.pocket &&
+                              preview &&
+                              !short &&
+                              ` → ${formatMoney(left(r.pocket) ?? 0)}`}
+                          </span>
+                        </button>
+                      ))}
                     </div>
                   )}
                   {bar}

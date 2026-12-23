@@ -31,11 +31,11 @@ export const GUIDE: [string, string][] = [
   ],
   [
     'BALANCE',
-    'Money not set aside in a pocket. {cyan|FROM ANOTHER ACCOUNT} fills it from another account or pocket.',
+    'Money not set aside in a pocket. {cyan|FROM POCKET} or {cyan|OTHER ACCOUNT} fills it from money you already typed in.',
   ],
   [
     'POCKETS',
-    'Money set aside for savings or bills. Fill one {cyan|FROM BALANCE} (same total), {cyan|FROM ANOTHER ACCOUNT}, or as {pink|ADDITIONAL BUDGET} (new money). Lower it and the rest goes back to the balance.',
+    'Money set aside for savings or bills. {cyan|FROM BALANCE} and {cyan|FROM POCKET} move money, so the total stays. {pink|NEW MONEY} adds to the total. Lower a pocket and the rest goes back to the balance.',
   ],
   [
     '{pink|???}',

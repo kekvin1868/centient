@@ -1336,6 +1336,10 @@
   grid-template-columns: repeat(4, 1fr);
   gap: 2px;
   padding: 0 10px;
+  /* However much sits above them, the keys stay where the thumb left them; the rest scrolls. */
+  position: sticky;
+  bottom: 0;
+  background: var(--n-bg);
 }
 .k-keys button {
   border: 0;
@@ -1355,14 +1359,14 @@
   color: var(--n-bg);
   text-shadow: none;
 }
+.k-keys .op {
+  background: var(--n-mid);
+  color: var(--n-cyan);
+}
 .n-card {
   width: 100%;
   margin-top: 8px;
   padding: 10px 8px;
-  .k-keys .op {
-    background: var(--n-mid);
-    color: var(--n-cyan);
-  }
   font-size: 14px;
   color: var(--n-cyan);
 }
@@ -1934,14 +1938,14 @@ body:has(.night) .k-toast {
 }
 .k-modes button {
   flex: 1;
-  min-height: 48px;
+  min-height: 44px;
   border: 1px solid var(--n-line);
   background: none;
   color: var(--n-dim);
   font-family: inherit;
-  font-size: 12px;
-  line-height: 1.15;
-  letter-spacing: 0.08em;
+  font-size: 14px;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
   padding: 6px 6px;
   cursor: pointer;
   box-shadow: 0 3px 0 var(--n-line);
@@ -1958,9 +1962,17 @@ body:has(.night) .k-toast {
   transform: translateY(2px);
   text-shadow: none;
 }
-/* The tree of accounts and their pockets to take from. */
+/* Who can give: this account's pockets, or the other accounts with their pockets under them. */
 .k-tree {
   margin: 10px 14px 0;
+}
+.nier .k-tree .n-pk {
+  min-height: 44px;
+}
+/* A phone keeps :hover on the row tapped last, which would look like a second picked row. */
+.k-tree .n-pk:hover:not(:disabled, :focus-visible, [aria-checked='true']) {
+  background: var(--n-mid);
+  color: var(--n-ink);
 }
 .k-tree .n-pk[aria-checked='true'] {
   background: var(--n-ink);
