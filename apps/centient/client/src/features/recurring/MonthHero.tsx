@@ -42,9 +42,16 @@ export function MonthHero({
         {run.late > 0 && (
           <span className={`${chip} bill-late border-pink text-negative`}>{run.late} LATE</span>
         )}
-        <span className={`${chip} num`}>{formatMoney(run.total, run.currency)} total</span>
+        {/* Nothing paid yet: the total is the big number above, said once. */}
+        {run.left !== run.total && (
+          <span className={`${chip} num`}>of {formatMoney(run.total, run.currency)}</span>
+        )}
         {run.unknown > 0 && <span className={`${chip} text-muted`}>+{run.unknown} that vary</span>}
-        {outside > 0 && <span className={`${chip} text-muted`}>+{outside} outside the bar</span>}
+        {outside > 0 && (
+          <span className={`${chip} text-muted`}>
+            +{outside} card bill{outside === 1 ? '' : 's'}
+          </span>
+        )}
       </p>
     </section>
   );

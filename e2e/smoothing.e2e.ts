@@ -155,6 +155,7 @@ test('deleting a category moves its entries to another one', async () => {
   ).toBe(true);
   await tab('Menu').tap();
   await menuRow('Settings').tap();
+  await page.getByRole('button', { name: /^Spending/ }).tap(); // categories start folded
   await page.getByRole('button', { name: /Fun/ }).first().tap();
   await page
     .getByRole('dialog', { name: 'Fun' })
@@ -1214,16 +1215,19 @@ test('a Paid back over two bills: divide with HP bars, people under each bill, d
     .getByRole('button', { name: /^Main Account/ });
   await main.focus();
   await main.press('Enter');
-  await expect(page.getByRole('button', { name: /^Kulkas/ })).toBeVisible();
-  await expect(page.getByText('PAID').first()).toBeVisible();
-  await expect(page.getByText(/OWES\s*Rp60\.000/)).toBeVisible();
+  // Home shows the last 7; the older bill is behind See all, which keeps the account.
+  await page.getByRole('button', { name: 'See all' }).tap();
+  const all = page.getByRole('dialog', { name: 'All activity' });
+  await expect(all.getByRole('button', { name: /^Kulkas/ })).toBeVisible();
+  await expect(all.getByText('PAID').first()).toBeVisible();
+  await expect(all.getByText(/OWES\s*Rp60\.000/)).toBeVisible();
   // You are on each bill too: your part, spent from Main Account (round 2, D).
-  await expect(page.getByText('Me · Main Account').first()).toBeVisible();
-  await expect(page.getByText(/SPENT\s*Rp50\.000/).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Tono → Main Account/ })).toHaveCount(0);
+  await expect(all.getByText('Me · Main Account').first()).toBeVisible();
+  await expect(all.getByText(/SPENT\s*Rp50\.000/).first()).toBeVisible();
+  await expect(all.getByRole('button', { name: /^Tono → Main Account/ })).toHaveCount(0);
   // Deleting Kulkas asks what happened to the money; Never received takes only its part off.
-  await page.getByRole('button', { name: 'Delete Kulkas' }).focus();
-  await page.getByRole('button', { name: 'Delete Kulkas' }).click();
+  await all.getByRole('button', { name: 'Delete Kulkas' }).focus();
+  await all.getByRole('button', { name: 'Delete Kulkas' }).click();
   const ask = page.getByRole('dialog', { name: /Delete Kulkas/ });
   await ask.getByRole('button', { name: 'NEVER RECEIVED' }).click();
   await expect(ask).toBeHidden();

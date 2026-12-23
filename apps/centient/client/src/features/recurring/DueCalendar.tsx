@@ -1,7 +1,8 @@
-// A month of due dates: on each day a bill falls due, a pink mark (blinking when late) or an upright "OK" once
+// A month of due dates: on each day a bill falls due, a pink mark (blinking when late) or a check once
 // all of that day's bills are paid, and a hollow mark for a card bill. Marks only: a day is not
 // a key (the list below says which bill). It goes back to the first saved payment and 11 months ahead, as far as
 // the server works the due dates out.
+import { Check } from '@phosphor-icons/react';
 import { useState } from 'react';
 import type { BillRow, OtherDue } from '../../models/billRun';
 import { monthGrid, plusMonths } from '../../ui/DatePicker';
@@ -33,7 +34,10 @@ export function DueCalendar({
   const start = `${oldest.slice(0, 7)}-01`;
   const [month, setMonth] = useState(first);
   const go = (n: number) => setMonth(m => plusMonths(m, n));
-  const nav = 'n-win min-w-8 px-2 py-0.5 disabled:opacity-35';
+  // The grid always has 6 weeks; a last one that is all next month only adds noise here.
+  const days = monthGrid(month);
+  const weeks = days[35].startsWith(month.slice(0, 7)) ? days : days.slice(0, 35);
+  const nav = 'n-win min-w-11 disabled:opacity-35';
 
   return (
     <section className="mx-4 mt-4" aria-label="Bill calendar">
@@ -70,7 +74,7 @@ export function DueCalendar({
           ))}
         </div>
         <div className="grid grid-cols-7 gap-0.5">
-          {monthGrid(month).map(d => {
+          {weeks.map(d => {
             const due = byDay.get(d) ?? [];
             const more = others.get(d) ?? [];
             const frame = `num flex h-[42px] flex-col items-center justify-center gap-0.5 border text-[14px] ${d.startsWith(month.slice(0, 7)) ? '' : 'text-muted opacity-70'}`;
@@ -97,7 +101,7 @@ export function DueCalendar({
                 <span aria-hidden="true" className="flex h-[11px] items-center gap-[3px]">
                   {due.length > 0 &&
                     (paid ? (
-                      <span className="border px-0.5 text-[9px] leading-none text-primary">OK</span>
+                      <Check size={12} weight="bold" className="text-primary" />
                     ) : (
                       <span className={`h-1.5 w-1.5 bg-pink ${late ? 'bill-late' : ''}`} />
                     ))}
@@ -113,9 +117,7 @@ export function DueCalendar({
             bill due
           </span>
           <span className="inline-flex items-center gap-1">
-            <span aria-hidden="true" className="border px-0.5 text-[9px] leading-none text-primary">
-              OK
-            </span>
+            <Check size={12} weight="bold" className="text-primary" aria-hidden="true" />
             paid
           </span>
           {others.size > 0 && (

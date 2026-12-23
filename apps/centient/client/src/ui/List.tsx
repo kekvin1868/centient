@@ -46,12 +46,14 @@ type RowProps = {
   media?: ReactNode;
   onClick?: () => void;
   chevron?: boolean;
+  /** A row that folds the ones under it: whether they show. */
+  expanded?: boolean;
   /** A destructive action (Disconnect, Delete everything): the app's delete pink, in pixel bold. */
   danger?: boolean;
 };
 
 /** One list row. Tappable rows render a real button, so they work from the keyboard too. */
-export function Row({ title, sub, trail, media, onClick, chevron, danger }: RowProps) {
+export function Row({ title, sub, trail, media, onClick, chevron, expanded, danger }: RowProps) {
   return (
     <ListItem
       title={
@@ -64,7 +66,7 @@ export function Row({ title, sub, trail, media, onClick, chevron, danger }: RowP
       chevron={Boolean(onClick && chevron)}
       link={Boolean(onClick)}
       linkComponent="button"
-      linkProps={onClick ? { type: 'button', onClick } : undefined}
+      linkProps={onClick ? { type: 'button', onClick, 'aria-expanded': expanded } : undefined}
     />
   );
 }

@@ -36,8 +36,8 @@ export function OtherLine({
             <span className="truncate">{name}</span>
             <span className="border border-edge px-1 text-[12px] text-muted">{due.kind}</span>
           </span>
-          <span className={`truncate text-[12px] ${due.late ? 'text-negative' : 'text-muted'}`}>
-            {openWords(due.due, today)} · not in the bar
+          <span className={`truncate text-[14px] ${due.late ? 'text-negative' : 'text-muted'}`}>
+            {openWords(due.due, today)}
           </span>
         </span>
         <span className="num shrink-0 text-[14px] font-extrabold">

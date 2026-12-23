@@ -28,7 +28,7 @@ export function AccountsPage({ back }: { back: Back }) {
             <Row
               key={a.id}
               title={a.name}
-              sub={`${ACCOUNT_KINDS[a.kind]}${a.currency_code !== 'IDR' ? ` · ${a.currency_code}` : ''}`}
+              trail={`${ACCOUNT_KINDS[a.kind]}${a.currency_code !== 'IDR' ? ` · ${a.currency_code}` : ''}`}
               chevron
               onClick={() => setAccount(a)}
             />
@@ -41,7 +41,7 @@ export function AccountsPage({ back }: { back: Back }) {
 
       <Group
         label="Pockets"
-        foot="Pockets live inside an account and set some of its money aside. New money lands in the account's balance; move it into pockets, or to another account, on the Money tab."
+        foot="A pocket sets some of an account's money aside. Fill it on the Money tab."
       >
         {active(cat.envelopes)
           .filter(e => !cat.accounts.some(a => a.default_envelope_id === e.id))

@@ -1,7 +1,7 @@
-// Settings (a page of the Menu): spending and income categories (one group per kind, one line each), hidden items,
+// Settings (a page of the Menu): spending and income categories (a folded row per kind, one line each), hidden items,
 // when the month and the forecast start, reminders, and which account each app's payment notifications land on.
 // "Hide" keeps history.
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { Category } from '../../../src/repos/categories';
 import { ForecastStart } from '../features/budgets/ForecastStart';
 import { AddCategorySheet } from '../features/categories/AddCategorySheet';
@@ -19,6 +19,8 @@ import { BOOKKEEPING_CATEGORIES } from '../../../src/domain/categories';
 
 export function Settings({ back }: { back: Back }) {
   const [category, setCategory] = useState<Category | null>(null);
+  /** The kind whose categories show; both start folded (15 rows pushed every other setting off the screen). */
+  const [kindOpen, setKindOpen] = useState<Category['kind'] | null>(null);
   const [adding, setAdding] = useState<Category['kind'] | null>(null);
   const cats = active(catalog.value.categories).filter(
     c => !BOOKKEEPING_CATEGORIES.includes(c.name),
@@ -26,24 +28,38 @@ export function Settings({ back }: { back: Back }) {
 
   return (
     <Page title="Settings" back={back}>
-      {(Object.keys(CATEGORY_KINDS) as Category['kind'][]).map(kind => (
-        <Group key={kind} label={`${CATEGORY_KINDS[kind]} categories`}>
-          {cats
-            .filter(c => c.kind === kind)
-            .map(c => (
+      <Group label="Categories">
+        {(Object.keys(CATEGORY_KINDS) as Category['kind'][]).map(kind => {
+          const rows = cats.filter(c => c.kind === kind);
+          const open = kindOpen === kind;
+          return (
+            <Fragment key={kind}>
               <Row
-                key={c.id}
-                title={`${categoryEmoji(c.name, c.kind)} ${c.name}`}
-                chevron
-                onClick={() => setCategory(c)}
+                title={CATEGORY_KINDS[kind]}
+                trail={`${rows.length} ${open ? '▾' : '▸'}`}
+                expanded={open}
+                onClick={() => setKindOpen(open ? null : kind)}
               />
-            ))}
-          <Row
-            title={<span className="text-primary">Add category</span>}
-            onClick={() => setAdding(kind)}
-          />
-        </Group>
-      ))}
+              {open && (
+                <>
+                  {rows.map(c => (
+                    <Row
+                      key={c.id}
+                      title={`${categoryEmoji(c.name, c.kind)} ${c.name}`}
+                      chevron
+                      onClick={() => setCategory(c)}
+                    />
+                  ))}
+                  <Row
+                    title={<span className="text-primary">Add category</span>}
+                    onClick={() => setAdding(kind)}
+                  />
+                </>
+              )}
+            </Fragment>
+          );
+        })}
+      </Group>
 
       <HiddenItems />
       <MonthStart />
