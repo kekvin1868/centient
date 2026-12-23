@@ -1,5 +1,6 @@
 // Home's reminder: bills due within a week (or late) and card bills not paid off yet, one line each, late ones
-// with a pink edge; tap to go to the Bills tab. A card bill is an old scroll that ages with the bills left unpaid (BillScroll).
+// with a pink edge; tap to go to the Bills tab. A card bill is an old scroll that ages with the bills left unpaid
+// (BillScroll).
 import { formatMoney } from '../../lib/format';
 import { catalog, nameOf } from '../../lib/state';
 import { comingUp, dueWords, type Upcoming } from '../../models/recurring';

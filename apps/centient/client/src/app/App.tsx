@@ -1,6 +1,5 @@
 // App shell: the lock screen while the app lock is up, else first run, then five screens behind a tab bar,
-// inside Konsta's iOS theme. A tab change slides
-// the new screen in from the side its tab is on.
+// inside Konsta's iOS theme. A tab change slides the new screen in from the side its tab is on.
 import { useIsRestoring } from '@tanstack/react-query';
 import { App as KonstaApp } from 'konsta/react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';

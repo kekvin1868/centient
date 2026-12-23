@@ -1,6 +1,7 @@
 // Under a lifted account card: Move money, then its pockets as cards down the page (tap one for Add money / Back to
-// balance / Edit, and Activity on a goal), and the sheets they open. Pockets live inside the account (like Jago's Kantong): its total is the sum of
-// its pockets; the Main pocket is the account's free balance and never shows as a pocket.
+// balance / Edit, and Activity on a goal) with a New pocket card last, and the sheets they open. Pockets live inside
+// the account (like Jago's Kantong): its total is the sum of its pockets; the Main pocket is the account's free
+// balance and never shows as a pocket.
 import {
   ArrowsLeftRight,
   ArrowUUpLeft,

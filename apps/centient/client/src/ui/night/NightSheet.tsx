@@ -1,6 +1,6 @@
 // A night dialog over the current layer. A sheet at the bottom rises from there and drops back; one in the middle
-// (a question, a warning) glitches in and out. The backdrop dims and undims. Escape, the title bar's close button (an old Windows one) or a tap on the dimmed
-// backdrop closes it; focus stays inside while open.
+// (a question, a warning) glitches in and out. The backdrop dims and undims. Escape, the title bar's close button (an
+// old Windows one) or a tap on the dimmed backdrop closes it; focus stays inside while open.
 // Children that close it get `close` (children as a function), so the exit animation always plays.
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { useFx } from './tv';
