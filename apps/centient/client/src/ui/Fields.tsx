@@ -95,7 +95,8 @@ export function InputRow({
       strongTitle={false}
       after={
         <input
-          className="w-[60vw] max-w-56 bg-transparent text-right outline-none placeholder:text-muted placeholder:opacity-80"
+          // A number is short: its label gets the room.
+          className={`${inputMode === 'numeric' || inputMode === 'decimal' ? 'w-20' : 'w-[60vw] max-w-56'} bg-transparent text-right outline-none placeholder:text-muted placeholder:opacity-80`}
           type={type}
           inputMode={inputMode}
           list={list}
