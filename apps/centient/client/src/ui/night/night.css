@@ -123,6 +123,18 @@
   opacity: 0.5;
 }
 
+/* A desktop monitor at 1x (or zoomed out): one pixel is as thick as a letter's stroke, so unsmoothed letters lose
+   strokes ("Miscs" read "Miscc") and the scanlines cut through the rest. Phones have 2-3 pixels to spare. */
+@media (max-resolution: 1.9dppx) {
+  .night {
+    -webkit-font-smoothing: antialiased;
+    font-weight: 700;
+  }
+  .n-scan {
+    display: none;
+  }
+}
+
 /* Scenes fill the screen; content sits in a centered column. */
 .night .scene {
   position: absolute;
