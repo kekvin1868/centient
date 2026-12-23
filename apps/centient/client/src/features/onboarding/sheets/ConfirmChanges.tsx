@@ -3,7 +3,15 @@ import { useState } from 'react';
 import { ACCOUNT_KINDS, formatMoney } from '../../../lib/format';
 import { NightSheet } from '../../../ui/night/NightSheet';
 import { isCard } from '../../../../../src/domain/recurring';
-import { accountBalance, dayWord, kept, type Draft } from '../model/draft';
+import {
+  accountBalance,
+  dayWord,
+  isProject,
+  kept,
+  paysInto,
+  termsLine,
+  type Draft,
+} from '../model/draft';
 
 type Props = {
   draft: Draft;
@@ -43,13 +51,14 @@ export function ConfirmChanges({ draft, links, sketches, onConfirm, onClose }: P
           <div className="c-body">
             {draft.map(a => {
               const b = accountBalance(a);
-              const note = [
-                (ACCOUNT_KINDS[a.kind] ?? a.kind).toUpperCase(),
-                plural(a.pockets.length, 'pocket', 'pockets'),
-              ];
+              const note = [(ACCOUNT_KINDS[a.kind] ?? a.kind).toUpperCase()];
+              if (a.project)
+                note.push(termsLine(a.project), `PAYS INTO ${paysInto(draft, a)?.name}`);
+              else note.push(plural(a.pockets.length, 'pocket', 'pockets'));
               const card = isCard(a.kind) && a.card?.limit ? a.card : null;
               if (card) note.push(`CLOSES ${dayWord(card.closes)} · PAY BY ${dayWord(card.payBy)}`);
-              if (!a.seedName) note.push('NEW');
+              if (isProject(a)) note.push('ALREADY RUNNING');
+              else if (!a.seedName) note.push('NEW');
               else if (a.name !== a.seedName) note.push(`WAS ${a.seedName}`);
               return (
                 <div key={a.key} className={`c-row ${a.kept ? '' : 'drop'}`}>

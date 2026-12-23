@@ -39,6 +39,7 @@ test('rename, retype, set balances, add a pocket, drop and undo', async () => {
     /Dailies/,
     /Miscs/,
     /ADD ACCOUNT/,
+    /ADD PROJECT/,
   ]);
   // Tap the picked row again to rename it.
   await menu()
@@ -148,6 +149,30 @@ test('moves money between two pockets of one account, with a sum typed on the ke
   await expect(page.getByRole('button', { name: /^Transportation/ })).toContainText('Rp20.000');
 });
 
+test('adds a project already running, tied to the account it pays into', async () => {
+  const add = menu().getByRole('option', { name: 'ADD PROJECT' });
+  await add.tap(); // picks the row: the panel says what a project is
+  await expect(page.getByText('It pays you a share each round')).toBeVisible();
+  await add.tap();
+  const form = page.getByRole('dialog', { name: 'Project 1' });
+  await expect(form.getByRole('button', { name: 'Enter the amount' })).toBeDisabled();
+  await form.getByRole('button', { name: 'Close' }).tap();
+  await expect(form).toBeHidden();
+
+  // Without its terms it can't be saved: CONFIRM opens it.
+  await page.getByRole('button', { name: 'CONFIRM ▸' }).tap();
+  await expect(page.getByText('Project 1 NEEDS ITS AMOUNT + TERMS')).toBeVisible();
+  await form.getByRole('textbox', { name: 'In the project now' }).fill('5000000');
+  await form.getByLabel('Expected % a round').fill('4');
+  await form.getByLabel('Pays into').selectOption({ label: 'BCA' });
+  await expect(form.getByText('expect ~Rp200.000')).toBeVisible();
+  await form.getByRole('button', { name: 'SET PROJECT' }).tap();
+  await expect(form).toBeHidden();
+  const row = menu().getByRole('option', { name: /Project 1/ });
+  await expect(row).toContainText('4% → BCA');
+  await expect(row).toContainText('Rp5.000.000');
+});
+
 test('the guide has two tabs and closes on a tap outside', async () => {
   await page.getByRole('button', { name: 'Guide and controls' }).tap();
   const guide = page.getByRole('dialog', { name: 'Guide and controls' });
@@ -162,6 +187,7 @@ test('confirm saves names, types, balances and pockets, then Home', async () => 
   await page.getByRole('button', { name: 'CONFIRM ▸' }).tap();
   const sheet = page.getByRole('dialog', { name: 'Confirm changes' });
   await expect(sheet).toContainText('WAS Main Account');
+  await expect(sheet).toContainText('PROJECT · 4% · 14 DAYS · PAYS INTO BCA · ALREADY RUNNING');
   await sheet.getByRole('button', { name: 'CONFIRM ▸' }).tap();
   await expect(page.getByRole('img', { name: 'Centient' })).toBeVisible();
 
@@ -179,6 +205,11 @@ test('confirm saves names, types, balances and pockets, then Home', async () => 
   expect(b.accounts.find(a => a.name === 'Dailies')!.balance).toBe(500_000);
   expect(b.envelopes.find(e => e.name === 'Food')!.balance).toBe(480_000);
   expect(b.envelopes.find(e => e.name === 'Transportation')!.balance).toBe(20_000);
+  // The project is there and running; no money left BCA for it (checked above: still Rp5.000.000).
+  const { items } = await (await page.request.get('/api/projects')).json();
+  expect(items).toHaveLength(1);
+  expect(items[0]).toMatchObject({ name: 'Project 1', balance: 5_000_000, ratePct: 4 });
+  expect(items[0].paysIntoId).toBe((await catalog()).accounts.find(a => a.name === 'BCA')!.id);
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'ACCOUNTS' })).toHaveCount(0);

@@ -23,6 +23,10 @@ export const HINTS = {
   board: 'Drag the board to look around, pinch to zoom. {cyan|LINK} draws arrows pocket to pocket.',
 };
 
+/** What a project is, for someone who has none yet. */
+export const PROJECT_NOTE =
+  "Money you already put in someone's project. It pays you a share each round (bagi hasil).";
+
 export const GUIDE: [string, string][] = [
   ['START HERE', 'Nothing saves until you hit {pink|CONFIRM}. You see every change first.'],
   [
@@ -36,6 +40,10 @@ export const GUIDE: [string, string][] = [
   [
     'POCKETS',
     'Money set aside for savings or bills. {cyan|FROM BALANCE} and {cyan|FROM POCKET} move money, so the total stays. {pink|NEW MONEY} adds to the total. Lower a pocket and the rest goes back to the balance.',
+  ],
+  [
+    'PROJECTS',
+    "Money you already put in someone's project, paying you a share each round. Set its % and round, and which account it {cyan|PAYS INTO}. Add new money later, from the Projects tab.",
   ],
   [
     '{pink|???}',
@@ -66,12 +74,12 @@ export const CONTROLS: [string, [string, string][]][] = [
     'MENU',
     [
       ['↑ ↓ · J K', 'Move'],
-      ['⏎ · R', 'Rename (adds on the + row)'],
+      ['⏎ · R', 'Rename (adds on a + row)'],
       ['N', 'New account'],
       ['T', 'Pick a type'],
       ['D · ⌫', 'Drop, keep or delete'],
       ['P', 'New pocket'],
-      ['L', 'Card limit + bill days'],
+      ['L', 'Card limit + bill days, project terms'],
       ['0 · 1–9', 'Set the balance · pocket 1–9'],
       ['C', 'Flow board'],
       ['⌘/CTRL Z', 'Undo'],

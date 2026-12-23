@@ -3,6 +3,7 @@
 import type { Account } from '../../../../../src/repos/accounts';
 import type { Envelope } from '../../../../../src/repos/envelopes';
 import { isCard } from '../../../../../src/domain/recurring';
+import type { NewProject } from '../../../models/project';
 
 export type PocketKind = 'SPENDING' | 'SAVINGS';
 /** `balance` null = not set yet (shown as ???). `id` is the server's, null until saved. */
@@ -28,6 +29,17 @@ export type CardDraft = {
 /** What is used of a card's limit (its Main balance, a debt); null when neither part is set. */
 export const cardUsed = (c: CardDraft | undefined) =>
   c?.billed == null && c?.since == null ? null : (c?.billed ?? 0) + (c?.since ?? 0);
+/**
+ * A project already running: money put in someone's project before today, paying a share each round. The money in it is
+ * its Main balance; `into` is the draft key of the account its shares go to.
+ */
+export type ProjectDraft = {
+  ratePct: number;
+  roundDays: number;
+  startedOn: string;
+  mode: NewProject['mode'];
+  into: string;
+};
 /** `seedName` is the name it came with (null = added in this draft); a seeded account can be dropped and kept again. */
 export type AccountDraft = {
   key: string;
@@ -39,7 +51,10 @@ export type AccountDraft = {
   pockets: PocketDraft[];
   /** Only read while the kind is a card / pay later; kept when the type changes away and back. */
   card?: CardDraft;
+  /** Only on a project (kind PROJECT), once its terms are set. */
+  project?: ProjectDraft;
 };
+/** Projects come last. */
 export type Draft = AccountDraft[];
 
 export const MAX_ACCOUNTS = 20;
@@ -76,7 +91,7 @@ const rank = (kind: string) => ORDER.indexOf(kind) + 1 || 9;
 /** The seeded workspace as a draft: everyday accounts, each with its Main pocket first. */
 export function fromCatalog(accounts: Account[], envelopes: Envelope[]): Draft {
   return accounts
-    .filter(a => !a.archived_at && a.kind !== 'IOU')
+    .filter(a => !a.archived_at && a.kind !== 'IOU' && a.kind !== 'PROJECT')
     .sort((a, b) => rank(a.kind) - rank(b.kind))
     .map(a => {
       const own = envelopes.filter(e => e.account_id === a.id && !e.archived_at);
@@ -138,10 +153,23 @@ export const setCard = (d: Draft, k: string, card: CardDraft) =>
     pockets: a.pockets.map(p => (p.main ? { ...p, balance: cardUsed(card) } : p)),
   }));
 
+/** A project's terms in one line: "4% · 14 DAYS". */
+export const termsLine = (p: ProjectDraft) =>
+  `${p.ratePct}% · ${p.roundDays} DAY${p.roundDays === 1 ? '' : 'S'}`;
+
 /** Whether a card / pay later has its limit and both bill days (without them it has no bill). */
 export const cardSet = (a: AccountDraft) => Boolean(a.card?.limit && a.card.closes && a.card.payBy);
 /** Kept cards / pay later still missing their limit or a bill day: CONFIRM waits for them. */
 export const cardsUnset = (d: Draft) => kept(d).filter(a => isCard(a.kind) && !cardSet(a));
+
+export const isProject = (a: AccountDraft) => a.kind === 'PROJECT';
+/** Where a project can pay: kept accounts that hold money (not a card, not another project). */
+export const payable = (d: Draft) => kept(d).filter(a => !isCard(a.kind) && !isProject(a));
+/** The account a project pays into; undefined until it is set, or once that account is dropped or became a card. */
+export const paysInto = (d: Draft, a: AccountDraft) =>
+  payable(d).find(x => x.key === a.project?.into);
+/** Projects still missing their terms or an account to pay into: CONFIRM waits for them. */
+export const projectsUnset = (d: Draft) => d.filter(a => isProject(a) && !paysInto(d, a));
 
 /** Seeded accounts drop and come back; ones added in this draft are simply removed. */
 export const toggle = (d: Draft, k: string) => {
@@ -152,20 +180,36 @@ export const toggle = (d: Draft, k: string) => {
     : map(d, k, x => ({ ...x, kept: !x.kept }));
 };
 
-/** Adds a cash account at the end; null when the draft is full. */
-export function addAccount(d: Draft): { draft: Draft; key: string } | null {
+/** A new account or project of this draft; null when it is full. */
+function add(d: Draft, name: string, kind: string): { draft: Draft; key: string } | null {
   if (d.length >= MAX_ACCOUNTS) return null;
   const a: AccountDraft = {
     key: key('a'),
     id: null,
     seedName: null,
-    name: 'New Account',
-    kind: 'CASH',
+    name,
+    kind,
     kept: true,
     pockets: [mainPocket()],
   };
-  return { draft: [...d, a], key: a.key };
+  const draft = [...d, a];
+  return { draft: [...draft.filter(x => !isProject(x)), ...draft.filter(isProject)], key: a.key };
 }
+export const addAccount = (d: Draft) => add(d, 'New Account', 'CASH');
+export const addProject = (d: Draft) =>
+  add(d, `Project ${d.filter(isProject).length + 1}`, 'PROJECT');
+
+/** A project's name, the money in it and its terms, all at once. */
+export const setProject = (
+  d: Draft,
+  k: string,
+  { name, amount, ...project }: ProjectDraft & { name: string; amount: number },
+) =>
+  map(rename(d, k, name), k, a => ({
+    ...a,
+    project,
+    pockets: a.pockets.map(p => ({ ...p, balance: amount })),
+  }));
 
 export function addPocket(d: Draft, k: string): { draft: Draft; key: string } {
   const p: PocketDraft = {
@@ -230,10 +274,10 @@ const sourceRow = (a: AccountDraft, p: PocketDraft): SourceRow => ({
   balance: p.balance,
 });
 
-/** Other kept accounts that hold money now (not cards / pay later), each BALANCE first with its pockets under it. */
+/** Other accounts that hold money now (not cards or projects), each BALANCE first with its pockets under it. */
 export const sources = (d: Draft, k: string): SourceRow[] =>
-  d
-    .filter(a => a.kept && a.key !== k && !isCard(a.kind) && accountBalance(a))
+  payable(d)
+    .filter(a => a.key !== k && accountBalance(a))
     .flatMap(a =>
       [...a.pockets].sort((x, y) => Number(y.main) - Number(x.main)).map(p => sourceRow(a, p)),
     );

@@ -1,24 +1,43 @@
 // An account's balance (its Main pocket, never named) big at the top, then its other pockets; tap either to set it.
 // Pockets render in, collapse out when deleted, and a changed name or balance flashes. Switching accounts redraws
-// the list. A card / pay later has no pockets: its hero is what is USED of the limit, and a tap opens its card sheet.
+// the list. A card / pay later and a project have no pockets: the hero is what is USED of the limit, or what is IN the
+// PROJECT, and a tap opens their sheet.
 import { formatMoney } from '../../../lib/format';
 import { useExits } from '../../../ui/night/useExits';
 import { isCard } from '../../../../../src/domain/recurring';
-import type { AccountDraft } from '../model/draft';
+import { isProject, type AccountDraft } from '../model/draft';
 
 export function PocketList({
   account,
+  paysInto,
   onOpen,
   onAdd,
-  onCard,
+  onTerms,
 }: {
   account: AccountDraft | undefined;
+  /** The account a project pays into, once set. */
+  paysInto: string | undefined;
   onOpen: (pocketKey: string) => void;
   onAdd: () => void;
-  onCard: () => void;
+  onTerms: () => void;
 }) {
   const main = account?.pockets.find(p => p.main);
-  const card = account && isCard(account.kind);
+  // What the hero counts and the line under it, for the kinds without pockets.
+  const whole = !account
+    ? null
+    : isCard(account.kind)
+      ? {
+          label: 'Used',
+          note: 'A card has no pockets: its balance is what is used of its limit.',
+        }
+      : isProject(account)
+        ? {
+            label: 'In project',
+            note: paysInto
+              ? `Each round's share goes to ${paysInto}.`
+              : 'Set how much is in it and which account it pays.',
+          }
+        : null;
   const shown = useExits(account?.pockets.filter(p => !p.main) ?? [], p => p.key);
   return (
     <>
@@ -27,17 +46,17 @@ export function PocketList({
           type="button"
           className="n-hero"
           disabled={!account!.kept}
-          aria-label={`${card ? 'Used' : 'Balance'}, ${main.balance === null ? 'not set' : formatMoney(main.balance)}`}
-          onClick={() => (card ? onCard() : onOpen(main.key))}
+          aria-label={`${whole?.label ?? 'Balance'}, ${main.balance === null ? 'not set' : formatMoney(main.balance)}`}
+          onClick={() => (whole ? onTerms() : onOpen(main.key))}
         >
-          <small>{card ? 'USED' : 'BALANCE'}</small>
+          <small>{(whole?.label ?? 'Balance').toUpperCase()}</small>
           <span key={String(main.balance)} className="money n-val">
             {main.balance === null ? <span className="unk">???</span> : formatMoney(main.balance)}
           </span>
         </button>
       )}
-      {card ? (
-        <p className="n-note">A card has no pockets: its balance is what is used of its limit.</p>
+      {whole ? (
+        <p className="n-note">{whole.note}</p>
       ) : (
         <PocketRows account={account} shown={shown} onOpen={onOpen} onAdd={onAdd} />
       )}

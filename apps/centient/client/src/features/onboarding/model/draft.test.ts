@@ -5,16 +5,21 @@ import {
   accountBalance,
   addAccount,
   addPocket,
+  addProject,
   editPocket,
   fromCatalog,
   MAX_ACCOUNTS,
   deletePocket,
   modesFor,
+  paysInto,
   pocketSources,
+  projectsUnset,
   setAmount,
   sources,
   removePocket,
   rename,
+  setKind,
+  setProject,
   toggle,
   type Draft,
 } from './draft';
@@ -203,5 +208,40 @@ describe('draft', () => {
     const one = addPocket(t.d, m.key);
     const two = addPocket(editPocket(one.draft, m.key, one.key, { balance: 100 }), m.key);
     expect(modes(two.draft, 0, 2)).toEqual(['BUDGET', 'POCKET', 'ACCOUNT']);
+  });
+
+  it('a project waits for its terms, comes after the accounts and never gives money', () => {
+    let d = seed();
+    const bank = d[0].key;
+    const p = addProject(d)!;
+    d = addAccount(p.draft)!.draft;
+    expect(d.map(a => a.name)).toEqual([
+      'Main Account',
+      'Dailies',
+      'Miscs',
+      'New Account',
+      'Project 1',
+    ]);
+    expect(projectsUnset(d).map(a => a.key)).toEqual([p.key]);
+    d = setProject(d, p.key, {
+      name: 'Kost Bandung',
+      amount: 5_000_000,
+      ratePct: 4,
+      roundDays: 14,
+      startedOn: '2026-12-15',
+      mode: 'RECURRING',
+      into: bank,
+    });
+    const project = d.at(-1)!;
+    expect([project.name, accountBalance(project), paysInto(d, project)?.name]).toEqual([
+      'Kost Bandung',
+      5_000_000,
+      'Main Account',
+    ]);
+    expect(projectsUnset(d)).toEqual([]);
+    expect(sources(d, d[1].key)).toEqual([]);
+    // Its account dropped, or turned into a card: it has nowhere to pay again.
+    expect(projectsUnset(toggle(d, bank))).toHaveLength(1);
+    expect(projectsUnset(setKind(d, bank, 'CREDIT_CARD'))).toHaveLength(1);
   });
 });
