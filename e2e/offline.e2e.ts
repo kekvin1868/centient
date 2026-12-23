@@ -40,8 +40,21 @@ const log = async (line: string) => {
   await expect(page.getByText('Logged', { exact: true })).toBeVisible();
 };
 
+/**
+ * Opens the app and waits for a file it loads while idle (Safari has no requestIdleCallback: 1.5 s after opening).
+ * On a phone the service worker keeps these files; in dev there is none, so going offline sooner means the file never
+ * comes. Waits for the whole module: the files it imports come after it (going offline between them failed the load
+ * on a slow CI machine).
+ */
+const openWith = async (file: string, open: () => Promise<unknown>) => {
+  const loaded = page.waitForResponse(r => r.url().includes(file));
+  await open();
+  await page.evaluate(async u => void (await import(u)), (await loaded).url());
+};
+
 test('with signal an entry goes straight through and is never marked', async () => {
-  await page.goto('/');
+  // The edit form: the tests below open it offline.
+  await openWith('/features/entries/EntrySheet', () => page.goto('/'));
   await expect(hero()).toContainText('500.000');
   await log('bakso 20rb');
   await expect(row('Bakso')).toBeVisible();
@@ -108,14 +121,8 @@ test('back online: each one is saved once, with the id the phone gave it', async
 });
 
 test('offline: deleting a saved entry hides it and gives the money back; online it is gone', async () => {
-  // The waiting balances are built by code the app loads while idle after it opens (Safari has no
-  // requestIdleCallback: 1.5 s after). Gone offline before that, a delete can't be counted (in dev there is no
-  // service worker to serve it), so wait for it first: the whole module, not just its file, since in dev the files
-  // it imports come after it (going offline between them failed the load on a slow CI machine).
-  const builder = page.waitForResponse(r => r.url().includes('/models/waiting'));
-  await page.reload();
-  const url = (await builder).url();
-  await page.evaluate(async u => void (await import(u)), url);
+  // The waiting balances: without this file a delete can't be counted.
+  await openWith('/models/waiting', () => page.reload());
   await page.context().setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new Event('offline')));
   const kopi = row('Kopi');

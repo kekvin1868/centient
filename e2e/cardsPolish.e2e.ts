@@ -5,6 +5,7 @@
 // and installment wording. The clock is real: each card closed three days ago and is paid by three days from now.
 import { expect, test, type Page } from '@playwright/test';
 import { cardsApp } from './cardsApp';
+import { sent } from './sent';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -280,6 +281,7 @@ test('offline: logged missing spending and a payment count on the bill at once, 
   await openCard('Gap Card');
   await typeStatement({ total: '350000' });
   await save();
+  await sent(page); // the statement is on the server and on screen before the signal goes
   await page.context().setOffline(true);
   const gap = billBox().getByRole('status', { name: 'Statement gap' });
   await gap.getByRole('button', { name: 'Log missing spending' }).tap();
