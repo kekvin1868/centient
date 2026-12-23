@@ -1,7 +1,9 @@
 // End to end: the first run. Title screen, date card, then the night menu: rename, change a type, set a
-// balance with the keypad, add a pocket with its own amount, drop an account, undo, confirm. Checks what reached the
-// server, then resets the workspace so the next spec starts from a fresh first run.
+// balance with the keypad, add a pocket with its own amount, move money between pockets, add a running project, drop
+// an account, undo, confirm. Checks what reached the server and moves money in Money, then resets the workspace so the
+// next spec starts from a fresh first run.
 import { expect, test, type Page } from '@playwright/test';
+import { sent } from './sent';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -214,4 +216,29 @@ test('confirm saves names, types, balances and pockets, then Home', async () => 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'ACCOUNTS' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'CLICK TO START' })).toHaveCount(0);
+});
+
+test('Money: a pocket is filled from one that has money, never from an empty balance', async () => {
+  await page.getByRole('button', { name: 'Money', exact: true }).tap();
+  await page.getByRole('button', { name: /Dailies/ }).tap();
+  await page.getByRole('button', { name: /^Transportation/ }).tap();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add money' }).tap();
+  const move = page.getByRole('dialog', { name: 'Add money to Transportation' });
+  await expect(move.getByRole('combobox', { name: 'From' }).locator('option:checked')).toHaveText(
+    'Food · Rp480.000',
+  );
+  const amount = move.getByRole('textbox', { name: 'Amount' });
+  await amount.fill('500000');
+  await expect(move.getByRole('button', { name: 'Food has Rp480.000' })).toBeDisabled();
+  await move.getByRole('combobox', { name: 'From' }).selectOption({ label: 'Balance · Rp0' });
+  await expect(move.getByRole('button', { name: 'Balance has Rp0' })).toBeDisabled();
+  await move.getByRole('combobox', { name: 'From' }).selectOption({ label: 'Food · Rp480.000' });
+  await amount.fill('30000');
+  await move.getByRole('button', { name: 'Move', exact: true }).tap();
+  await expect(move).toBeHidden();
+  await sent(page);
+  const b = await balances();
+  expect(b.accounts.find(a => a.name === 'Dailies')!.balance).toBe(500_000);
+  expect(b.envelopes.find(e => e.name === 'Food')!.balance).toBe(450_000);
+  expect(b.envelopes.find(e => e.name === 'Transportation')!.balance).toBe(50_000);
 });

@@ -21,7 +21,7 @@ import type { Entry } from '../entries/EntryList';
 import { AddPocketSheet } from './AddPocketSheet';
 import { EditPocketSheet } from './EditPocketSheet';
 import { GoalActivitySheet } from './GoalActivitySheet';
-import { MoveSheet, type Move } from './MoveSheet';
+import { giverFor, MoveSheet, type Move } from './MoveSheet';
 import { PocketCards, type Pocket } from './PocketCards';
 
 type Bal = Account & { balance: number };
@@ -55,7 +55,12 @@ export function AccountPockets({
   const rows = pockets.filter(p => p.id !== main);
   return (
     <section className="mt-3" aria-label={`Pockets in ${a.name}`}>
-      <Button large rounded tonal onClick={() => setMove({ from: main, to: null })}>
+      <Button
+        large
+        rounded
+        tonal
+        onClick={() => setMove({ from: giverFor(a, pockets, null), to: null })}
+      >
         <ArrowsLeftRight size={18} weight="bold" className="mr-1.5" aria-hidden="true" />
         Move money
       </Button>
@@ -108,7 +113,9 @@ export function AccountPockets({
             <Row
               title="Add money"
               media={<Plus size={20} weight="bold" />}
-              onClick={() => act(() => setMove({ from: main, to: acting.id }))}
+              onClick={() =>
+                act(() => setMove({ from: giverFor(a, pockets, acting.id), to: acting.id }))
+              }
             />
             <Row
               title="Back to balance"
