@@ -37,7 +37,7 @@ export function DueCalendar({
 
   return (
     <section className="mx-4 mt-4" aria-label="Bill calendar">
-      <div className="mb-2 flex items-center gap-1">
+      <div className="mb-2 flex items-center gap-2">
         <p className="flex-1" aria-live="polite">
           {dayWords(month, { month: 'long', year: 'numeric' })}
         </p>
@@ -62,7 +62,7 @@ export function DueCalendar({
       </div>
       <div className="panel bg-white p-2 dark:bg-raised">
         <div
-          className="grid grid-cols-7 pb-1 text-center text-[11px] text-muted"
+          className="grid grid-cols-7 pb-1 text-center text-[12px] text-muted"
           aria-hidden="true"
         >
           {DOW.map(d => (
@@ -73,7 +73,7 @@ export function DueCalendar({
           {monthGrid(month).map(d => {
             const due = byDay.get(d) ?? [];
             const more = others.get(d) ?? [];
-            const frame = `num flex h-[42px] flex-col items-center justify-center gap-0.5 border text-[14px] ${d.startsWith(month.slice(0, 7)) ? '' : 'opacity-30'}`;
+            const frame = `num flex h-[42px] flex-col items-center justify-center gap-0.5 border text-[14px] ${d.startsWith(month.slice(0, 7)) ? '' : 'text-muted opacity-70'}`;
             if (!due.length && !more.length)
               return (
                 <span
@@ -107,7 +107,7 @@ export function DueCalendar({
             );
           })}
         </div>
-        <p className="flex flex-wrap gap-x-3 gap-y-1 px-0.5 pt-1.5 text-[11px] text-muted">
+        <p className="flex flex-wrap gap-x-3 gap-y-1 px-0.5 pt-1.5 text-[14px] text-muted">
           <span className="inline-flex items-center gap-1">
             <span aria-hidden="true" className="h-1.5 w-1.5 bg-pink" />
             bill due

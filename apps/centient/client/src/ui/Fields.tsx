@@ -95,7 +95,7 @@ export function InputRow({
       strongTitle={false}
       after={
         <input
-          className="w-[60vw] max-w-56 bg-transparent text-right outline-none placeholder:opacity-40"
+          className="w-[60vw] max-w-56 bg-transparent text-right outline-none placeholder:text-muted placeholder:opacity-80"
           type={type}
           inputMode={inputMode}
           list={list}
@@ -144,7 +144,7 @@ export function DateRow({
         strongTitle={false}
         after={
           <span className="flex items-center gap-1">
-            {dateText(value) || <span className="opacity-40">Not set</span>}
+            {dateText(value) || <span className="opacity-80">Not set</span>}
             <span aria-hidden="true" className="text-xs">
               ▾
             </span>

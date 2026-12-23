@@ -6,7 +6,7 @@ export function NameSticker({ stickers }: { stickers: string[] }) {
       {stickers.map(s => (
         <span
           key={s}
-          className="rounded-[4px] border border-edge bg-[var(--miku)] px-1 py-px text-[9px] font-bold uppercase leading-none tracking-wider text-[#0b0f0f]"
+          className="rounded-[4px] border border-edge bg-[var(--miku)] px-1 py-px text-[12px] font-bold uppercase leading-none tracking-wider text-[#0b0f0f]"
         >
           {s}
         </span>

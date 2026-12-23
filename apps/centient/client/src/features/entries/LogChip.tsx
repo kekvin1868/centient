@@ -95,7 +95,7 @@ export function LogChip({
         plan={
           f.plan && f.amount ? (
             <span className="mt-1 block">
-              <span className="num block text-[13px] font-bold text-primary">
+              <span className="num block text-[14px] font-bold text-primary">
                 {`${f.plan.count}× · ${formatMoney(eachOf(f.amount, f.plan), currency)}/mo`}
               </span>
               <Suspense fallback={null}>

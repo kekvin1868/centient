@@ -104,7 +104,7 @@ export function EntriesSheet({
                 {c.lines.map((l, n) => (
                   <span
                     key={n}
-                    className={`num flex justify-between pl-8 text-[13px] ${l.counted ? '' : 'text-muted'}`}
+                    className={`num flex justify-between pl-8 text-[14px] ${l.counted ? '' : 'text-muted'}`}
                   >
                     <span>
                       {l.label}

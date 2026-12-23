@@ -21,7 +21,12 @@ export function AmountField({
   const { input, below } = useSumInput(value, currency, onChange);
   return (
     <ListInput
-      label={`${label}${currency !== 'IDR' ? ` (${currency})` : ''}`}
+      label={
+        <span className="text-[14px]">
+          {label}
+          {currency !== 'IDR' ? ` (${currency})` : ''}
+        </span>
+      }
       input={
         <span className="block py-1">
           <span className="money-big flex items-baseline gap-1 text-[40px]">

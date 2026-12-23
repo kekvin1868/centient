@@ -53,7 +53,7 @@ export function ProjectCard({ p, onOpen }: { p: ShownProject; onOpen?: () => voi
         <span className="money tabular-nums">{formatMoney(p.balance, p.currency)}</span>
       </span>
       {wd && (
-        <span className="flex items-center justify-between gap-2 text-[13px] text-muted">
+        <span className="flex items-center justify-between gap-2 text-[14px] text-muted">
           <span>
             {closing ? 'all of it' : 'stays'}{' '}
             {!closing && (
@@ -67,7 +67,7 @@ export function ProjectCard({ p, onOpen }: { p: ShownProject; onOpen?: () => voi
         </span>
       )}
       <RoundBar days={p.roundDays} lit={r ? r.day : p.roundDays} late={Boolean(r?.lateDays)} />
-      <span className="flex items-center justify-between gap-2 text-[13px] text-muted">
+      <span className="flex items-center justify-between gap-2 text-[14px] text-muted">
         <span className="flex items-center gap-2">
           <span className={`rounded-sm px-1.5 py-px text-[12px] ${CHIP[chip.tone]}`}>
             {chip.text}

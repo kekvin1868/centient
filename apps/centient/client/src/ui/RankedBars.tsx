@@ -40,7 +40,7 @@ export function RankedBars({
           sorted.map(i => ({ label: i.name, value: i.value, shown: i.shown })),
         )}
       </figcaption>
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-2">
         {sorted.map((i, n) => (
           <li key={i.key} className="ranked-row">
             <Row onClick={onPick && (() => onPick(i.key))}>
@@ -73,7 +73,11 @@ export function RankedBars({
 /** A tappable row when there is something to open, else a plain block. */
 function Row({ onClick, children }: { onClick?: () => void; children: ReactNode }) {
   return onClick ? (
-    <button type="button" onClick={onClick} className="block w-full text-left active:opacity-70">
+    <button
+      type="button"
+      onClick={onClick}
+      className="block min-h-11 w-full text-left active:opacity-70"
+    >
       {children}
     </button>
   ) : (

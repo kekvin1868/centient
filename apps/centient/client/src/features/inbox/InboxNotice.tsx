@@ -16,7 +16,7 @@ export function InboxNotice({ onOpen }: { onOpen: () => void }) {
           <span className="block text-[15px] font-bold">
             {waiting} payment{waiting === 1 ? '' : 's'} to review
           </span>
-          <span className="block text-[13px] text-muted">Nothing is saved until you say so.</span>
+          <span className="block text-[14px] text-muted">Nothing is saved until you say so.</span>
         </span>
         <span aria-hidden="true">▸</span>
       </button>

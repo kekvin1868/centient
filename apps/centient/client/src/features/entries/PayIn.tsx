@@ -139,7 +139,7 @@ export function PayIn({
             />
           )}
           {gone > 0 && (
-            <p className="pb-1 text-[13px] text-[var(--paper-faint)]">
+            <p className="pb-1 text-[14px] text-[var(--paper-faint)]">
               {gone} bill{gone === 1 ? '' : 's'} passed since {shortDay(date)}
             </p>
           )}
@@ -150,8 +150,8 @@ export function PayIn({
 }
 
 /** Interest in the stamps' pink, a 0% plan in their green (the paper is light in both themes). */
-const PINK = '#c2185b';
-const GREEN = '#1d7a44';
+const PINK = 'var(--paper-bad)';
+const GREEN = 'var(--paper-ok)';
 
 /** One slot of the month bar: inked solid when picked. `label` = its name ("3×") where the slot shows "3". */
 function Slot({

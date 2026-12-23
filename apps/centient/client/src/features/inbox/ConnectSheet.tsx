@@ -33,7 +33,7 @@ function Checkpoints({
 }) {
   return (
     <nav aria-label="Steps" className="flex flex-col gap-2 px-4 pt-4">
-      <p className="text-[13px] text-muted">
+      <p className="text-[14px] text-muted">
         STEP <span className="num">{at + 1}</span>/<span className="num">{stages.length}</span>
       </p>
       <ol className="flex">
@@ -51,7 +51,7 @@ function Checkpoints({
               aria-current={i === at ? 'step' : undefined}
               aria-label={`Step ${i + 1}: ${s.title}`}
               onClick={() => onPick(i)}
-              className={`relative z-[1] flex h-6 w-6 items-center justify-center border-2 border-ink text-[13px] leading-none ${
+              className={`relative z-[1] flex h-6 w-6 items-center justify-center border-2 border-ink text-[14px] leading-none ${
                 i < at ? 'bg-miku text-on-miku' : i === at ? 'bg-pink text-white' : 'bg-raised'
               }`}
             >

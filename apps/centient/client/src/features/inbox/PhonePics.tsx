@@ -20,7 +20,7 @@ function Phone({ title, children }: { title: string; children: ReactNode }) {
       className="mx-auto w-full max-w-[240px] rounded-[26px] border-2 border-ink bg-white p-2.5 shadow-[0_3px_0_var(--lip)] dark:bg-raised-2"
     >
       <div className="mx-auto mb-2 h-1.5 w-14 rounded-full bg-ink/80" />
-      <p className="mb-2 px-1 text-[13px]">{title}</p>
+      <p className="mb-2 px-1 text-[14px]">{title}</p>
       <div className="flex flex-col gap-1.5">{children}</div>
     </figure>
   );
@@ -30,7 +30,7 @@ function Phone({ title, children }: { title: string; children: ReactNode }) {
 function Line({ children, tap }: { children: ReactNode; tap?: boolean }) {
   return (
     <div
-      className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[13px] ${tap ? 'bg-miku text-on-miku ring-2 ring-miku ring-offset-1' : 'bg-raised/70 dark:bg-raised'}`}
+      className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[14px] ${tap ? 'bg-miku text-on-miku ring-2 ring-miku ring-offset-1' : 'bg-raised/70 dark:bg-raised'}`}
     >
       {children}
     </div>

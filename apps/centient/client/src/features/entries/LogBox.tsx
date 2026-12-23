@@ -276,7 +276,7 @@ export function LogBox() {
         )}
         {key}
       </form>
-      <p id="log-hint" className="mx-5 mt-2.5 text-[13px] text-muted">
+      <p id="log-hint" className="mx-5 mt-2.5 text-[14px] text-muted">
         {undoable
           ? `Worked out from ${undoable.from}`
           : ready.length

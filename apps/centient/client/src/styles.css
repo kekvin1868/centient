@@ -10,8 +10,9 @@
 @theme {
   /* Accent as text on light surfaces: deep Miku teal, 5.3:1 on white. Fills use --miku instead. */
   --color-brand-primary: #005f57;
-  /* Destructive actions (Miku's pink, not red): add class k-color-brand-red to a Konsta component. 5.6:1 on white. */
-  --color-brand-red: #a8125f;
+  /* Destructive actions (Miku's pink, not red): add class k-color-brand-red to a Konsta component. 5.2:1 on
+     --raised, 4.6:1 on --raised-2. */
+  --color-brand-red: #940e54;
   --font-ios:
     'Centient Digits', 'DotGothic16', 'Geist Variable', -apple-system, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
@@ -53,11 +54,11 @@
   /* Her teal, pushed bright; on P3 screens (every recent iPhone, Mac) it goes past sRGB. */
   --miku: #1ff0dc;
   --on-miku: #002624; /* 11:1 on --miku */
-  --pink: #e12885; /* "overspent" panel; white on it reads 4.6:1 */
-  --negative: #a8125f; /* minus amounts as text */
+  --pink: #e12885; /* "overspent" panel; white on it reads 4.5:1, here and in P3 below */
+  --negative: #940e54; /* minus amounts as text: 5.2:1 on --raised, 4.6:1 on --raised-2 */
   --raised: #cfc9b1;
   --raised-2: #c3bda4;
-  --muted: #57534a; /* 4.9:1 on --raised */
+  --muted: #57534a; /* 4.6:1 on --raised; too light for --raised-2 (4.1:1), use --ink there */
   --ink: #3d3a33;
   --edge: rgb(78 75 66 / 0.32); /* hairline outlines, NieR's brown-gray ink at low strength */
   --lip: rgb(78 75 66 / 0.2); /* the short shadow under raised pieces */
@@ -96,7 +97,7 @@
 @supports (color: color(display-p3 0 0 0)) {
   :root {
     --miku: color(display-p3 0.05 0.95 0.86);
-    --pink: color(display-p3 0.9 0.12 0.53);
+    --pink: color(display-p3 0.85 0.1 0.5);
   }
 }
 .dark {
@@ -393,9 +394,10 @@ body::after {
 .k-button[class~='bg-primary/15']:not(.k-color-brand-red) {
   color: var(--ink);
 }
-/* Disabled big buttons lose the lip. */
+/* Disabled big buttons lose the lip. Their words stay readable: they say what is still missing. */
 .k-button.h-12[class~='bg-black/10'],
 .dark .k-button.h-12[class~='dark:bg-white/10'] {
+  color: var(--muted);
   box-shadow: none;
   border-color: transparent;
   font-weight: 600;
@@ -408,6 +410,10 @@ body::after {
   opacity: 0.85;
 }
 
+/* Small buttons (Report PDF, Different currency) and segments: a full 44px for the finger. */
+.k-button:not(.h-12) {
+  min-height: 44px;
+}
 /* Segmented: hairline track, Miku pill for the choice. */
 .k-segmented {
   background: var(--raised) !important;
@@ -728,6 +734,8 @@ body::after {
   --paper: #fffdf7;
   --paper-ink: #22262a;
   --paper-faint: #686e73;
+  --paper-bad: #b01452; /* short, over, missing */
+  --paper-ok: #1d7a44;
 }
 .dark {
   --paper: #f4f1e8;
@@ -771,9 +779,9 @@ body::after {
   padding: 2px 8px;
   border: 2px solid currentColor;
   border-radius: 6px;
-  color: #c2185b;
+  color: var(--paper-bad);
   font-weight: 800;
-  font-size: 13px;
+  font-size: 14px;
   letter-spacing: 0.14em;
   transform: rotate(8deg);
   opacity: 0.85;
@@ -1184,12 +1192,27 @@ body::after {
   background: var(--paper-ink);
   animation: blink 1s steps(1) infinite;
 }
+/* A small control with a full 44px for the finger: an invisible area around it takes the tap. */
+.hit,
+.receipt-stamp-btn {
+  position: relative;
+}
+.hit::before,
+.receipt-stamp-btn::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
 .receipt-stamp-btn {
   border: 2px solid currentColor;
   border-radius: 6px;
   padding: 3px 10px;
   font-weight: 700;
-  font-size: 13px;
+  font-size: 14px;
   letter-spacing: 0.04em;
   color: var(--paper-faint);
 }

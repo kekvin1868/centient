@@ -43,7 +43,7 @@ export function BiggestExpenses({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[17px]">{r.title}</span>
-                <span className="block truncate text-[13px] text-muted">{day}</span>
+                <span className="block truncate text-[14px] text-muted">{day}</span>
               </span>
               <span className="num shrink-0 font-semibold">{formatMoney(amount, currency)}</span>
             </button>

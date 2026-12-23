@@ -83,7 +83,7 @@ export function BillPeople({
       {more > 0 && onMore && (
         <button
           type="button"
-          className="keycap keycap-quiet mt-1 h-8 self-start text-[13px]"
+          className="keycap keycap-quiet mt-1 h-8 self-start text-[14px]"
           onClick={onMore}
         >
           See details · {more} more

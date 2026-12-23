@@ -74,7 +74,7 @@ export function usePayBill(stillOpen: string[] = []): {
     return (
       <button
         type="button"
-        className="keycap !rounded-[3px] !text-[12px]"
+        className="keycap !rounded-[3px] !text-[14px]"
         aria-label={`Mark ${item.name} paid`}
         disabled={busy}
         onClick={() => {

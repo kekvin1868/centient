@@ -65,7 +65,7 @@ const card = 'panel relative mx-4 mb-5 rounded-[20px] bg-raised px-4 pt-3 pb-4';
 
 function Tag({ children }: { children: string }) {
   return (
-    <span className="shrink-0 rotate-2 rounded-md bg-ink px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-raised">
+    <span className="shrink-0 rotate-2 rounded-md bg-ink px-2 py-0.5 text-[12px] font-bold uppercase tracking-wider text-raised">
       {children}
     </span>
   );

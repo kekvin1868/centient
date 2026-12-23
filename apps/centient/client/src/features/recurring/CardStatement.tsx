@@ -61,7 +61,12 @@ const STAMP = {
   due: { word: 'DUE', tone: 'ink' },
 } as const;
 /** Stamp ink on the paper (the paper is light in both themes). */
-const STAMP_INK = { ok: '#1d7a44', warn: '#9a6400', bad: '#c2185b', ink: '#22262a' } as const;
+const STAMP_INK = {
+  ok: 'var(--paper-ok)',
+  warn: '#855600',
+  bad: 'var(--paper-bad)',
+  ink: 'var(--paper-ink)',
+} as const;
 
 const short = (day: string) => dayWords(day, { day: 'numeric', month: 'short' });
 

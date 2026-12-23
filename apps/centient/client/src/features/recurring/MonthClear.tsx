@@ -52,7 +52,7 @@ export function MonthClear({
             ))}
             <p className="mt-1 text-[15px]">{late ? `${late} paid late` : 'All on time'}</p>
             {stillOpen.length > 0 && (
-              <p className="mt-2 text-[12px] opacity-70">
+              <p className="mt-2 text-[14px] opacity-80">
                 Still open, outside the run: {stillOpen.join(', ')}
               </p>
             )}

@@ -30,7 +30,7 @@ export function Typewriter({
   const track = (el: HTMLInputElement) => setAtEnd(el.selectionStart === el.value.length);
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[11px] uppercase tracking-[0.12em] text-[var(--paper-faint)]">
+      <span className="mb-1.5 block text-[12px] uppercase tracking-[0.12em] text-[var(--paper-faint)]">
         {label}
       </span>
       <span

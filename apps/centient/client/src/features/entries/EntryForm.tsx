@@ -146,7 +146,7 @@ export function EntryForm({
       )}
       <Receipt stamp={lockType ? 'EDITING' : undefined}>
         <div className="grid gap-0.5 text-center text-[12px] tracking-[0.06em] text-[var(--paper-faint)]">
-          <strong className="text-[13px] tracking-[0.3em] text-[var(--paper-ink)]">CENTIENT</strong>
+          <strong className="text-[14px] tracking-[0.3em] text-[var(--paper-ink)]">CENTIENT</strong>
           <span>
             {HEAD[form.type]} · {dateLabel(form.date)}
           </span>
@@ -302,7 +302,7 @@ export function EntryForm({
               <button
                 type="button"
                 onClick={() => setMore(true)}
-                className="text-[12px] font-bold uppercase tracking-[0.1em] underline decoration-dotted underline-offset-4 active:opacity-70"
+                className="hit text-[14px] font-bold uppercase tracking-[0.1em] underline decoration-dotted underline-offset-4 active:opacity-70"
               >
                 {form.type === 'EXPENSE' ? '+ Split or note' : '+ Note'}
               </button>
@@ -395,7 +395,7 @@ export function EntryForm({
                       <button
                         type="button"
                         onClick={() => onChange(withMyPotShare(form, null))}
-                        className="text-[12px] font-bold uppercase tracking-[0.1em] underline decoration-dotted underline-offset-4 active:opacity-70"
+                        className="min-h-11 text-[14px] font-bold uppercase tracking-[0.1em] underline decoration-dotted underline-offset-4 active:opacity-70"
                       >
                         Equal share
                       </button>
@@ -547,7 +547,7 @@ export function EntryForm({
                         {shares.problem && (
                           <p
                             role="alert"
-                            className="py-1 text-right text-[12px] font-bold text-[#b3261e]"
+                            className="py-1 text-right text-[12px] font-bold text-[var(--paper-bad)]"
                           >
                             {shares.problem === 'gap'
                               ? `${formatMoney(Math.abs(shares.gap), currency)} ${shares.gap > 0 ? 'not covered' : 'too much'}`
@@ -574,7 +574,7 @@ export function EntryForm({
                                 })),
                               })
                             }
-                            className="text-[12px] font-bold uppercase tracking-[0.1em] underline decoration-dotted underline-offset-4 active:opacity-70"
+                            className="min-h-11 text-[14px] font-bold uppercase tracking-[0.1em] underline decoration-dotted underline-offset-4 active:opacity-70"
                           >
                             Equal
                           </button>
@@ -615,7 +615,7 @@ export function EntryForm({
         />
         {split && (
           <div className="mt-1 flex items-baseline justify-between gap-3">
-            <span className="text-[13px] font-extrabold tracking-[0.2em]">YOUR PART</span>
+            <span className="text-[14px] font-extrabold tracking-[0.2em]">YOUR PART</span>
             <span
               className="num text-[30px] font-extrabold tracking-[-0.02em]"
               data-testid="your-part"
@@ -625,7 +625,7 @@ export function EntryForm({
             </span>
           </div>
         )}
-        <div className="mt-3 text-center text-[11px] tracking-[0.1em] text-[var(--paper-faint)]">
+        <div className="mt-3 text-center text-[12px] tracking-[0.1em] text-[var(--paper-faint)]">
           THANK YOU
         </div>
       </Receipt>
@@ -716,7 +716,7 @@ function Total({
   return (
     <div>
       <label className="flex items-baseline justify-between gap-3">
-        <span className="text-[13px] font-extrabold tracking-[0.2em]">{label}</span>
+        <span className="text-[14px] font-extrabold tracking-[0.2em]">{label}</span>
         <span
           className={`flex min-w-0 items-baseline justify-end gap-1.5 font-extrabold tracking-[-0.02em] ${small ? 'text-[18px]' : 'text-[30px]'}`}
         >

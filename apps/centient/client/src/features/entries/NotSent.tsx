@@ -28,11 +28,11 @@ export function NotSent({ onOpen }: { onOpen: (e: Entry) => void }) {
               <span className="min-w-0 flex-1 text-[15px]">
                 {nameOf(catalog.value.accounts, i.statement!.accountId)} statement ·{' '}
                 {billMonth(i.statement!.closedOn.slice(0, 7))} bill
-                <span className="block text-[13px] text-negative">{i.reason}</span>
+                <span className="block text-[14px] text-negative">{i.reason}</span>
               </span>
               <button
                 type="button"
-                className="keycap keycap-quiet !rounded-[3px] !text-[12px]"
+                className="keycap keycap-quiet !rounded-[3px] !text-[14px]"
                 onClick={() => outbox.discard(i.entryId)}
               >
                 DISCARD
@@ -50,18 +50,18 @@ export function NotSent({ onOpen }: { onOpen: (e: Entry) => void }) {
             >
               <span className="min-w-0 flex-1 text-[15px]">
                 {i.project!.label}
-                <span className="block text-[13px] text-negative">{i.reason}</span>
+                <span className="block text-[14px] text-negative">{i.reason}</span>
               </span>
               <button
                 type="button"
-                className="keycap keycap-quiet !rounded-[3px] !text-[12px]"
+                className="keycap keycap-quiet !rounded-[3px] !text-[14px]"
                 onClick={() => outbox.resend(i.entryId)}
               >
                 SEND AGAIN
               </button>
               <button
                 type="button"
-                className="keycap keycap-quiet !rounded-[3px] !text-[12px]"
+                className="keycap keycap-quiet !rounded-[3px] !text-[14px]"
                 onClick={() => outbox.discard(i.entryId)}
               >
                 DISCARD

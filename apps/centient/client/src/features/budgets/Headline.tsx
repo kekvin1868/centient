@@ -114,7 +114,7 @@ export function Headline({ onGoMoney }: { onGoMoney: () => void }) {
           <button
             type="button"
             onClick={onGoMoney}
-            className="shrink-0 rounded-full bg-[#0b0f0f] px-3.5 py-2 text-[15px] font-bold text-white active:opacity-80"
+            className="min-h-11 shrink-0 rounded-full bg-[#0b0f0f] px-4 text-[15px] font-bold text-white active:opacity-80"
           >
             {head.cta} ▸
           </button>

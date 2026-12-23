@@ -39,7 +39,7 @@ import { WinButton } from '../ui/WinButton';
 /** The form that is open: an existing bill, or a new one (maybe filled in from a found payment). */
 type Editing = { item: Recurring | null; prefill?: Prefill };
 
-const heading = 'mx-4 mb-1.5 mt-5 text-[13px] uppercase tracking-[0.06em]';
+const heading = 'mx-4 mb-1.5 mt-5 text-[14px] uppercase tracking-[0.06em]';
 const list = 'panel mx-4 bg-white dark:bg-raised';
 
 export function Bills() {
@@ -177,7 +177,7 @@ export function Bills() {
         </p>
       )}
       {data.totals.length > 0 && (
-        <p className="num mx-4 mt-2 text-[13px] text-muted">
+        <p className="num mx-4 mt-2 text-[14px] text-muted">
           {data.totals
             .map(
               t =>

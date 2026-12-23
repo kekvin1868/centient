@@ -288,7 +288,7 @@
   letter-spacing: 0.38em;
 }
 .ld-sub {
-  font-size: 13px;
+  font-size: 14px;
   letter-spacing: 0.12em;
   color: #a49e88;
 }
@@ -660,13 +660,13 @@
 .n-row .nm em {
   display: block;
   font-style: normal;
-  font-size: 13px;
+  font-size: 14px;
   opacity: 0.7;
   margin-top: 5px;
   white-space: normal;
 }
 .n-row small {
-  font-size: 13px;
+  font-size: 14px;
   letter-spacing: 0.04em;
   opacity: 0.9;
 }
@@ -717,7 +717,7 @@
   background: var(--n-ink);
   color: var(--n-bg);
   text-shadow: none;
-  font-size: 13px;
+  font-size: 14px;
   letter-spacing: 0.12em;
   padding: 6px 10px;
   display: flex;
@@ -759,16 +759,31 @@
 .n-x:active svg {
   transform: translate(1px, 1px);
 }
+/* Small to look at, 44px to a finger: an invisible square around the button takes the tap. */
+.n-x,
+.n-win {
+  position: relative;
+}
+.n-x::before,
+.n-win::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
 .n-win {
   flex: none;
-  height: 20px;
-  padding: 0 8px;
+  height: 24px;
+  padding: 0 9px;
   margin: -3px 0;
   border: 0;
   border-radius: 0;
   background: #c0c0c0;
   color: #000;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1;
   letter-spacing: 0.04em;
   text-shadow: none;
@@ -843,6 +858,7 @@
   border: 1px solid var(--n-line);
   background: none;
   color: var(--n-ink);
+  min-height: 44px;
   padding: 12px 0;
   font-size: 14px;
   line-height: 1;
@@ -996,6 +1012,7 @@
   font-size: 15px;
   line-height: 1;
   letter-spacing: 0.14em;
+  min-height: 44px;
   padding: 13px 14px;
   box-shadow: 0 0 16px rgb(var(--n-pink-rgb) / 0.45);
 }
@@ -1272,7 +1289,7 @@
   border: 1px solid var(--n-line);
   background: none;
   color: var(--n-dim);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1;
   letter-spacing: 0.1em;
   padding: 8px 10px;
@@ -1344,7 +1361,7 @@
   width: 100%;
   margin-top: 8px;
   padding: 10px 8px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--n-cyan);
 }
 .n-card.unset {
@@ -1417,7 +1434,7 @@
 .c-row small {
   grid-column: 1 / -1;
   color: var(--n-dim);
-  font-size: 13px;
+  font-size: 14px;
   letter-spacing: 0.04em;
 }
 .c-row.drop > span {
@@ -1426,7 +1443,7 @@
 }
 .c-note {
   padding: 0 14px 6px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--n-dim);
   line-height: 1.5;
 }
@@ -1467,7 +1484,7 @@
 .h-t {
   margin: 12px 0 4px !important;
   color: var(--n-cyan);
-  font-size: 13px;
+  font-size: 14px;
   letter-spacing: 0.16em;
 }
 .h-p {
@@ -1641,7 +1658,7 @@
   padding-bottom: 8px;
 }
 .cv-head .n-ph {
-  font-size: 11px;
+  font-size: 12px;
   padding: 5px 8px;
 }
 .cv-head b {
@@ -1674,7 +1691,7 @@
 }
 .cv-pk small {
   grid-column: 1 / -1;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   color: var(--n-dim);
 }
@@ -1966,7 +1983,7 @@ body:has(.night) .k-toast {
 .k-pour-head {
   display: flex;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 14px;
   letter-spacing: 0.1em;
   color: var(--n-dim);
   margin-bottom: 6px;
@@ -2012,7 +2029,7 @@ body:has(.night) .k-toast {
   flex-wrap: wrap;
   gap: 4px 12px;
   margin-top: 6px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .k-pour-legend i {
   display: inline-block;

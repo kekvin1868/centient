@@ -53,7 +53,7 @@ export function TiedSheet({ open, title, people, currency, onPick, onCancel }: P
               <li key={`${p.entryId}:${p.name}`} className="flex items-baseline gap-2">
                 <span className="min-w-0 flex-1 truncate">{p.name}</span>
                 <span className="num font-bold">{formatMoney(p.amount, currency)}</span>
-                <span className="text-[13px] opacity-70">{dateText(p.date)}</span>
+                <span className="text-[14px] opacity-70">{dateText(p.date)}</span>
               </li>
             ))}
           </ul>
