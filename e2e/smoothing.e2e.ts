@@ -808,9 +808,9 @@ test('a pocket budget takes the pocket currency; a category budget picks one, ru
 
 // "Nov 24", as temporary budgets write their dates.
 const monthDay = (day: string) =>
-  new Date(Date.parse(day)).toLocaleDateString('en-US', {
-    month: 'short',
+  new Date(Date.parse(day)).toLocaleDateString('en-GB', {
     day: 'numeric',
+    month: 'short',
     timeZone: 'UTC',
   });
 
@@ -955,10 +955,10 @@ test('ended temporary budgets move to History with what was saved', async () => 
   const sheet = page.getByRole('dialog', { name: 'Temporary budgets' });
   const rows = sheet.locator('li');
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText(`Shopping · ${monthDay(jakartaDay(-8))}–`);
+  await expect(rows.nth(0)).toContainText(`–${monthDay(jakartaDay(-6))}`);
   await expect(rows.nth(0)).toContainText('Rp350.000 of Rp300.000');
   await expect(rows.nth(0)).toContainText('Rp50.000 over');
-  await expect(rows.nth(1)).toContainText(`Shopping · ${monthDay(jakartaDay(-12))}–`);
+  await expect(rows.nth(1)).toContainText(`–${monthDay(jakartaDay(-11))}`);
   await expect(rows.nth(1)).toContainText('Rp0 of Rp200.000');
   await expect(rows.nth(1)).toContainText('Rp200.000 saved');
   await page.keyboard.press('Escape');

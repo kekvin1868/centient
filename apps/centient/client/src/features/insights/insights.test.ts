@@ -76,7 +76,7 @@ describe('trend bars (T5.20)', () => {
       '25',
       '30',
     ]);
-    expect(bars[7].name).toBe('Sun, Nov 8');
+    expect(bars[7].name).toBe('Sun 8 Nov');
     expect(bars[12].value).toBeNull();
   });
   it('names the cycles of a year by month', () => {

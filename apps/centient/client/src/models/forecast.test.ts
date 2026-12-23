@@ -135,7 +135,7 @@ describe('temporary budgets', () => {
     ).toEqual([3, 2, 1, 1, 7, 5]));
 
   it('write their days with the last one included', () => {
-    expect(period('2026-11-10', '2026-11-24')).toBe('Nov 10–23');
-    expect(period('2026-11-28', '2026-12-05')).toBe('Nov 28–Dec 4');
+    expect(period('2026-11-10', '2026-11-24')).toBe('10–23 Nov');
+    expect(period('2026-11-28', '2026-12-05')).toBe('28 Nov–4 Dec');
   });
 });

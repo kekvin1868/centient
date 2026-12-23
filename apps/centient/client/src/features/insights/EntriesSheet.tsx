@@ -9,6 +9,7 @@ import { formatMoney } from '../../lib/format';
 import { entryRow } from '../../lib/labels';
 import { stickersOf } from '../../lib/nameSticker';
 import { catalog } from '../../lib/state';
+import { dayWords } from '../../models/dates';
 import { entryQueries } from '../../models/entry';
 import { NameSticker } from '../../ui/NameSticker';
 import { Sheet } from '../../ui/Sheet';
@@ -97,8 +98,8 @@ export function EntriesSheet({
                     {formatMoney(c.amount, currency)}
                   </span>
                 </span>
-                <span className="block truncate pl-8 text-[13px] text-muted">
-                  {e.occurred_at.slice(0, 10)}
+                <span className="block truncate pl-8 text-[14px] text-muted">
+                  {dayWords(e.occurred_at.slice(0, 10), { day: 'numeric', month: 'short' })}
                   {r.sub ? ` · ${r.sub}` : ''}
                 </span>
                 {c.lines.map((l, n) => (

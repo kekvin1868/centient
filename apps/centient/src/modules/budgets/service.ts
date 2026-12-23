@@ -27,9 +27,9 @@ type SetBudget = {
   id?: string;
 };
 
-// "Nov 10" in messages, as the screens write dates.
+// "10 Nov" in messages, as the screens write dates.
 const short = (day: string) =>
-  new Date(Date.parse(day)).toLocaleDateString('en-US', {
+  new Date(Date.parse(day)).toLocaleDateString('en-GB', {
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',

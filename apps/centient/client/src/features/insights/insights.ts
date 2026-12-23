@@ -1,6 +1,7 @@
 // How Insights reads its numbers out loud: period names, the comparison line, category shares and the savings rate.
 // Pure; the server works out every boundary and sum.
 import { formatMoney } from '../../lib/format';
+import { dayWords } from '../../models/dates';
 
 const MONTHS = [
   'January',
@@ -68,12 +69,7 @@ export function savingsView(
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const dayName = (day: string) =>
-  new Date(Date.parse(day)).toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
+  dayWords(day, { weekday: 'short', day: 'numeric', month: 'short' });
 const short = (month: number) => MONTHS[month - 1].slice(0, 3);
 
 type Bar = { key: string; axis: string; name: string; value: number | null; shown: string };

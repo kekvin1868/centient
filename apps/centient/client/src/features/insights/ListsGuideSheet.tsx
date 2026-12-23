@@ -4,9 +4,9 @@ import { Group, Row } from '../../ui/List';
 import { Sheet } from '../../ui/Sheet';
 
 const SPENT = [
-  ['Indomaret', 'Nov 3', 'Rp150.000'],
-  ['Indomaret', 'Nov 10', 'Rp100.000'],
-  ['Shopping (no merchant)', 'Nov 12', 'Rp800.000'],
+  ['Indomaret', '3 Nov', 'Rp150.000'],
+  ['Indomaret', '10 Nov', 'Rp100.000'],
+  ['Shopping (no merchant)', '12 Nov', 'Rp800.000'],
 ];
 const MERCHANTS = ['1. Indomaret · Rp250.000 · 2 visits'];
 const BIGGEST = ['1. Shopping · Rp800.000', '2. Indomaret · Rp150.000', '3. Indomaret · Rp100.000'];

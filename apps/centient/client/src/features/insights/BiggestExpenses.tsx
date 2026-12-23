@@ -3,6 +3,7 @@
 import type { EntryView } from '../../../../src/repos/entries';
 import type { Command } from '../../../../src/lib/schemas';
 import { formatMoney } from '../../lib/format';
+import { dayWords } from '../../models/dates';
 import { entryRow } from '../../lib/labels';
 import { catalog } from '../../lib/state';
 
@@ -27,10 +28,7 @@ export function BiggestExpenses({
     <ol className="mx-4 border-b border-edge" data-testid="biggest-expenses">
       {rows.map(({ amount, entry }) => {
         const r = entryRow(entry, catalog.value);
-        const day = new Date(Date.parse(entry.occurred_at.slice(0, 10))).toLocaleDateString(
-          'en-US',
-          { month: 'short', day: 'numeric', timeZone: 'UTC' },
-        );
+        const day = dayWords(entry.occurred_at.slice(0, 10), { day: 'numeric', month: 'short' });
         return (
           <li key={entry.id} className="border-t border-edge">
             <button
