@@ -530,6 +530,7 @@
 .n-list {
   flex: 0 1 auto;
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 3px;
   padding-left: 16px;
   max-height: min(32vh, 260px);
@@ -541,6 +542,7 @@
 }
 .n-row {
   position: relative;
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: 10px minmax(0, 1fr) auto;
   gap: 10px;
@@ -560,6 +562,10 @@
 }
 .n-row {
   animation: n-rowboot 0.36s steps(6) backwards;
+}
+/* The "+" rows share a line, so the panel below keeps its room. */
+.n-row.add {
+  grid-column: auto;
 }
 /* Back from a page inside the Menu: the list is already known, so it is simply there. */
 .fx-in-left .n-row {
@@ -834,6 +840,17 @@
   flex-direction: column;
   gap: 10px;
   min-height: 0;
+  /* On a short screen the whole panel scrolls: squeezed, its last rows sat under CONFIRM and couldn't be tapped. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.n-pb > * {
+  flex: none;
+}
+.n-pb .n-pockets {
+  max-height: none;
+  overflow: visible;
 }
 .n-name {
   font-size: 29px;
