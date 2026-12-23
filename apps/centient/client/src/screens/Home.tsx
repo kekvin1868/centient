@@ -51,7 +51,7 @@ export function Home({
   const [picking, setPicking] = useState(false);
   const [inbox, setInbox] = useState(false);
   return (
-    <Page>
+    <Page big>
       <div className="flex items-center justify-between gap-3 px-4 pt-1">
         <h1>
           <Logo height={30} className="text-ink" />

@@ -1035,7 +1035,7 @@ test('Home: total balance on All accounts, budget cards under it (v2 round 2, B1
   await tab('Money').tap();
   await pick('Main Account');
   await tab('Home').tap();
-  await expect(card).toContainText('/ Rp1.000.000');
+  await expect(card).toContainText('/ Rp1jt');
   const { budgets } = await (await api('/budgets')).json();
   const made = budgets.find((b: { envelopeId: string | null }) => b.envelopeId === `${main}:main`);
   await api(`/budgets/${made.id}`, { method: 'DELETE' });

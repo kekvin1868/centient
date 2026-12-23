@@ -256,8 +256,10 @@ function EntryRow({
             }}
           >
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[17px]">{r.title}</span>
-              {r.sub && <span className="block truncate text-[15px] text-muted">{r.sub}</span>}
+              <span className="line-clamp-2 break-words text-[17px] leading-snug">{r.title}</span>
+              {r.sub && (
+                <span className="line-clamp-2 text-[15px] leading-snug text-muted">{r.sub}</span>
+              )}
               {returned && (
                 <span className="mt-1 block">
                   <KeyChip state="RETURNED" />

@@ -12,16 +12,21 @@ export function Page({
   action,
   back,
   returned,
+  big,
   children,
 }: {
   title?: string;
   action?: ReactNode;
   back?: Back;
   returned?: boolean;
+  /** Text 3px bigger (`.bigger` in styles.css): Home and Money. */
+  big?: boolean;
   children?: ReactNode;
 }) {
   return (
-    <main className={`screen ${back ? 'fx-in-right' : returned ? 'fx-in-left' : ''}`}>
+    <main
+      className={`screen ${big ? 'bigger' : ''} ${back ? 'fx-in-right' : returned ? 'fx-in-left' : ''}`}
+    >
       {back && (
         <button
           type="button"

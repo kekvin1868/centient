@@ -12,7 +12,7 @@ export function AccountChip({ onOpen }: { onOpen: () => void }) {
       onClick={onOpen}
       aria-haspopup="dialog"
       aria-label={`Showing ${acc?.name ?? 'all accounts'}. Change account`}
-      className={`rarity-${acc?.kind ?? 'ALL'} panel flex h-11 max-w-[60%] items-center gap-2 rounded-xl bg-white pl-1.5 pr-2.5 dark:bg-raised active:opacity-80`}
+      className={`rarity-${acc?.kind ?? 'ALL'} panel flex h-11 min-w-0 max-w-[60%] items-center gap-2 rounded-xl bg-white pl-1.5 pr-2.5 dark:bg-raised active:opacity-80`}
     >
       <span
         className="grid h-7 w-6 shrink-0 place-items-center rounded-[5px] border border-edge bg-[var(--rarity)] text-[#0b0f0f]"

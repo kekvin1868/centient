@@ -50,12 +50,13 @@ const KIND: Record<string, string> = {
   IOU: 'IOU',
   ALL: 'Joker',
 };
-const W = 112,
-  H = 160,
+const W = 124,
+  H = 176,
   LIFT = 20;
-// Gap next to the middle card (most of a card, so it stays clear) and between the others (they overlap).
-const NEAR = W * 0.84,
-  FAR = W * 0.46;
+// Gap next to the middle card (most of a card, so its name stays clear) and between the others (they overlap).
+// NEAR keeps the neighbour's whole name inside a 390px phone's frame.
+const NEAR = W * 0.7,
+  FAR = W * 0.5;
 const spring = { type: 'spring', stiffness: 260, damping: 30 } as const;
 
 /** Where a card sits when it is `d` cards from the middle (d may be fractional while turning). */
@@ -120,7 +121,7 @@ export function AccountHand({
       role="group"
       aria-label={label}
       onKeyDown={keys}
-      className="relative mx-4 overflow-hidden rounded-[22px] border border-edge bg-raised/60 select-none"
+      className="bigger relative mx-4 overflow-hidden rounded-[22px] border border-edge bg-raised/60 select-none"
       style={{ height: H + 72, touchAction: 'pan-y' }}
       {...guard}
       onPanStart={() => {
@@ -247,9 +248,9 @@ function Card({
             [transform:perspective(520px)_rotateX(var(--rx,0deg))_rotateY(var(--ry,0deg))] transition-[transform,box-shadow,border-color] duration-150
             ${on ? '!border-[var(--miku)] shadow-[0_6px_0_color-mix(in_oklab,var(--miku)_55%,transparent)]' : 'shadow-[-4px_4px_12px_rgb(0_0_0/0.10)]'}`}
         >
-          <span className="halftone relative flex h-7 w-full shrink-0 items-center justify-between border-b border-edge bg-[var(--rarity)] px-2 text-[10px] font-bold uppercase tracking-wider text-[#0b0f0f]">
+          <span className="halftone relative flex h-8 w-full shrink-0 items-center justify-between border-b border-edge bg-[var(--rarity)] px-2 text-[12px] font-bold uppercase tracking-wider text-[#0b0f0f]">
             <span className="relative truncate">{KIND[c.kind] ?? c.kind}</span>
-            <I className="relative shrink-0" size={14} weight="bold" aria-hidden="true" />
+            <I className="relative shrink-0" size={17} weight="bold" aria-hidden="true" />
           </span>
           <span className="line-clamp-2 break-words px-2.5 pt-2 text-[17px] font-extrabold leading-[1.1]">
             {c.name}

@@ -30,7 +30,7 @@ export function Money({ onShowAccount }: { onShowAccount: () => void }) {
   }, []);
   const prices = usePrices();
   const [pay, setPay] = useState<{ tabId: string; mode: PayMode } | null>(null);
-  if (!bal) return <Page title="Money" />;
+  if (!bal) return <Page title="Money" big />;
   // A person's tab at exactly 0 is settled: no card. Their next bill brings it back.
   // Projects live on their own tab.
   const held = bal.accounts.filter(
@@ -46,7 +46,7 @@ export function Money({ onShowAccount }: { onShowAccount: () => void }) {
   };
 
   return (
-    <Page title="Money">
+    <Page title="Money" big>
       <TotalBalance accounts={bal.accounts} />
       <BlockTitle
         medium

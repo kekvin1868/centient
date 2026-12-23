@@ -202,14 +202,16 @@ export function CardStatement({ account }: { account: Account }) {
                     const body = (
                       <>
                         <Tag tone={tone}>{word}</Tag>
-                        <span className="min-w-0 flex-1 truncate">{l.detail}</span>
+                        <span className="min-w-0 flex-auto break-words">{l.detail}</span>
                         {l.paid && <Tag tone="ok">✓ paid</Tag>}
-                        <span className="num shrink-0 font-bold">{money(l.amount)}</span>
-                        {open && (
-                          <span aria-hidden="true" className="-ml-1 text-[var(--paper-faint)]">
-                            ›
-                          </span>
-                        )}
+                        <span className="num ml-auto shrink-0 font-bold">
+                          {money(l.amount)}
+                          {open && (
+                            <span aria-hidden="true" className="ml-1 text-[var(--paper-faint)]">
+                              ›
+                            </span>
+                          )}
+                        </span>
                       </>
                     );
                     return (
@@ -262,7 +264,7 @@ export function CardStatement({ account }: { account: Account }) {
                         className="bill-receipt-row"
                         aria-label={`Bank statement, ${money(statement.total)}, ${gap === 0 ? 'match ✓' : gap! > 0 ? `${money(gap!)} missing` : `${money(-gap!)} over`}`}
                       >
-                        <span className="min-w-0 flex-1">Bank statement</span>
+                        <span className="flex-auto">Bank statement</span>
                         <span className="num shrink-0 font-bold">{money(statement.total)}</span>
                         <Tag tone={gap === 0 ? 'ok' : 'pink'}>
                           {gap === 0
@@ -277,7 +279,7 @@ export function CardStatement({ account }: { account: Account }) {
                           className="bill-receipt-row"
                           aria-label={`Minimum payment, ${money(statement.minimum)}`}
                         >
-                          <span className="min-w-0 flex-1">Minimum payment</span>
+                          <span className="flex-auto">Minimum payment</span>
                           <span className="num shrink-0 font-bold">{money(statement.minimum)}</span>
                         </li>
                       )}

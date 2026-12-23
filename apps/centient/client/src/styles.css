@@ -217,6 +217,58 @@ body::after {
   color: var(--ok);
 }
 
+/* ---- Bigger text ---------------------------------------------------------------------------------------- */
+
+/* Home and Money (<Page big>) and the account cards read 3px bigger: small notes land on 17px, Apple's own reading
+   size, instead of its small-print size. Amounts already set large stay. `--up` is the one number to tune.
+   ponytail: a trial on two screens, so it re-maps the size classes here; once every screen follows, raise the
+   numbers in the components and delete this block. */
+.bigger {
+  --up: 3px;
+  font-size: calc(16px + var(--up));
+}
+.bigger .text-\[12px\],
+.bigger .text-xs {
+  font-size: calc(12px + var(--up));
+}
+.bigger
+  :is(.text-\[14px\], .text-sm, .bill-receipt-sub, .n-win, .bill-scroll-due, .bill-scroll-age) {
+  font-size: calc(14px + var(--up));
+}
+.bigger :is(.text-\[15px\], .keycap, .bill-receipt, .bill-receipt-stamp) {
+  font-size: calc(15px + var(--up));
+}
+.bigger :is(.text-\[16px\], .bill-scroll-title) {
+  font-size: calc(16px + var(--up));
+}
+.bigger :is(.text-\[17px\], .k-button.h-12, .bill-receipt-sum, .bill-scroll-amount) {
+  font-size: calc(17px + var(--up));
+}
+.bigger .bill-receipt-name {
+  font-size: calc(18px + var(--up));
+}
+.bigger .text-\[22px\] {
+  font-size: calc(22px + var(--up));
+}
+.bigger .text-\[24px\] {
+  font-size: calc(24px + var(--up));
+}
+/* Classes that force their size (over Konsta's): among !important rules the earlier layer wins, so these go in base. */
+@layer base {
+  .bigger .\!text-\[12px\] {
+    font-size: calc(12px + var(--up)) !important;
+  }
+  .bigger .\!text-\[14px\] {
+    font-size: calc(14px + var(--up)) !important;
+  }
+  .bigger .\!text-\[22px\] {
+    font-size: calc(22px + var(--up)) !important;
+  }
+}
+.bigger .n-win {
+  height: 30px;
+}
+
 /* ---- The kit ------------------------------------------------------------------------------------------- */
 
 /* A raised piece: hairline outline and a short lip under it (no blur, no thick outline). */
@@ -806,13 +858,15 @@ body::after {
 }
 .bill-receipt-sub {
   margin-top: 2px;
+  padding-right: 90px; /* clear of the stamp */
   color: var(--paper-faint);
   font-size: 14px;
 }
 .bill-receipt-row {
   display: flex;
+  flex-wrap: wrap; /* a long line puts its tag above, never splits a word */
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
   min-height: 44px;
   padding-block: 6px;
 }
