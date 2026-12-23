@@ -3,10 +3,11 @@
 // Not React.lazy: once Suspense has shown its blank, React keeps it up for 300 ms even when the part is already
 // there, so every first tap on a tab or a sheet waited a third of a second.
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { showToast } from './Toast';
 
 const parts: (() => Promise<unknown>)[] = [];
 let started = false;
-const quiet = (get: () => Promise<unknown>) => void get().catch(() => {});
+const quiet = (get: () => Promise<unknown>) => void get().catch(() => {}); // OnDemand says so when it is opened
 
 /** Fetches every part that isn't here yet; ones named later (inside another part) follow by themselves. */
 export function loadAhead() {
@@ -25,11 +26,17 @@ export function onDemand<P extends object>(
   else if (ahead) parts.push(get);
   return function OnDemand(props: P) {
     const [, landed] = useState(false);
-    const { open } = props as { open?: boolean }; // a sheet is asked for when it opens
+    const { open } = props as { open?: boolean }; // a sheet that failed to load says so each time it is opened
     const Part = part;
     useEffect(() => {
       // What this render had, not `part`: it may have landed since, and then nothing else would draw it.
-      if (!Part && open !== false) quiet(() => get().then(() => landed(true)));
+      if (!Part && open !== false)
+        get().then(
+          () => landed(true),
+          // The browser remembers a file that failed: a second tap can't fetch it, and in Safari a reload can't
+          // either.
+          () => showToast('Could not load this. Close the app and open it again.', { ms: 5000 }),
+        );
     }, [open]);
     return Part ? <Part {...props} /> : waiting;
   };

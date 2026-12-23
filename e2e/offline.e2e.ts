@@ -175,3 +175,21 @@ for (const [how, cut] of [
     await expect(hero()).toContainText(`${left - 10}.000`);
     expect(await logged()).toHaveLength(before + 1);
   });
+
+test('a tab whose file did not download says so, and opens after reopening the app', async () => {
+  const file = /\/screens\/Projects/;
+  await page.route(file, r => r.abort());
+  await page.goto('/');
+  const tab = (name: string) => page.getByRole('button', { name, exact: true });
+  await tab('Projects').click();
+  await expect(
+    page.getByText('Could not load this. Close the app and open it again.'),
+  ).toBeVisible();
+  await tab('Home').click(); // the rest of the app still works
+  await expect(hero()).toBeVisible();
+  await page.close();
+  page = await page.context().browser()!.newPage();
+  await page.goto('/');
+  await tab('Projects').click();
+  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
+});
