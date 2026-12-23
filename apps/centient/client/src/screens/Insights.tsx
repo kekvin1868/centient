@@ -39,7 +39,7 @@ type Entry = Data['biggest'][number]['entry'];
 
 /** A section title; `help` puts a `?` at its far right (the ◆ and rule stay on the row, the button is left out of the PDF). */
 function Heading({ children, help }: { children: string; help?: ReactNode }) {
-  const look = 'section-title mx-4 mb-3 mt-7 text-[22px] leading-none tracking-[-0.03em]';
+  const look = 'section-title mx-4 mb-3 mt-7 text-[22px] leading-none tracking-[0.02em]';
   if (!help) return <h2 className={look}>{children}</h2>;
   return (
     <div className={`${look} flex items-center gap-[.5em]`}>

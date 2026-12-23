@@ -50,7 +50,7 @@ export function Money({ onShowAccount }: { onShowAccount: () => void }) {
       <TotalBalance accounts={bal.accounts} />
       <BlockTitle
         medium
-        className="!pl-4 !text-[22px] !font-extrabold !leading-none !tracking-[-0.03em]"
+        className="!pl-4 !text-[22px] !font-extrabold !leading-none !tracking-[0.02em]"
       >
         Accounts
       </BlockTitle>

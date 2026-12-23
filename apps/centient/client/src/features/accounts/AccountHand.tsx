@@ -251,7 +251,7 @@ function Card({
             <span className="relative truncate">{KIND[c.kind] ?? c.kind}</span>
             <I className="relative shrink-0" size={14} weight="bold" aria-hidden="true" />
           </span>
-          <span className="line-clamp-2 break-words px-2.5 pt-2 text-[17px] font-extrabold leading-[1.1] tracking-[-0.02em]">
+          <span className="line-clamp-2 break-words px-2.5 pt-2 text-[17px] font-extrabold leading-[1.1]">
             {c.name}
           </span>
           {c.stickers?.length ? (

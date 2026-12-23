@@ -19,7 +19,7 @@ export function Group({
       {label && (
         <BlockTitle
           medium
-          className={`!pl-4 !text-[22px] !font-extrabold !leading-none !tracking-[-0.03em] ${aside ? '!flex items-center justify-between gap-3 !pr-4' : ''}`}
+          className={`!pl-4 !text-[22px] !font-extrabold !leading-none !tracking-[0.02em] ${aside ? '!flex items-center justify-between gap-3 !pr-4' : ''}`}
         >
           {aside ? (
             <>
@@ -57,7 +57,7 @@ export function Row({ title, sub, trail, media, onClick, chevron, expanded, dang
   return (
     <ListItem
       title={
-        danger ? <span className="k-color-brand-red pixel-bold text-primary">{title}</span> : title
+        danger ? <span className="k-color-brand-red font-bold text-primary">{title}</span> : title
       }
       subtitle={sub && <span className="text-muted">{sub}</span>}
       after={trail}

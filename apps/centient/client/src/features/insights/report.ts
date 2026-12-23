@@ -2,7 +2,8 @@
 // light "paper" look (dark mode is switched off for the moment it takes, behind a cover), then the pictures are packed
 // onto pages: a section that doesn't fit moves whole to the next page. Page 1 starts with the title; each page ends
 // with "Centient · made 3 Nov 2026 · page 1 of 2". html-to-image loads only when a report is made.
-import dotUrl from '@fontsource/dotgothic16/files/dotgothic16-latin-400-normal.woff2?url';
+import dotUrl from '../../ui/night/fonts/dot-400.woff2?url';
+import dotBoldUrl from '../../ui/night/fonts/dot-700.woff2?url';
 import digitsUrl from '@fontsource-variable/m-plus-1/files/m-plus-1-latin-wght-normal.woff2?url';
 import { A4, jpegPdf } from '../../lib/pdf';
 
@@ -51,9 +52,10 @@ const fontCss = () =>
     throw e;
   }));
 async function loadFonts() {
-  const [dot, digits] = await Promise.all([dataUrl(dotUrl), dataUrl(digitsUrl)]);
+  const [dot, bold, digits] = await Promise.all([dotUrl, dotBoldUrl, digitsUrl].map(dataUrl));
   return (
     `@font-face{font-family:"DotGothic16";src:url(${dot}) format("woff2");font-weight:400}` +
+    `@font-face{font-family:"DotGothic16";src:url(${bold}) format("woff2");font-weight:700}` +
     `@font-face{font-family:"Centient Digits";src:url(${digits}) format("woff2");font-weight:100 900;unicode-range:U+0030-0039,U+002B-002E,U+0025,U+2212}`
   );
 }

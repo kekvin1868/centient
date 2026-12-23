@@ -4,6 +4,22 @@
    transitions (fx-*), value flashes and the toast are shared with the main app. Words use DotGothic16; digits
    use "Centient Digits" (M PLUS 1, the closest free face to NieR's Rodin) so 5 never reads as S. */
 
+/* DotGothic16 ships in one thin weight. These two are made from it by scripts/thick-font.py: 400 has stems half a
+   dot wider, 700 (every font-semibold / bold / extrabold) almost a whole dot. Letters keep the original's widths,
+   but R has more room after it (for "Rp"). */
+@font-face {
+  font-family: 'DotGothic16';
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/dot-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'DotGothic16';
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/dot-700.woff2') format('woff2');
+}
+
 /* Palette. Light: NieR:Automata's warm beige paper and brown-gray ink. Dark (and the intro scenes, .n-dark):
    VA-11 Hall-A's night purple and beige phosphor. The *-rgb triplets feed translucent uses: rgb(var(--x) / .3). */
 :root {
@@ -467,7 +483,7 @@
 }
 .n-title {
   margin: 0;
-  font-weight: 400;
+  font-weight: 700;
   font-size: 27px;
   line-height: 1;
   letter-spacing: 0.16em;
@@ -1013,6 +1029,7 @@
   background: var(--n-pink);
   color: var(--n-on-pink);
   text-shadow: none;
+  font-weight: 700;
   font-size: 15px;
   line-height: 1;
   letter-spacing: 0.14em;

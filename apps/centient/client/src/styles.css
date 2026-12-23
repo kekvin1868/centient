@@ -125,7 +125,9 @@ body {
   @apply bg-ios-light-surface dark:bg-ios-dark-surface font-ios antialiased;
   color: var(--ink);
   overscroll-behavior-y: none;
-  font-synthesis: none; /* the pixel face has one weight; a faked bold smears it */
+  font-weight: 500; /* digits a step up, to match the thickened words (ui/night/fonts) */
+  font-variant-ligatures: none; /* its fi and fl are glued together */
+  font-synthesis: none; /* both weights of the pixel face are real files; a faked one smears */
   /* NieR's faint grid on the paper */
   background-image:
     repeating-linear-gradient(0deg, rgb(var(--n-ink-rgb) / 0.05) 0 1px, transparent 1px 8px),
@@ -181,7 +183,7 @@ body::after {
 .screen-title {
   margin: 8px 16px 4px;
   font-size: 34px;
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.05;
   letter-spacing: 0.06em;
 }
@@ -266,7 +268,7 @@ body::after {
 .money-big .cur {
   font-size: 0.5em;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: 0.06em;
   vertical-align: 0.72em;
   margin-right: 0.08em;
 }
@@ -449,9 +451,9 @@ body::after {
 .k-list:where(:not(.k-list .k-list))[class*='rounded'] {
   border: 1px solid var(--edge);
 }
-/* Section headings: heavy and tight. */
+/* Section headings: heavy. */
 .k-block-title {
-  font-weight: 400;
+  font-weight: 700;
   letter-spacing: 0.08em;
 }
 
@@ -1297,14 +1299,9 @@ body::after {
   display: flow-root;
 }
 
-/* Section titles (Q46). The pixel face has one weight and fake bold is off (it smears), so these titles draw each
-   letter twice 1px apart (a crisp pixel bold), with NieR's pink ◆ in front and a staff line under them. */
-/* The same crisp pixel bold for words that must stand out in a row (Row `danger`). */
-.section-title,
-.pixel-bold {
-  text-shadow: 1px 0 0 currentColor;
-}
+/* Section titles (Q46): bold, with NieR's pink ◆ in front and a staff line under them. */
 .section-title {
+  font-weight: 700;
   border-bottom: 2px solid currentColor;
   padding-bottom: 6px;
 }

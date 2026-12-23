@@ -149,7 +149,7 @@ export function CardStatement({ account }: { account: Account }) {
   return (
     <section className="mt-5" aria-label="Card bill">
       <div className="mb-2 flex">
-        <h3 className="section-title text-[17px] tracking-[-0.02em]">Card bill</h3>
+        <h3 className="section-title text-[17px] tracking-[0.02em]">Card bill</h3>
       </div>
       {!setUp ? (
         <>
