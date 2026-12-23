@@ -1250,11 +1250,15 @@ body::after {
 }
 /* A small control with a full 44px for the finger: an invisible area around it takes the tap. */
 .hit,
-.receipt-stamp-btn {
+.receipt-stamp-btn,
+.n-x,
+.n-win {
   position: relative;
 }
 .hit::before,
-.receipt-stamp-btn::before {
+.receipt-stamp-btn::before,
+.n-x::before,
+.n-win::before {
   content: '';
   position: absolute;
   top: 50%;

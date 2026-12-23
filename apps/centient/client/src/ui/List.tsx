@@ -3,6 +3,25 @@
 import { BlockFooter, BlockTitle, List, ListItem } from 'konsta/react';
 import type { ReactNode } from 'react';
 
+/** A group's heading on its own, for content that is not a list (Money's account cards). */
+export function GroupTitle({ aside, children }: { aside?: ReactNode; children: string }) {
+  return (
+    <BlockTitle
+      medium
+      className={`!pl-4 !text-[22px] !font-extrabold !leading-none !tracking-[0.02em] ${aside ? '!flex items-center justify-between gap-3 !pr-4' : ''}`}
+    >
+      {aside ? (
+        <>
+          <span>{children}</span>
+          {aside}
+        </>
+      ) : (
+        children
+      )}
+    </BlockTitle>
+  );
+}
+
 export function Group({
   label,
   aside,
@@ -16,21 +35,7 @@ export function Group({
 }) {
   return (
     <>
-      {label && (
-        <BlockTitle
-          medium
-          className={`!pl-4 !text-[22px] !font-extrabold !leading-none !tracking-[0.02em] ${aside ? '!flex items-center justify-between gap-3 !pr-4' : ''}`}
-        >
-          {aside ? (
-            <>
-              <span>{label}</span>
-              {aside}
-            </>
-          ) : (
-            label
-          )}
-        </BlockTitle>
-      )}
+      {label && <GroupTitle aside={aside}>{label}</GroupTitle>}
       <List strong inset dividers>
         {children}
       </List>

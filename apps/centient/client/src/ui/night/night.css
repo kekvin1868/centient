@@ -779,21 +779,7 @@
 .n-x:active svg {
   transform: translate(1px, 1px);
 }
-/* Small to look at, 44px to a finger: an invisible square around the button takes the tap. */
-.n-x,
-.n-win {
-  position: relative;
-}
-.n-x::before,
-.n-win::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: max(100%, 44px);
-  height: 44px;
-  transform: translate(-50%, -50%);
-}
+/* .n-x and .n-win take a tap in a 44px square: see .hit in styles.css. */
 .n-win {
   flex: none;
   height: 24px;
