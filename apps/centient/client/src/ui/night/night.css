@@ -532,7 +532,9 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 3px;
-  padding-left: 16px;
+  /* The list clips what leaves it, so it reaches further left than its rows: room for the cursor's swing and glow. */
+  margin-left: -12px;
+  padding-left: 28px;
   max-height: min(32vh, 260px);
   overflow-y: auto;
   overflow-x: hidden;
