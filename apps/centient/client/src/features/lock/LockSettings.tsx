@@ -36,8 +36,8 @@ export function LockSettings() {
         label="App lock"
         foot={
           data.enabled
-            ? 'Lost the passkey? The lock screen has "Can\'t unlock?": sign out, sign in again and reset it there.'
-            : 'Asks for Face ID, a fingerprint or the screen lock when Centient opens. It is a privacy screen for a phone that is already signed in.'
+            ? 'Lost the passkey? Tap "Can\'t unlock?" on the lock screen.'
+            : 'Asks for Face ID, a fingerprint or the screen lock when Centient opens. You stay signed in.'
         }
       >
         {!data.enabled ? (

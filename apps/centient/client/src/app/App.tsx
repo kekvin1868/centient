@@ -1,11 +1,10 @@
 // App shell: the lock screen while the app lock is up, else first run, then five screens behind a tab bar,
-// inside Konsta's iOS theme. A tab change redraws
-// the screen with a random retro effect (TV, glitch or render).
+// inside Konsta's iOS theme. A tab change slides the new screen in from the side its tab is on.
 import { useIsRestoring } from '@tanstack/react-query';
 import { App as KonstaApp } from 'konsta/react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useAutoLock } from '../features/lock/useAutoLock';
-import { BottomNav, type Screen } from '../layouts/BottomNav';
+import { BottomNav, TABS, type Screen } from '../layouts/BottomNav';
 import { endToast, Toast } from '../ui/Toast';
 import { signedOut } from '../lib/api';
 import { locked } from '../lib/lockState';
@@ -14,7 +13,6 @@ import { Home } from '../screens/Home';
 import { me } from '../lib/state';
 import { waitingLib } from '../models/useWaiting';
 import { loadBasics, seedBasics, useBasicsLive } from '../models/workspace';
-import { randomFx, type Fx } from '../ui/night/tv';
 
 // Only Home is in the first download. The first run loads when it shows; the other tabs load while the phone is
 // idle after the first paint (or at once when tapped first).
@@ -38,7 +36,7 @@ export function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const [ready, setReady] = useState(false);
   const prev = useRef<Screen>('home');
-  const [fx, setFx] = useState<Fx | null>(null);
+  const [from, setFrom] = useState<'left' | 'right' | null>(null);
 
   // Wait for the device's saved cache; when it holds the basics, render from it at once and refresh behind it.
   const restoring = useIsRestoring();
@@ -67,11 +65,18 @@ export function App() {
   useEffect(() => {
     if (prev.current !== screen) {
       endToast(); // a delete waiting on Undo is sent now, so this screen's balances include it
-      setFx(randomFx());
       scrollTo(0, 0);
     }
     prev.current = screen;
   }, [screen]);
+
+  const go = (next: Screen) => {
+    if (next !== screen) {
+      const seat = (s: Screen) => TABS.findIndex(t => t.screen === s);
+      setFrom(seat(next) > seat(screen) ? 'right' : 'left');
+    }
+    setScreen(next);
+  };
 
   return (
     <KonstaApp theme="ios" safeAreas>
@@ -85,22 +90,22 @@ export function App() {
         </Suspense>
       ) : (
         <>
-          <div key={screen} className={fx ? `fx-in-${fx}` : ''}>
+          <div key={screen} className={from ? `fx-in-${from}` : ''}>
             <Suspense fallback={null}>
               {screen === 'home' && (
                 <Home
-                  onGoMoney={() => setScreen('money')}
-                  onGoBills={() => setScreen('bills')}
-                  onGoProjects={() => setScreen('projects')}
+                  onGoMoney={() => go('money')}
+                  onGoBills={() => go('bills')}
+                  onGoProjects={() => go('projects')}
                 />
               )}
-              {screen === 'money' && <Money onShowAccount={() => setScreen('home')} />}
+              {screen === 'money' && <Money onShowAccount={() => go('home')} />}
               {screen === 'bills' && <Bills />}
               {screen === 'projects' && <Projects />}
               {screen === 'menu' && <Menu />}
             </Suspense>
           </div>
-          <BottomNav current={screen} onGo={setScreen} />
+          <BottomNav current={screen} onGo={go} />
         </>
       )}
       {/* The sign-in ran out while the app was open (lib/api). A Home Screen app has no reload button, so this

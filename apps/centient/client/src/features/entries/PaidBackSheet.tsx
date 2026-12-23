@@ -265,7 +265,7 @@ function BarRow({
     <li className="panel rounded-2xl bg-raised px-3.5 py-3">
       <div className="mb-2 flex items-baseline gap-2">
         <span className="min-w-0 flex-1 truncate text-[16px] font-bold">{name}</span>
-        <span className="text-[13px] text-muted">{dateText(b.date)}</span>
+        <span className="text-[14px] text-muted">{dateText(b.date)}</span>
         {full && <KeyChip state="PAID" />}
       </div>
       <HpBar value={b.amount} max={b.left} onChange={onChange} label={name} size="big" />

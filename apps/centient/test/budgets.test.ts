@@ -309,7 +309,7 @@ describe('temporary budgets', () => {
     await t.temp('2026-11-10', 14);
     await expect(t.temp('2026-11-20', 7)).rejects.toMatchObject({
       code: 'BUDGET_OVERLAP',
-      message: 'You already have a temporary Food & Drink budget from Nov 10 to Nov 23.',
+      message: 'You already have a temporary Food & Drink budget from 10 Nov to 23 Nov.',
     });
     await expect(t.temp('2026-11-11', 2)).rejects.toMatchObject({ code: 'BUDGET_OVERLAP' });
     await expect(t.temp('2026-11-10', 3)).rejects.toMatchObject({ code: 'BUDGET_OVERLAP' });

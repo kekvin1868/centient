@@ -34,10 +34,10 @@ export function OtherLine({
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex items-center gap-1.5 text-[15px]">
             <span className="truncate">{name}</span>
-            <span className="border border-edge px-1 text-[10px] text-muted">{due.kind}</span>
+            <span className="border border-edge px-1 text-[12px] text-muted">{due.kind}</span>
           </span>
-          <span className={`truncate text-[12px] ${due.late ? 'text-negative' : 'text-muted'}`}>
-            {openWords(due.due, today)} · not in the bar
+          <span className={`truncate text-[14px] ${due.late ? 'text-negative' : 'text-muted'}`}>
+            {openWords(due.due, today)}
           </span>
         </span>
         <span className="num shrink-0 text-[14px] font-extrabold">
@@ -46,7 +46,7 @@ export function OtherLine({
       </button>
       <button
         type="button"
-        className="keycap keycap-quiet !rounded-[3px] !text-[12px]"
+        className="keycap keycap-quiet !rounded-[3px] !text-[14px]"
         aria-label={`Pay ${name}`}
         onClick={onPay}
       >

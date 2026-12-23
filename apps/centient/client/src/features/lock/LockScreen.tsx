@@ -38,8 +38,8 @@ export function LockScreen() {
       <details className="mx-6 max-w-sm text-left text-[15px] text-muted">
         <summary className="cursor-pointer text-center underline">Can't unlock?</summary>
         <p className="mt-3">
-          If this phone no longer has the passkey: sign out, sign in again, then tap Reset the lock
-          within five minutes. That turns the lock off; your data stays.
+          Lost the passkey? Sign out, then sign in again. Within 5 minutes, tap Reset the lock. Your
+          data stays.
         </p>
         <div className="mt-3 flex flex-col gap-2.5">
           <Button large rounded tonal onClick={() => location.assign('/cdn-cgi/access/logout')}>

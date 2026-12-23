@@ -2,7 +2,7 @@
 // budget named with its account. One account: one card for that account's budgets (budgets on its pockets): a stacked bar (each budget its own colour, spent bright,
 // left faint), then a row per budget with a retro HP bar (HP = what is left). No card when the account has none.
 // Category-only budgets span every account, so they count on All accounts only.
-import { formatMoney } from '../../lib/format';
+import { formatMoney, shortMoney } from '../../lib/format';
 import { categoryEmoji } from '../../lib/labels';
 import { catalog, nameOf, type Catalog } from '../../lib/state';
 import { budgetName, type Budget, type BudgetCycle } from '../../models/budget';
@@ -65,7 +65,7 @@ const card = 'panel relative mx-4 mb-5 rounded-[20px] bg-raised px-4 pt-3 pb-4';
 
 function Tag({ children }: { children: string }) {
   return (
-    <span className="shrink-0 rotate-2 rounded-md bg-ink px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-raised">
+    <span className="shrink-0 rotate-2 rounded-md bg-ink px-2 py-0.5 text-[12px] font-bold uppercase tracking-wider text-raised">
       {children}
     </span>
   );
@@ -142,7 +142,9 @@ export function HomeBudgets({
           className={`${card} block w-[calc(100%-2rem)] text-left`}
         >
           <h3 className="text-[15px] font-bold">No budget yet</h3>
-          <p className="mt-1 text-[14px] text-muted">Add one on Money to see a daily amount ▸</p>
+          <p className="mt-1 text-[14px] text-muted">
+            Add one on Money to see a daily amount&nbsp;▸
+          </p>
         </button>
       );
     // Every rupiah budget, each its own bar, named with its account (cycle ones first).
@@ -155,7 +157,7 @@ export function HomeBudgets({
           <h3 className="text-[15px] font-bold">Budget left</h3>
           <Tag>{resets(cycle.daysLeft)}</Tag>
         </div>
-        <div className="mt-1.5 flex items-baseline justify-between gap-3">
+        <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
           <span className={`num text-[24px] font-bold ${left <= 0 ? 'text-negative' : ''}`}>
             {formatMoney(left)}
           </span>
@@ -223,28 +225,30 @@ function Bars({
           </span>
         ))}
       </div>
-      <ul className="mt-3 flex flex-col gap-2.5">
+      <ul className="mt-4 flex flex-col gap-4">
         {rows.map((b, i) => {
           const status = statusOf(b, cycle);
           const emoji = b.categoryId ? categoryEmoji(nameOf(cat.categories, b.categoryId)) : '👛';
           return (
-            <li key={b.id} className="flex items-center gap-2 text-[14px]">
-              <span
-                aria-hidden="true"
-                className="size-2.5 shrink-0 rounded-[2px]"
-                style={{ background: slice(i) }}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">
+            // Two lines: the name beside its status, then what is left of the limit (short form; Money has it to
+            // the rupiah) beside its bar.
+            <li key={b.id} className="text-[14px]">
+              <span className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 shrink-0 rounded-[2px]"
+                  style={{ background: slice(i) }}
+                />
+                <span className="min-w-0 flex-1 truncate font-semibold">
                   {emoji} {shortName(b, cat, withAccount)}
                 </span>
                 {status && <StatusTag status={status} />}
               </span>
-              <span className="flex flex-col items-end gap-0.5">
-                <Hp left={b.remaining} limit={b.limit} />
-                <span className="num text-[12px] text-muted">
-                  {formatMoney(Math.max(0, b.remaining), cur)} / {formatMoney(b.limit, cur)}
+              <span className="mt-1 flex items-center justify-between gap-2 pl-[18px]">
+                <span className="num text-[14px] text-muted">
+                  {shortMoney(Math.max(0, b.remaining), cur)} / {shortMoney(b.limit, cur)}
                 </span>
+                <Hp left={b.remaining} limit={b.limit} />
               </span>
             </li>
           );

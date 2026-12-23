@@ -44,7 +44,7 @@ export function ReceiptLine({
       />
       <span className={`min-w-0 truncate font-bold ${empty ? 'text-[var(--paper-faint)]' : ''}`}>
         {value}
-        {control && <span className="text-[10px] text-[var(--paper-faint)]"> ▾</span>}
+        {control && <span className="text-[12px] text-[var(--paper-faint)]"> ▾</span>}
       </span>
       {control}
     </div>

@@ -43,7 +43,7 @@ function Warn({ tag, children }: { tag: string; children: ReactNode }) {
 function InShortcuts() {
   const rule = <span aria-hidden="true" className="flex-1 border-t-2 border-dashed border-edge" />;
   return (
-    <p className="flex items-center gap-3 pt-2 text-[13px] text-muted">
+    <p className="flex items-center gap-3 pt-2 text-[14px] text-muted">
       {rule}
       Then, in Shortcuts
       {rule}
@@ -96,12 +96,12 @@ async function copyCode(code: string) {
 function CodeAgain({ code }: { code: string }) {
   return (
     <details className="text-[14px]">
-      <summary className="cursor-pointer text-muted">Paste didn't work?</summary>
+      <summary className="cursor-pointer py-3 text-muted">Paste didn't work?</summary>
       <div className="mt-2 flex items-center gap-3 rounded-sm border border-edge bg-raised px-3 py-2">
-        <p className="min-w-0 flex-1 truncate font-mono text-[13px] select-all">{code}</p>
+        <p className="min-w-0 flex-1 truncate font-mono text-[14px] select-all">{code}</p>
         <button
           type="button"
-          className={keyStyle({ size: 'small' })}
+          className={`hit ${keyStyle({ size: 'small' })}`}
           onClick={() => copyCode(code)}
         >
           <Copy size={16} weight="bold" aria-hidden="true" /> Copy

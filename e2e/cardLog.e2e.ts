@@ -6,6 +6,7 @@
 // plan is checked on its full price. Quick add understands "12x". Skips the first run through the API and resets
 // at the end, so the next file starts fresh.
 import { expect, test, type Page } from '@playwright/test';
+import { sent } from './sent';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -40,7 +41,10 @@ const send = async (method: 'post' | 'delete', path: string, data?: unknown) => 
   expect(r.ok(), `${method} ${path}: ${await r.text()}`).toBe(true);
   return r.json();
 };
-const get = async (path: string) => (await page.request.get(`/api${path}`)).json();
+const get = async (path: string) => {
+  await sent(page);
+  return (await page.request.get(`/api${path}`)).json();
+};
 type Account = { id: string; name: string; balance: number; credit_limit: number | null };
 const account = async (name: string) =>
   ((await get('/balances')).accounts as Account[]).find(a => a.name === name)!;

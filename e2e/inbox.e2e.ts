@@ -3,6 +3,7 @@
 // resets at the end, so the next file starts from a fresh workspace. The server's clock is real, so dates are
 // relative to today.
 import { expect, test, type Page } from '@playwright/test';
+import { sent } from './sent';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -31,6 +32,7 @@ const csv = [
 const tab = (name: string) => page.getByRole('button', { name, exact: true });
 const sheet = (name: string) => page.getByRole('dialog', { name });
 const balance = async () => {
+  await sent(page);
   const b = (await (await page.request.get('/api/balances')).json()) as {
     accounts: { name: string; balance: number }[];
   };
@@ -117,7 +119,7 @@ test('undo the import: its entries go, the linked coffee stays', async () => {
   const inbox = sheet('Inbox');
   await inbox.getByRole('button', { name: 'Undo this import' }).tap();
   await page.getByRole('button', { name: 'Undo import' }).tap();
-  await expect(inbox.getByText('Imports')).toHaveCount(0);
+  await expect(inbox.getByText('Imports', { exact: true })).toHaveCount(0);
   expect(await balance()).toBe(975_000);
 });
 
@@ -173,7 +175,7 @@ test('a photo of a payment screen is read on the phone and waits in the Inbox', 
   await expect(inbox.getByText('Kopi Senja')).toBeVisible({ timeout: 90_000 });
   const card = inbox.getByRole('listitem').filter({ hasText: 'Kopi Senja' });
   await expect(card).toContainText('−Rp25.000');
-  await expect(card).toContainText('from a photo');
+  await expect(card).toContainText('Photo');
   await expect(card).toContainText('Yesterday');
 
   // Edit opens the entry form with what was read; logging it from there adds the entry. The category save is held

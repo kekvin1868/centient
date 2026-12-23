@@ -27,7 +27,7 @@ import { Key } from '../ui/Key';
 
 function Hero({ left, right }: { left: [string, string]; right: [string, string] }) {
   return (
-    <div className="mx-4 mt-2 flex justify-between gap-3 text-[13px] text-muted">
+    <div className="mx-4 mt-2 flex justify-between gap-3 text-[14px] text-muted">
       <span>
         {left[0]}
         <strong className="block text-[22px] font-normal text-ink tabular-nums">{left[1]}</strong>
@@ -61,18 +61,17 @@ function ProjectPage({ p, back }: { p: ShownProject; back: Back }) {
               )}
               <Key label="TOP UP" disabled />
             </div>
-            <p className="text-[13px] text-muted">
+            <p className="text-[14px] text-muted">
               Due {dayShort(p.current.dueOn)} · pays into{' '}
               {nameOf(catalog.value.accounts, p.paysIntoId)}
-              {p.mode === 'FIXED' ? ' · fixed: everything comes back then' : ''}. Top up happens
-              inside PAID, for the next round.
+              {p.mode === 'FIXED' ? ' · everything comes back then' : ''}. Top up inside PAID.
             </p>
           </>
         )}
       </div>
       {p.local ? (
-        <p className="mx-4 mt-3 text-[13px] text-muted">
-          Waiting to be sent: edit, past rounds and take back open once it is saved.
+        <p className="mx-4 mt-3 text-[14px] text-muted">
+          Waiting to be sent. You can change it once it is saved.
         </p>
       ) : (
         <button
@@ -97,7 +96,7 @@ function ProjectPage({ p, back }: { p: ShownProject; back: Back }) {
             <span className={`text-right tabular-nums ${r.paidOn ? 'text-gain' : 'text-muted'}`}>
               {r.paidOn ? `+${money(r.share ?? 0)}` : `~+${money(r.expected)}`}
             </span>
-            <span className="text-[13px] text-muted">
+            <span className="text-[14px] text-muted">
               {r.history && (
                 <button
                   type="button"
@@ -112,7 +111,7 @@ function ProjectPage({ p, back }: { p: ShownProject; back: Back }) {
               {r.paidOn ? `paid ${dayShort(r.paidOn)}` : `due ${dayShort(r.dueOn)}`}
               {r.withdrawn ? ` · withdrew ${money(r.withdrawn)}` : ''}
             </span>
-            <span className="text-right text-[13px] text-muted tabular-nums">
+            <span className="text-right text-[14px] text-muted tabular-nums">
               {r.paidOn && r.principal
                 ? `${(((r.share ?? 0) / r.principal) * 100).toFixed(2).replace(/\.?0+$/, '')}%`
                 : `${money(r.principal)}`}
@@ -181,7 +180,7 @@ function ProjectPage({ p, back }: { p: ShownProject; back: Back }) {
 
 export function Projects() {
   const { data } = useProjects();
-  const [id, open, back] = useSubPage<string>();
+  const [id, open, back, returned] = useSubPage<string>();
   const [adding, setAdding] = useState(false);
   const [showClosed, setShowClosed] = useState(false);
   const picked = data?.items.find(p => p.id === id);
@@ -192,9 +191,9 @@ export function Projects() {
   const cur = t?.currency ?? 'IDR';
   const month = data ? dayWords(data.today, { month: 'short' }).toUpperCase() : '';
   return (
-    <Page title="Projects">
+    <Page title="Projects" returned={returned}>
       <Hero
-        left={['OUT', formatMoney(t?.out ?? 0, cur)]}
+        left={['MONEY OUT', formatMoney(t?.out ?? 0, cur)]}
         right={[`EARNED ${month}`, formatMoney(t?.earnedMonth ?? 0, cur)]}
       />
       <div className="mx-4 mt-4 flex flex-col gap-3">

@@ -24,7 +24,7 @@ export function ColorPicker({
             aria-checked={value === c.hex}
             aria-label={c.name}
             onClick={() => onChange(c.hex)}
-            className={`grid size-10 place-items-center rounded-full border border-edge active:opacity-70 ${value === c.hex ? 'ring-2 ring-ink ring-offset-2 ring-offset-[var(--raised)]' : ''}`}
+            className={`hit grid size-10 place-items-center rounded-full border border-edge active:opacity-70 ${value === c.hex ? 'ring-2 ring-ink ring-offset-2 ring-offset-[var(--raised)]' : ''}`}
             style={{ background: c.hex, color: inkOn(c.hex) }}
           >
             {value === c.hex && <Check size={16} weight="bold" aria-hidden="true" />}

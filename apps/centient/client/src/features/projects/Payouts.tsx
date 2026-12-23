@@ -19,7 +19,7 @@ export function Payouts({ onOpen }: { onOpen: () => void }) {
       onClick={onOpen}
       className="payouts mx-4 mt-3 flex w-[calc(100%-2rem)] flex-col gap-1.5 rounded-md border-2 p-3 text-left active:opacity-70"
     >
-      <span className="text-[13px] tracking-wide">PAYOUTS · {due.length}</span>
+      <span className="text-[14px] tracking-wide">PAYOUTS · {due.length}</span>
       {due.map(p => {
         const r = p.current!;
         return (
@@ -29,7 +29,7 @@ export function Payouts({ onOpen }: { onOpen: () => void }) {
               {r.lateDays > 0 ? (
                 <span className="bg-warn px-1 text-[12px] text-on-tone">LATE {r.lateDays}D</span>
               ) : (
-                <span className="text-[13px] opacity-75">· {dayShort(r.dueOn)}</span>
+                <span className="text-[14px] opacity-75">· {dayShort(r.dueOn)}</span>
               )}
             </span>
             <span className="payouts-amount font-bold tabular-nums">

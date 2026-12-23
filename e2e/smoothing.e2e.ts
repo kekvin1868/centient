@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import { sent } from './sent';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -30,10 +31,14 @@ type Acc = {
   default_envelope_id: string;
   currency_code: string;
 };
-const accounts = async () => (await (await api('/catalog')).json()).accounts as Acc[];
+const accounts = async () => {
+  await sent(page);
+  return (await (await api('/catalog')).json()).accounts as Acc[];
+};
 const accountId = async (name: string) => (await accounts()).find(a => a.name === name)!.id;
-const balances = async () =>
-  (await (await api('/balances')).json()) as {
+const balances = async () => {
+  await sent(page);
+  return (await (await api('/balances')).json()) as {
     accounts: { name: string; balance: number }[];
     envelopes: {
       id: string;
@@ -43,6 +48,7 @@ const balances = async () =>
       color: string | null;
     }[];
   };
+};
 const balance = async (name: string) =>
   (await balances()).accounts.find(a => a.name === name)!.balance;
 const tab = (name: string) => page.getByRole('button', { name, exact: true });
@@ -155,6 +161,7 @@ test('deleting a category moves its entries to another one', async () => {
   ).toBe(true);
   await tab('Menu').tap();
   await menuRow('Settings').tap();
+  await page.getByRole('button', { name: /^Spending/ }).tap(); // categories start folded
   await page.getByRole('button', { name: /Fun/ }).first().tap();
   await page
     .getByRole('dialog', { name: 'Fun' })
@@ -277,8 +284,8 @@ test('tapping the account Home already shows keeps it (v2 #8)', async () => {
 test('pockets live inside an account: add one, move money in, the account balance stays', async () => {
   await pick('Main Account');
   const pockets = page.getByRole('region', { name: 'Pockets in Main Account' });
-  await expect(pockets).toContainText('No pockets yet'); // Main is the account's balance, not a pocket
-  await pockets.getByRole('button', { name: '+ New pocket' }).tap();
+  await expect(pockets).toContainText('Set money aside'); // Main is the account's balance, not a pocket
+  await pockets.getByRole('button', { name: 'New pocket' }).tap();
   const add = page.getByRole('dialog', { name: 'New pocket in Main Account' });
   await add.getByRole('textbox', { name: 'Name' }).fill('Rent');
   await add.getByRole('radio', { name: 'Lilac' }).tap();
@@ -335,7 +342,7 @@ test('a crypto account has no pockets yet and keeps its balance', async () => {
   await tab('Money').tap();
   await pick('TokoCrypto');
   await expect(page.getByRole('region', { name: 'Pockets in TokoCrypto' })).toContainText(
-    'No pockets yet',
+    'Set money aside',
   );
 });
 
@@ -543,8 +550,10 @@ test('a manual entry is a receipt: type the title, pick a pocket stamp, enter th
   await expect(date).toHaveAttribute('data-value', jakartaDay());
   await sheet.getByRole('button', { name: 'Log it' }).tap();
   await expect(sheet).toBeHidden();
-  const rent = (await balances()).envelopes.find(e => e.name === 'Rent')!;
-  expect(rent.balance).toBe(1_400_000); // 1.5jt set aside, 100rb spent from it
+  // The sheet closes first and the entry is sent after it: 1.5jt set aside, 100rb spent from it.
+  await expect
+    .poll(async () => (await balances()).envelopes.find(e => e.name === 'Rent')!.balance)
+    .toBe(1_400_000);
   // Editing shows the same receipt, stamped, with only Save.
   await page
     .locator('.entry-row', { hasText: 'Sewa' })
@@ -745,9 +754,7 @@ test('the Budget forecast stays hidden until its start day, which is set on this
   const names = await settingsCombos();
   expect(names[names.indexOf('Month starts on day') + 1]).toBe('Forecast starts on day');
   await expect(
-    page.getByText(
-      'Early in the month, a few purchases can make the forecast jump. It stays hidden until this day, every month.',
-    ),
+    page.getByText("Hidden until this day, so a few early buys don't make it jump."),
   ).toBeVisible();
   await page.getByRole('combobox', { name: 'Forecast starts on day' }).selectOption('5');
   await page.reload();
@@ -765,8 +772,9 @@ test('budgets are grouped per currency, and the ? beside the heading explains th
   });
   await page.reload();
   await tab('Money').tap();
-  const idr = page.getByText(/^Budgets in IDR · \d+ days? left$/);
+  const idr = page.getByText('Budgets in IDR', { exact: true });
   await expect(idr).toBeVisible();
+  await expect(page.getByText(/^\d+ days? left this cycle$/)).toBeVisible();
   await expect(page.getByText('Budgets in USD', { exact: true })).toBeVisible();
   await expect(page.getByText('USD 0.00 of USD 50.00')).toBeVisible();
 
@@ -779,7 +787,7 @@ test('budgets are grouped per currency, and the ? beside the heading explains th
   // leaves nothing to hand back to).
   await help.focus();
   await help.press('Enter');
-  const guide = page.getByRole('dialog', { name: 'Insights Glossary' });
+  const guide = page.getByRole('dialog', { name: 'Budget words' });
   for (const word of ['On track', 'Likely over', 'Over'])
     await expect(guide.getByText(word, { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -808,9 +816,9 @@ test('a pocket budget takes the pocket currency; a category budget picks one, ru
 
 // "Nov 24", as temporary budgets write their dates.
 const monthDay = (day: string) =>
-  new Date(Date.parse(day)).toLocaleDateString('en-US', {
-    month: 'short',
+  new Date(Date.parse(day)).toLocaleDateString('en-GB', {
     day: 'numeric',
+    month: 'short',
     timeZone: 'UTC',
   });
 
@@ -955,10 +963,10 @@ test('ended temporary budgets move to History with what was saved', async () => 
   const sheet = page.getByRole('dialog', { name: 'Temporary budgets' });
   const rows = sheet.locator('li');
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText(`Shopping · ${monthDay(jakartaDay(-8))}–`);
+  await expect(rows.nth(0)).toContainText(`–${monthDay(jakartaDay(-6))}`);
   await expect(rows.nth(0)).toContainText('Rp350.000 of Rp300.000');
   await expect(rows.nth(0)).toContainText('Rp50.000 over');
-  await expect(rows.nth(1)).toContainText(`Shopping · ${monthDay(jakartaDay(-12))}–`);
+  await expect(rows.nth(1)).toContainText(`–${monthDay(jakartaDay(-11))}`);
   await expect(rows.nth(1)).toContainText('Rp0 of Rp200.000');
   await expect(rows.nth(1)).toContainText('Rp200.000 saved');
   await page.keyboard.press('Escape');
@@ -1034,7 +1042,7 @@ test('Home: total balance on All accounts, budget cards under it (v2 round 2, B1
   await tab('Money').tap();
   await pick('Main Account');
   await tab('Home').tap();
-  await expect(card).toContainText('/ Rp1.000.000');
+  await expect(card).toContainText('/ Rp1jt');
   const { budgets } = await (await api('/budgets')).json();
   const made = budgets.find((b: { envelopeId: string | null }) => b.envelopeId === `${main}:main`);
   await api(`/budgets/${made.id}`, { method: 'DELETE' });
@@ -1214,16 +1222,19 @@ test('a Paid back over two bills: divide with HP bars, people under each bill, d
     .getByRole('button', { name: /^Main Account/ });
   await main.focus();
   await main.press('Enter');
-  await expect(page.getByRole('button', { name: /^Kulkas/ })).toBeVisible();
-  await expect(page.getByText('PAID').first()).toBeVisible();
-  await expect(page.getByText(/OWES\s*Rp60\.000/)).toBeVisible();
+  // Home shows the last 7; the older bill is behind See all, which keeps the account.
+  await page.getByRole('button', { name: 'See all' }).tap();
+  const all = page.getByRole('dialog', { name: 'All activity' });
+  await expect(all.getByRole('button', { name: /^Kulkas/ })).toBeVisible();
+  await expect(all.getByText('PAID').first()).toBeVisible();
+  await expect(all.getByText(/OWES\s*Rp60\.000/)).toBeVisible();
   // You are on each bill too: your part, spent from Main Account (round 2, D).
-  await expect(page.getByText('Me · Main Account').first()).toBeVisible();
-  await expect(page.getByText(/SPENT\s*Rp50\.000/).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Tono → Main Account/ })).toHaveCount(0);
+  await expect(all.getByText('Me · Main Account').first()).toBeVisible();
+  await expect(all.getByText(/SPENT\s*Rp50\.000/).first()).toBeVisible();
+  await expect(all.getByRole('button', { name: /^Tono → Main Account/ })).toHaveCount(0);
   // Deleting Kulkas asks what happened to the money; Never received takes only its part off.
-  await page.getByRole('button', { name: 'Delete Kulkas' }).focus();
-  await page.getByRole('button', { name: 'Delete Kulkas' }).click();
+  await all.getByRole('button', { name: 'Delete Kulkas' }).focus();
+  await all.getByRole('button', { name: 'Delete Kulkas' }).click();
   const ask = page.getByRole('dialog', { name: /Delete Kulkas/ });
   await ask.getByRole('button', { name: 'NEVER RECEIVED' }).click();
   await expect(ask).toBeHidden();

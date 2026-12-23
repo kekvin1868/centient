@@ -103,10 +103,7 @@ export function DatePicker({
           ›
         </button>
       </div>
-      <div
-        className="grid grid-cols-7 text-center text-[12px] uppercase opacity-60"
-        aria-hidden="true"
-      >
+      <div className="grid grid-cols-7 text-center text-[14px] text-muted" aria-hidden="true">
         {DOW.map(d => (
           <span key={d}>{d}</span>
         ))}
@@ -129,7 +126,7 @@ export function DatePicker({
               aria-pressed={picked}
               aria-current={d === today ? 'date' : undefined}
               onClick={() => onPick(d)}
-              className={`num h-9 border ${picked ? 'border-transparent bg-miku text-on-miku' : d === today ? 'border-current' : 'border-transparent'} ${d.startsWith(month) ? '' : 'opacity-35'}`}
+              className={`num h-11 border ${picked ? 'border-transparent bg-miku text-on-miku' : d === today ? 'border-current' : 'border-transparent'} ${d.startsWith(month) ? '' : 'text-muted opacity-70'}`}
             >
               {Number(d.slice(8))}
             </button>
@@ -137,7 +134,7 @@ export function DatePicker({
         })}
       </div>
       {onClear && value && (
-        <button type="button" className="mt-2 text-[13px] underline" onClick={onClear}>
+        <button type="button" className="mt-2 text-[14px] underline" onClick={onClear}>
           Clear
         </button>
       )}

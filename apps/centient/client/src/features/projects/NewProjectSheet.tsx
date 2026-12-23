@@ -4,7 +4,7 @@
 import { Block, Button } from 'konsta/react';
 import { useState } from 'react';
 import { formatMoney } from '../../lib/format';
-import { dayWords, jakartaToday } from '../../models/dates';
+import { jakartaToday, monthDay } from '../../models/dates';
 import { bpOf, dueOf, expectedOf, payAccounts, projectQueue } from '../../models/project';
 import { AmountField } from '../../ui/AmountField';
 import { DateRow, InputRow, PickerRow } from '../../ui/Fields';
@@ -142,7 +142,7 @@ export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () 
           />
           {!error && (
             <p className="mx-4 text-[14px] text-muted">
-              → due {dayWords(dueOf(started, n), { day: 'numeric', month: 'short' })} · expect ~
+              → due {monthDay(dueOf(started, n))} · expect ~
               {formatMoney(expectedOf(amount!, bpOf(pct)), currency)}
             </p>
           )}

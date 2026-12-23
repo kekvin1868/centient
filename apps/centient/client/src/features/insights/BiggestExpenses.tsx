@@ -3,6 +3,7 @@
 import type { EntryView } from '../../../../src/repos/entries';
 import type { Command } from '../../../../src/lib/schemas';
 import { formatMoney } from '../../lib/format';
+import { monthDay } from '../../models/dates';
 import { entryRow } from '../../lib/labels';
 import { catalog } from '../../lib/state';
 
@@ -27,10 +28,7 @@ export function BiggestExpenses({
     <ol className="mx-4 border-b border-edge" data-testid="biggest-expenses">
       {rows.map(({ amount, entry }) => {
         const r = entryRow(entry, catalog.value);
-        const day = new Date(Date.parse(entry.occurred_at.slice(0, 10))).toLocaleDateString(
-          'en-US',
-          { month: 'short', day: 'numeric', timeZone: 'UTC' },
-        );
+        const day = monthDay(entry.occurred_at.slice(0, 10));
         return (
           <li key={entry.id} className="border-t border-edge">
             <button
@@ -43,7 +41,7 @@ export function BiggestExpenses({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[17px]">{r.title}</span>
-                <span className="block truncate text-[13px] text-muted">{day}</span>
+                <span className="block truncate text-[14px] text-muted">{day}</span>
               </span>
               <span className="num shrink-0 font-semibold">{formatMoney(amount, currency)}</span>
             </button>

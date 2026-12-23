@@ -4,9 +4,9 @@ import { Group, Row } from '../../ui/List';
 import { Sheet } from '../../ui/Sheet';
 
 const SPENT = [
-  ['Indomaret', 'Nov 3', 'Rp150.000'],
-  ['Indomaret', 'Nov 10', 'Rp100.000'],
-  ['Shopping (no merchant)', 'Nov 12', 'Rp800.000'],
+  ['Indomaret', '3 Nov', 'Rp150.000'],
+  ['Indomaret', '10 Nov', 'Rp100.000'],
+  ['Shopping (no merchant)', '12 Nov', 'Rp800.000'],
 ];
 const MERCHANTS = ['1. Indomaret · Rp250.000 · 2 visits'];
 const BIGGEST = ['1. Shopping · Rp800.000', '2. Indomaret · Rp150.000', '3. Indomaret · Rp100.000'];
@@ -17,20 +17,23 @@ export function ListsGuideSheet({ open, onClose }: { open: boolean; onClose: () 
       <Group>
         <Row
           title="Top merchants"
-          sub="Spending added up per shop, with how many visits. Entries without a merchant name are left out."
+          sub="Where do I keep spending? Added up per shop. Entries without a shop name are left out."
         />
         <Row
           title="Biggest expenses"
-          sub="Your largest single purchases, one row each, with or without a merchant. A split bill counts your share."
+          sub="What were my big one-off buys? One row each. A split bill counts your share."
         />
       </Group>
-      <Group label="Example: this month you spent">
+      <Group label="Example: one month">
         {SPENT.map(([what, day, amount]) => (
           <Row
             key={`spent:${day}`}
             title={what}
-            sub={day}
-            trail={<span className="num">{amount}</span>}
+            trail={
+              <span className="num">
+                {day} · {amount}
+              </span>
+            }
           />
         ))}
       </Group>
@@ -52,8 +55,7 @@ export function ListsGuideSheet({ open, onClose }: { open: boolean; onClose: () 
         </div>
       </div>
       <p className="mx-4 mb-6 text-[15px] text-muted">
-        Top merchants: where do I keep spending? Biggest expenses: what were my biggest one-off
-        buys? The Rp800.000 buy has no merchant, so it never shows under Top merchants.
+        The Rp800.000 buy has no shop name, so it only shows under Biggest expenses.
       </p>
     </Sheet>
   );

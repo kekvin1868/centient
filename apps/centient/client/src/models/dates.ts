@@ -7,5 +7,8 @@ export { readDay, type DayOrder } from '../../../src/domain/readDay';
 export const dayWords = (day: string, o: Intl.DateTimeFormatOptions) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' });
 
+/** "24 Nov". */
+export const monthDay = (day: string) => dayWords(day, { day: 'numeric', month: 'short' });
+
 /** A card bill's month (YYYY-MM) as the statement names it: "Dec". */
 export const billMonth = (m: string) => dayWords(`${m}-01`, { month: 'short' });

@@ -106,9 +106,8 @@ export function AccountForm({
       </Group>
       {card && (
         <BlockFooter inset>
-          Both days are on your statement: the day it's printed (tanggal cetak) and the day it's due
-          (jatuh tempo). Spending up to the closing day goes on that month's bill. What is still
-          unpaid on the last bill stays on it; what you spent since goes on the next one.
+          Both days are on your statement: tanggal cetak (it closes) and jatuh tempo (pay by).
+          Spending after the closing day goes on the next bill.
         </BlockFooter>
       )}
       <Block className="flex flex-col items-start gap-3 !mt-0">

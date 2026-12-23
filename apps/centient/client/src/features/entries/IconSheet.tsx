@@ -79,7 +79,7 @@ export function IconSheet({ entry, onClose }: { entry: Entry | null; onClose: ()
           {icon || category}
         </span>
         <label className="min-w-0 flex-1">
-          <span className="block text-[13px] font-semibold text-muted">
+          <span className="block text-[14px] font-semibold text-muted">
             Type or pick an emoji (tap 😊 on your keyboard)
           </span>
           <input
@@ -102,7 +102,7 @@ export function IconSheet({ entry, onClose }: { entry: Entry | null; onClose: ()
             aria-label={p}
             aria-pressed={icon === p}
             onClick={() => setIcon(p)}
-            className={`grid aspect-square place-items-center rounded-2xl text-[24px] active:opacity-70 ${icon === p ? 'bg-miku' : 'bg-raised'}`}
+            className={`hit grid aspect-square place-items-center rounded-2xl text-[24px] active:opacity-70 ${icon === p ? 'bg-miku' : 'bg-raised'}`}
           >
             {p}
           </button>

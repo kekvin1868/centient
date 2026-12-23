@@ -1,5 +1,6 @@
-// Home's reminder: bills due within a week (or late) and card bills not paid off yet, one line each; tap to
-// go to the Bills tab. A card bill is an old scroll that ages with the bills left unpaid (BillScroll).
+// Home's reminder: bills due within a week (or late) and card bills not paid off yet, one line each, late ones
+// with a pink edge; tap to go to the Bills tab. A card bill is an old scroll that ages with the bills left unpaid
+// (BillScroll).
 import { formatMoney } from '../../lib/format';
 import { catalog, nameOf } from '../../lib/state';
 import { comingUp, dueWords, type Upcoming } from '../../models/recurring';
@@ -59,12 +60,13 @@ export function ComingUp({ onOpen }: { onOpen: () => void }) {
             key={u.key}
             type="button"
             onClick={onOpen}
-            className={`panel flex items-center gap-3 rounded-2xl px-3.5 py-3 text-left active:opacity-80 ${late ? 'bg-pink text-white' : 'bg-white dark:bg-raised'}`}
+            className={`panel flex items-center gap-3 rounded-2xl bg-white px-3.5 py-3 text-left active:opacity-80 dark:bg-raised ${late ? '!border-l-[6px] !border-l-pink' : ''}`}
           >
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] font-bold">{title}</span>
-              <span className={`block text-[13px] ${late ? '' : 'text-muted'}`}>
-                {dueWords(u.due, data.today)} · {from}
+              <span className="block text-[14px] leading-snug text-muted">
+                <span className={late ? 'text-negative' : ''}>{dueWords(u.due, data.today)}</span> ·{' '}
+                <span className="inline-block">{from}</span>
               </span>
             </span>
             <span className="num shrink-0 text-[16px] font-extrabold">{amount}</span>
@@ -75,9 +77,9 @@ export function ComingUp({ onOpen }: { onOpen: () => void }) {
         <button
           type="button"
           onClick={onOpen}
-          className="text-left text-[13px] text-muted underline"
+          className="min-h-11 text-left text-[15px] text-primary active:opacity-60"
         >
-          {due.length - SHOWN} more coming up
+          {due.length - SHOWN} more bill{due.length - SHOWN === 1 ? '' : 's'} ›
         </button>
       )}
     </section>

@@ -4,7 +4,7 @@ import { Block, BlockFooter, Button } from 'konsta/react';
 import { useState } from 'react';
 import { isCard } from '../../../../src/domain/recurring';
 import type { Account } from '../../../../src/repos/accounts';
-import { formatMoney } from '../../lib/format';
+import { dateText, formatMoney } from '../../lib/format';
 import { categoryEmoji } from '../../lib/labels';
 import { active, catalog } from '../../lib/state';
 import { AmountField } from '../../ui/AmountField';
@@ -54,8 +54,8 @@ export function UpdateBalanceSheet({
         </div>
         <BigMoney minor={sign * account.balance} currency={cur} max={48} className="my-3" />
         {account.reconciled_at && (
-          <div className="text-[13px] text-muted">
-            Last checked {account.reconciled_at.slice(0, 10)}
+          <div className="text-[14px] text-muted">
+            Last checked {dateText(account.reconciled_at.slice(0, 10))}
           </div>
         )}
       </div>

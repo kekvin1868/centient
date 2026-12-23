@@ -50,12 +50,13 @@ const KIND: Record<string, string> = {
   IOU: 'IOU',
   ALL: 'Joker',
 };
-const W = 112,
-  H = 160,
+const W = 124,
+  H = 176,
   LIFT = 20;
-// Gap next to the middle card (most of a card, so it stays clear) and between the others (they overlap).
-const NEAR = W * 0.84,
-  FAR = W * 0.46;
+// Gap next to the middle card (most of a card, so its name stays clear) and between the others (they overlap).
+// NEAR keeps the neighbour's whole name inside a 390px phone's frame.
+const NEAR = W * 0.7,
+  FAR = W * 0.5;
 const spring = { type: 'spring', stiffness: 260, damping: 30 } as const;
 
 /** Where a card sits when it is `d` cards from the middle (d may be fractional while turning). */
@@ -120,7 +121,7 @@ export function AccountHand({
       role="group"
       aria-label={label}
       onKeyDown={keys}
-      className="relative mx-4 overflow-hidden rounded-[22px] border border-edge bg-raised/60 select-none"
+      className="bigger relative mx-4 overflow-hidden rounded-[22px] border border-edge bg-raised/60 select-none"
       style={{ height: H + 72, touchAction: 'pan-y' }}
       {...guard}
       onPanStart={() => {
@@ -232,7 +233,7 @@ function Card({
   return (
     <div
       className="size-full"
-      style={{ animation: `deal 520ms cubic-bezier(.2,.9,.3,1.2) ${Math.min(i, 8) * 60}ms both` }}
+      style={{ animation: `deal 320ms cubic-bezier(.2,.9,.3,1.2) ${Math.min(i, 4) * 35}ms both` }}
     >
       <div className="bob size-full" style={{ animationDelay: `${i * -0.7}s` }}>
         <button
@@ -247,11 +248,11 @@ function Card({
             [transform:perspective(520px)_rotateX(var(--rx,0deg))_rotateY(var(--ry,0deg))] transition-[transform,box-shadow,border-color] duration-150
             ${on ? '!border-[var(--miku)] shadow-[0_6px_0_color-mix(in_oklab,var(--miku)_55%,transparent)]' : 'shadow-[-4px_4px_12px_rgb(0_0_0/0.10)]'}`}
         >
-          <span className="halftone relative flex h-7 w-full shrink-0 items-center justify-between border-b border-edge bg-[var(--rarity)] px-2 text-[10px] font-bold uppercase tracking-wider text-[#0b0f0f]">
+          <span className="halftone relative flex h-8 w-full shrink-0 items-center justify-between border-b border-edge bg-[var(--rarity)] px-2 text-[12px] font-bold uppercase tracking-wider text-[#0b0f0f]">
             <span className="relative truncate">{KIND[c.kind] ?? c.kind}</span>
-            <I className="relative shrink-0" size={14} weight="bold" aria-hidden="true" />
+            <I className="relative shrink-0" size={17} weight="bold" aria-hidden="true" />
           </span>
-          <span className="line-clamp-2 break-words px-2.5 pt-2 text-[17px] font-extrabold leading-[1.1] tracking-[-0.02em]">
+          <span className="line-clamp-2 break-words px-2.5 pt-2 text-[17px] font-extrabold leading-[1.1]">
             {c.name}
           </span>
           {c.stickers?.length ? (
@@ -261,19 +262,19 @@ function Card({
           ) : null}
           {money && (
             <span
-              className={`num truncate px-2.5 pt-1 text-[13px] font-bold ${c.balance! < 0 || c.over ? 'text-negative' : 'text-muted'}`}
+              className={`num truncate px-2.5 pt-1 text-[14px] font-bold ${c.balance! < 0 || c.over ? 'text-negative' : 'text-muted'}`}
             >
               {shortMoney(c.balance!, c.currency)}
             </span>
           )}
           <span className="mt-auto px-2.5 pb-2.5">
             {c.over ? (
-              <span className="block truncate text-[11px] font-semibold text-negative">
+              <span className="block truncate text-[12px] font-semibold text-negative">
                 Over {shortMoney(c.over, c.currency)}
               </span>
             ) : (
               c.note && (
-                <span className="block truncate text-[11px] font-semibold text-muted">
+                <span className="block truncate text-[12px] font-semibold text-muted">
                   {c.note}
                 </span>
               )

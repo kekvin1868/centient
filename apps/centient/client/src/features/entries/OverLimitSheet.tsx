@@ -55,7 +55,6 @@ export function OverLimitSheet({
       fixed
       open
       place="mid"
-      fx="glitch"
       label="Over the limit"
       title="OVER THE LIMIT"
       onClose={onBack}
@@ -70,7 +69,7 @@ export function OverLimitSheet({
               {money(step === 'limit' ? newLeft : short.left)}
             </dd>
             <dt>Short by</dt>
-            <dd className="text-right font-bold text-[#c2185b]">
+            <dd className="text-right font-bold text-negative">
               {money(Math.max(0, short.spend - (step === 'limit' ? newLeft : short.left)))}
             </dd>
           </dl>
@@ -149,7 +148,7 @@ export function OverLimitSheet({
                   <span className="min-w-0 truncate">{a.name}</span>
                   <span className="num flex shrink-0 flex-col items-end whitespace-nowrap">
                     <span>{money(left)} left</span>
-                    {!covers && <span className="text-[13px]">Not enough</span>}
+                    {!covers && <span className="text-[14px]">Not enough</span>}
                   </span>
                 </button>
               ))}

@@ -38,9 +38,9 @@ function Box({
   }[tone];
   return (
     <section className={`mx-4 flex flex-col gap-2 rounded-md border-2 p-3 ${look}`}>
-      <h3 className="flex items-center gap-2 text-[13px] tracking-wide">
+      <h3 className="flex items-center gap-2 text-[14px] tracking-wide">
         {title}
-        {tag && <span className="bg-on-violet px-1.5 text-[11px] text-violet">{tag}</span>}
+        {tag && <span className="bg-on-violet px-1.5 text-[12px] text-violet">{tag}</span>}
       </h3>
       {children}
     </section>
@@ -182,7 +182,7 @@ export function PaidSheet({
                     role="radio"
                     aria-checked={topPick === c.key}
                     onClick={() => setTopPick(c.key)}
-                    className={`rounded-sm border border-on-violet px-2 py-1 text-[13px] ${topPick === c.key ? 'bg-on-violet text-violet' : ''}`}
+                    className={`rounded-sm border border-on-violet px-2 py-1 text-[14px] ${topPick === c.key ? 'bg-on-violet text-violet' : ''}`}
                   >
                     {c.label}
                   </button>

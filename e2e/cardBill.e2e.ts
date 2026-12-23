@@ -6,6 +6,7 @@
 // spending today is on the bill that just closed) or yesterday (today's is on the next one). Skips the first run
 // through the API and resets at the end, so the next file starts fresh.
 import { expect, test, type Page } from '@playwright/test';
+import { sent } from './sent';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -31,7 +32,10 @@ const send = async (method: 'post' | 'delete', path: string, data?: unknown) => 
   expect(r.ok(), `${method} ${path}: ${await r.text()}`).toBe(true);
   return r.json();
 };
-const get = async (path: string) => (await page.request.get(`/api${path}`)).json();
+const get = async (path: string) => {
+  await sent(page);
+  return (await page.request.get(`/api${path}`)).json();
+};
 const balance = async (id: string) =>
   ((await get('/balances')).accounts as { id: string; balance: number }[]).find(a => a.id === id)!
     .balance;

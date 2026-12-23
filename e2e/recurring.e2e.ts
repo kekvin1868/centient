@@ -56,7 +56,8 @@ test('add a bill on the Bills tab: totals, the month, the calendar mark and the 
   await expect(subs.getByText('Rp1.440.000 a year')).toBeVisible();
   const month = subs.getByRole('region', { name: /^Bills in / });
   await expect(month).toContainText('0/1 PAID');
-  await expect(month).toContainText('Rp120.000 total');
+  await expect(month).toContainText('left to pay this month');
+  await expect(month).not.toContainText('of Rp120.000'); // nothing paid: the total is the big number, said once
   await expect(
     subs.getByRole('list', { name: 'Next 7 days' }).getByRole('button', { name: /^Netflix/ }),
   ).toContainText(/\w{3} \d+ \w{3} · today/);
@@ -222,7 +223,6 @@ test("a card's bill sits on the Bills page, tagged, its plan inside it; the card
   const cardRow = bills.getByRole('listitem').filter({ hasText: 'BCA Card bill' });
   await expect(cardRow).toContainText('CARD');
   await expect(cardRow).toContainText('Rp700.000');
-  await expect(cardRow).toContainText('not in the bar');
   await expect(bills.getByRole('listitem').filter({ hasText: 'Phone' })).toHaveCount(0);
   await expect(bills.getByText('card bill', { exact: true })).toBeVisible();
 

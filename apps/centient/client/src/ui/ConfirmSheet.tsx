@@ -33,7 +33,6 @@ export function ConfirmSheet({
       fixed
       open={open}
       place="mid"
-      fx="glitch"
       label={message}
       title="CONFIRM"
       onClose={() => {

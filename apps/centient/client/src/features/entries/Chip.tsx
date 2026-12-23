@@ -26,7 +26,7 @@ const STATUS: Record<ChipState, string> = {
 const STATUS_COLORS: Record<ChipState, { fillBgIos: string; fillTextIos: string }> = {
   ready: { fillBgIos: 'bg-miku', fillTextIos: 'text-on-miku' },
   ask: { fillBgIos: 'bg-[#ff8cc6]', fillTextIos: 'text-[#0b0f0f]' },
-  incomplete: { fillBgIos: 'bg-raised-2', fillTextIos: 'text-muted' },
+  incomplete: { fillBgIos: 'bg-raised-2', fillTextIos: 'text-ink' },
 };
 
 export function Chip({
@@ -60,10 +60,8 @@ export function Chip({
           {emoji}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[17px] font-bold leading-tight tracking-[-0.01em]">
-            {title}
-          </span>
-          {sub && <span className="block truncate text-sm text-muted">{sub}</span>}
+          <span className="block truncate text-[17px] font-bold leading-tight">{title}</span>
+          {sub && <span className="line-clamp-2 text-sm leading-snug text-muted">{sub}</span>}
           {plan}
         </span>
         <span className="flex flex-col items-end gap-1">
@@ -71,13 +69,13 @@ export function Chip({
             <span className="num text-[16px] font-extrabold tracking-[-0.02em]">{amount}</span>
           )}
           <KChip
-            className="!m-0 !h-6 !rounded-md !border-2 !border-edge !text-[10px] font-bold uppercase tracking-wider"
+            className="!m-0 !h-6 !rounded-md !border-2 !border-edge !text-[12px] font-bold uppercase tracking-wider"
             colors={STATUS_COLORS[state]}
           >
             {STATUS[state]}
           </KChip>
           {hint && (
-            <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
+            <span className="text-[12px] font-bold uppercase tracking-wider text-primary">
               {hint}
             </span>
           )}

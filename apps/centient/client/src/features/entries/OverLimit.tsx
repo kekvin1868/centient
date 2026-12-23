@@ -39,7 +39,7 @@ export type Short = NonNullable<ReturnType<typeof shortOf>>;
 /** The live line under PAID WITH. */
 export function OverLimitLine({ short }: { short: Short }) {
   return (
-    <p className="pb-1 text-[13px] font-bold text-[#c2185b]" role="status">
+    <p className="pb-1 text-[14px] font-bold text-[var(--paper-bad)]" role="status">
       Only {formatMoney(short.left, short.currency)} left on this card
     </p>
   );

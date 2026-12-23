@@ -137,7 +137,7 @@ test('paying part of the bill shows it paid and leaves the rest; Home shows mone
   await expect(row('Left to pay, Rp500.000')).toBeVisible();
   const minimum = billBox().getByRole('status', { name: 'Minimum paid' });
   await expect(minimum).toContainText(/Rp500\.000 carries to the \w{3} bill/);
-  await expect(minimum).toContainText('the bank will likely charge interest');
+  await expect(minimum).toContainText('expect interest on what carries over');
   const bill = await app.bill(card.id);
   expect(bill).toMatchObject({ left: 500_000, spentSince: 150_000 });
 

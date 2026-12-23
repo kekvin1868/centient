@@ -30,7 +30,7 @@ import {
   statementGap,
   statementOf,
 } from '../../models/recurring';
-import { dayWords } from '../../models/dates';
+import { monthDay } from '../../models/dates';
 import { outboxItems } from '../../models/outbox';
 import { blankForm, toCommand, type LogItem } from '../entries/form';
 import { LogSheet } from '../entries/LogSheet';
@@ -61,9 +61,12 @@ const STAMP = {
   due: { word: 'DUE', tone: 'ink' },
 } as const;
 /** Stamp ink on the paper (the paper is light in both themes). */
-const STAMP_INK = { ok: '#1d7a44', warn: '#9a6400', bad: '#c2185b', ink: '#22262a' } as const;
-
-const short = (day: string) => dayWords(day, { day: 'numeric', month: 'short' });
+const STAMP_INK = {
+  ok: 'var(--paper-ok)',
+  warn: '#855600',
+  bad: 'var(--paper-bad)',
+  ink: 'var(--paper-ink)',
+} as const;
 
 /** A note under the receipt: a tag, a line in bold, then what it means. */
 function Callout({
@@ -144,7 +147,7 @@ export function CardStatement({ account }: { account: Account }) {
   return (
     <section className="mt-5" aria-label="Card bill">
       <div className="mb-2 flex">
-        <h3 className="section-title text-[17px] tracking-[-0.02em]">Card bill</h3>
+        <h3 className="section-title text-[17px] tracking-[0.02em]">Card bill</h3>
       </div>
       {!setUp ? (
         <>
@@ -183,8 +186,8 @@ export function CardStatement({ account }: { account: Account }) {
                 </span>
                 <p className="bill-receipt-name">{account.name}</p>
                 <p className="bill-receipt-sub">
-                  Closed {short(card.cutOff)}
-                  {card.dueOn && ` · pay by ${short(card.dueOn)}`}
+                  Closed {monthDay(card.cutOff)}
+                  {card.dueOn && ` · pay by ${monthDay(card.dueOn)}`}
                 </p>
                 <ul className="mt-3" aria-label="Bill lines">
                   {billLines(card).map(l => {
@@ -197,14 +200,16 @@ export function CardStatement({ account }: { account: Account }) {
                     const body = (
                       <>
                         <Tag tone={tone}>{word}</Tag>
-                        <span className="min-w-0 flex-1 truncate">{l.detail}</span>
+                        <span className="min-w-0 flex-auto break-words">{l.detail}</span>
                         {l.paid && <Tag tone="ok">✓ paid</Tag>}
-                        <span className="num shrink-0 font-bold">{money(l.amount)}</span>
-                        {open && (
-                          <span aria-hidden="true" className="-ml-1 text-[var(--paper-faint)]">
-                            ›
-                          </span>
-                        )}
+                        <span className="num ml-auto shrink-0 font-bold">
+                          {money(l.amount)}
+                          {open && (
+                            <span aria-hidden="true" className="ml-1 text-[var(--paper-faint)]">
+                              ›
+                            </span>
+                          )}
+                        </span>
                       </>
                     );
                     return (
@@ -235,9 +240,9 @@ export function CardStatement({ account }: { account: Account }) {
                   {card.paidSince > 0 && (
                     <li
                       className="bill-receipt-paid"
-                      aria-label={`Paid since ${short(card.cutOff)}, −${money(card.paidSince)}`}
+                      aria-label={`Paid since ${monthDay(card.cutOff)}, −${money(card.paidSince)}`}
                     >
-                      <span>Paid since {short(card.cutOff)}</span>
+                      <span>Paid since {monthDay(card.cutOff)}</span>
                       <span className="num">−{money(card.paidSince)}</span>
                     </li>
                   )}
@@ -257,7 +262,7 @@ export function CardStatement({ account }: { account: Account }) {
                         className="bill-receipt-row"
                         aria-label={`Bank statement, ${money(statement.total)}, ${gap === 0 ? 'match ✓' : gap! > 0 ? `${money(gap!)} missing` : `${money(-gap!)} over`}`}
                       >
-                        <span className="min-w-0 flex-1">Bank statement</span>
+                        <span className="flex-auto">Bank statement</span>
                         <span className="num shrink-0 font-bold">{money(statement.total)}</span>
                         <Tag tone={gap === 0 ? 'ok' : 'pink'}>
                           {gap === 0
@@ -272,7 +277,7 @@ export function CardStatement({ account }: { account: Account }) {
                           className="bill-receipt-row"
                           aria-label={`Minimum payment, ${money(statement.minimum)}`}
                         >
-                          <span className="min-w-0 flex-1">Minimum payment</span>
+                          <span className="flex-auto">Minimum payment</span>
                           <span className="num shrink-0 font-bold">{money(statement.minimum)}</span>
                         </li>
                       )}
@@ -295,9 +300,8 @@ export function CardStatement({ account }: { account: Account }) {
                   title={`+${money(extra)} paid extra`}
                   label="Paid extra"
                 >
-                  You paid more than this bill, so it counts toward your {nextBillName(card)} bill.
-                  This happens when a line is removed after you paid it, like an interest the bank
-                  waived. Nothing to do.
+                  You paid more than this bill. The extra counts toward your {nextBillName(card)}{' '}
+                  bill. Nothing to do.
                 </Callout>
               )}
               {min?.kind === 'minimum' && (
@@ -306,7 +310,7 @@ export function CardStatement({ account }: { account: Account }) {
                   title={`${money(min.carries)} carries to the ${nextBillName(card)} bill`}
                   label="Minimum paid"
                 >
-                  Minimum paid ✓ · the bank will likely charge interest on what carries over.
+                  Minimum paid ✓ · expect interest on what carries over.
                 </Callout>
               )}
               {min?.kind === 'below' && (
@@ -349,8 +353,8 @@ export function CardStatement({ account }: { account: Account }) {
                   title={`The app has ${money(-gap)} more than the statement`}
                   label="Statement gap"
                 >
-                  Check the lines on the bill: a wrong amount, a refund not logged yet, or a spend
-                  the bank puts on the next bill.
+                  Check the bill for a wrong amount, a missing refund, or a spend that belongs on
+                  the next bill.
                 </Callout>
               )}
               {card.spentSince > 0 && (

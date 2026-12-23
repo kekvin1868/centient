@@ -29,7 +29,7 @@ export function PlanCard({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[16px] font-bold">{p.name}</span>
         <span
-          className={`block truncate text-[13px] ${p.next?.overdue ? 'font-semibold text-negative' : 'text-muted'}`}
+          className={`block text-[14px] leading-snug ${p.next?.overdue ? 'font-semibold text-negative' : 'text-muted'}`}
         >
           {p.next
             ? `${formatMoney(p.amountPerInstallment, currency)} a month · installment ${p.next.no} of ${p.installments} on the ${billMonth(p.next.bill)} bill${p.next.overdue ? ', unpaid' : ''}`

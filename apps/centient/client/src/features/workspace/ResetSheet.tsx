@@ -29,9 +29,9 @@ export function ResetSheet({ open, onClose }: { open: boolean; onClose: () => vo
   };
   return (
     <Sheet open={open} onClose={onClose} title="Reset Centient">
-      <p className="mx-4 my-4 text-muted">
-        This removes your accounts, entries, Pockets, categories and budgets from the app, and you
-        start again from the first screen. A copy stays on the server, marked as deleted.
+      <p className="mx-4 my-4">
+        Clears your accounts, entries, pockets, categories and budgets. You start again from the
+        first screen. Centient keeps a copy, marked as deleted.
       </p>
       <Group>
         <ToggleRow label="Download a backup first" checked={backup} onChange={setBackup} />

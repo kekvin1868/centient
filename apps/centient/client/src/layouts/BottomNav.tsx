@@ -6,7 +6,7 @@ import { buzz } from '../lib/motion';
 
 export type Screen = 'home' | 'money' | 'bills' | 'projects' | 'menu';
 
-const TABS: { screen: Screen; label: string; icon: Icon }[] = [
+export const TABS: { screen: Screen; label: string; icon: Icon }[] = [
   { screen: 'home', label: 'Home', icon: House },
   { screen: 'money', label: 'Money', icon: Wallet },
   { screen: 'bills', label: 'Bills', icon: CalendarDots },
@@ -39,7 +39,7 @@ export function BottomNav({ current, onGo }: { current: Screen; onGo: (s: Screen
                 className={`absolute inset-0 -skew-x-12 rounded-lg bg-miku transition-all duration-300 ease-[cubic-bezier(.34,1.56,.64,1)] ${on ? 'scale-100 opacity-100' : 'scale-75 opacity-0'}`}
               />
               <I className="relative" size={24} weight={on ? 'fill' : 'bold'} aria-hidden="true" />
-              <span className="relative text-[12px] font-semibold leading-none">{label}</span>
+              <span className="relative text-[15px] font-semibold leading-none">{label}</span>
             </button>
           );
         })}

@@ -91,7 +91,7 @@ function MathKeys({ input }: { input: RefObject<HTMLInputElement | null> }) {
             e.preventDefault();
             type(k);
           }}
-          className="panel grid h-10 flex-1 place-items-center rounded-[3px] bg-raised text-[18px] font-bold text-ink active:opacity-70"
+          className="panel grid h-11 flex-1 place-items-center rounded-[3px] bg-raised text-[18px] font-bold text-ink active:opacity-70"
         >
           {k}
         </button>

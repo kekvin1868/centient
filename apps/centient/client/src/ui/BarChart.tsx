@@ -67,7 +67,7 @@ export function BarChart({
           ),
         )}
       </div>
-      <div className="mt-1 flex gap-[2px] text-[11px] text-muted" aria-hidden="true">
+      <div className="mt-1 flex gap-[2px] text-[12px] text-muted" aria-hidden="true">
         {bars.map(b => (
           <span
             key={b.key}

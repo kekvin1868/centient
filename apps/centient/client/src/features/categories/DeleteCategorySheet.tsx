@@ -35,9 +35,7 @@ export function DeleteCategorySheet({
   };
   return (
     <Sheet open onClose={onClose} title={`Delete ${category.name}`}>
-      <Group
-        foot={`Everything in ${category.name} (entries, its budget, quick-add words) moves there. ${category.name} is gone from your lists; a reset brings the starting categories back.`}
-      >
+      <Group foot="Its budget and quick-add words move there too.">
         <PickerRow
           label="Move its entries to"
           value={moveTo}

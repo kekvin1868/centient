@@ -1,7 +1,6 @@
 // Money: the total, accounts as cards (one is always picked: Home's account, else the first everyday one; picking
 // here picks it on Home too), its free balance, actions, pockets, card bill and installments, then budgets.
 import { useQuery } from '@tanstack/react-query';
-import { BlockTitle } from 'konsta/react';
 import { useEffect, useState } from 'react';
 import { AccountHand } from '../features/accounts/AccountHand';
 import { PickedAccount } from '../features/accounts/PickedAccount';
@@ -21,6 +20,7 @@ import { stickersOf } from '../lib/nameSticker';
 import { catalog, moneyPick, selectedAccount } from '../lib/state';
 import { useBalances } from '../models/useWaiting';
 import type { PayMode } from '../models/payback';
+import { GroupTitle } from '../ui/List';
 
 export function Money({ onShowAccount }: { onShowAccount: () => void }) {
   const { data: bal } = useBalances();
@@ -30,7 +30,7 @@ export function Money({ onShowAccount }: { onShowAccount: () => void }) {
   }, []);
   const prices = usePrices();
   const [pay, setPay] = useState<{ tabId: string; mode: PayMode } | null>(null);
-  if (!bal) return <Page title="Money" />;
+  if (!bal) return <Page title="Money" big />;
   // A person's tab at exactly 0 is settled: no card. Their next bill brings it back.
   // Projects live on their own tab.
   const held = bal.accounts.filter(
@@ -46,14 +46,9 @@ export function Money({ onShowAccount }: { onShowAccount: () => void }) {
   };
 
   return (
-    <Page title="Money">
+    <Page title="Money" big>
       <TotalBalance accounts={bal.accounts} />
-      <BlockTitle
-        medium
-        className="!pl-4 !text-[22px] !font-extrabold !leading-none !tracking-[-0.03em]"
-      >
-        Accounts
-      </BlockTitle>
+      <GroupTitle>Accounts</GroupTitle>
       <AccountHand
         selected={a?.id ?? null}
         onPick={pick}

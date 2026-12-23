@@ -31,7 +31,7 @@ export function SavingsBars({ budgets, currency }: { budgets: SavingsBudget[]; c
             >
               <span className="flex items-baseline justify-between gap-3 text-[15px]">
                 <span className="min-w-0 truncate">{b.name}</span>
-                <span className={`num shrink-0 text-[13px] ${tone(last.saved)}`}>
+                <span className={`num shrink-0 text-[14px] ${tone(last.saved)}`}>
                   last: {signed(last.saved, currency)}
                 </span>
               </span>
@@ -57,7 +57,7 @@ export function SavingsBars({ budgets, currency }: { budgets: SavingsBudget[]; c
                 ))}
               </span>
               <span
-                className="mt-1 grid grid-cols-6 gap-1 text-center text-[11px] text-muted"
+                className="mt-1 grid grid-cols-6 gap-1 text-center text-[12px] text-muted"
                 aria-hidden="true"
               >
                 {b.cycles.map(c => (
@@ -66,7 +66,7 @@ export function SavingsBars({ budgets, currency }: { budgets: SavingsBudget[]; c
               </span>
             </button>
             {shown && (
-              <table className="num mb-3 w-full text-[13px]">
+              <table className="num mb-3 w-full text-[14px]">
                 <thead>
                   <tr className="text-muted">
                     <th className="text-left font-normal">Cycle</th>

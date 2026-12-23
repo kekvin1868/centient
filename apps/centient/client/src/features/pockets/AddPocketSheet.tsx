@@ -72,7 +72,7 @@ export function AddPocketSheet({
       title={account ? `New pocket in ${account.name}` : 'Add pocket'}
     >
       <Segmented label="Kind" value={kind} onChange={setKind} options={KINDS} />
-      <Group foot="It starts empty; move money into it from the account's balance whenever you like.">
+      <Group foot="It starts empty. Move money in from the account's balance any time.">
         {!account && (
           <PickerRow
             label="Inside"

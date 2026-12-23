@@ -81,7 +81,7 @@ export function PlanSheet({
             aria-label="Next installment"
           >
             <div className="flex items-baseline gap-3">
-              <span className="text-[13px] font-bold tracking-[0.08em] text-muted">NEXT</span>
+              <span className="text-[14px] font-bold tracking-[0.08em] text-muted">NEXT</span>
               <span className="flex-1 text-[19px] font-extrabold">
                 {billMonth(plan.next.bill).toUpperCase()} bill
               </span>
@@ -93,7 +93,7 @@ export function PlanSheet({
               <span>Not on this bill?</span>
               <button
                 type="button"
-                className="keycap keycap-quiet !rounded-[3px] !text-[12px]"
+                className="keycap keycap-quiet !rounded-[3px] !text-[14px]"
                 aria-label="Move to next bill"
                 onClick={askMove}
               >
@@ -117,7 +117,7 @@ export function PlanSheet({
                       Installment {s.no} of {plan.installments} · {billMonth(s.bill)} bill
                     </span>
                     <span
-                      className={`text-[13px] font-semibold ${overdue ? 'text-negative' : 'text-muted'}`}
+                      className={`text-[14px] font-semibold ${overdue ? 'text-negative' : 'text-muted'}`}
                     >
                       {s.left === 0
                         ? 'Paid'
@@ -125,7 +125,7 @@ export function PlanSheet({
                     </span>
                   </div>
                   {!shared && (
-                    <span className="text-[13px] text-muted num">
+                    <span className="text-[14px] text-muted num">
                       {formatMoney(plan.amountPerInstallment, cur)}
                     </span>
                   )}
@@ -228,22 +228,22 @@ function ShareRow({
     <div className="border-t border-edge py-2 first-of-type:border-t-0" data-party={who.name}>
       <div className="flex items-center gap-2.5">
         <span
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-raised-2 text-[13px] font-bold"
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-raised-2 text-[14px] font-bold"
           aria-hidden="true"
         >
           {who.name.slice(0, 1)}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-semibold">{who.name}</span>
-          <span className="block text-[13px] text-muted num">{formatMoney(x.amount, cur)}</span>
+          <span className="block text-[14px] text-muted num">{formatMoney(x.amount, cur)}</span>
         </span>
         {who.seq === 0 ? (
-          <span className="text-[13px] font-semibold text-muted">
+          <span className="text-[14px] font-semibold text-muted">
             {sliceLeft === 0 ? 'Paid' : 'On the card bill'}
           </span>
         ) : x.paid ? (
           <>
-            <span className="flex items-center gap-1 text-[13px] font-bold text-primary">
+            <span className="flex items-center gap-1 text-[14px] font-bold text-primary">
               <CheckCircle size={18} weight="fill" aria-hidden="true" />
               Paid
             </span>
@@ -272,7 +272,7 @@ function ShareRow({
       {x.paid && (
         <div className="mt-1.5 pl-[42px]">
           {x.paid.proof ? (
-            <span className="flex items-center gap-1.5 text-[13px]">
+            <span className="flex items-center gap-1.5 text-[14px]">
               <Paperclip size={14} weight="bold" aria-hidden="true" />
               <a
                 className="min-w-0 truncate font-semibold text-primary underline-offset-2 hover:underline"
@@ -292,7 +292,7 @@ function ShareRow({
               </button>
             </span>
           ) : (
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold text-primary active:opacity-70">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[14px] font-semibold text-primary active:opacity-70">
               <Paperclip size={14} weight="bold" aria-hidden="true" />
               Attach proof (optional)
               <input

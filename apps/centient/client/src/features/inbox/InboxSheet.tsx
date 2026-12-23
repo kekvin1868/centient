@@ -49,7 +49,7 @@ export function InboxSheet({
               <p className="text-[15px]">
                 {data.waiting
                   ? `${data.waiting} waiting for your OK${data.capped ? `, the oldest ${data.items.length} shown` : ''}. Nothing is saved until you add it.`
-                  : 'Nothing is waiting. Payments you import or photograph land here first, so you can check them.'}
+                  : 'Nothing is waiting. Imports and photos land here first, for you to check.'}
               </p>
               {data.addable > 0 && (
                 <Button large rounded className="mt-3" onClick={addAll}>

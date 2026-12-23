@@ -6,7 +6,7 @@ import { BigMoney } from '../../ui/BigMoney';
 import { HpBar } from '../../ui/HpBar';
 import { dayWords } from '../../models/dates';
 
-const chip = 'border border-edge px-1.5 text-[12px]';
+const chip = 'border border-edge px-1.5 text-[14px]';
 
 export function MonthHero({
   run,
@@ -24,7 +24,7 @@ export function MonthHero({
       aria-label={`Bills in ${month}`}
       className="panel mx-4 mt-3 flex flex-col gap-1.5 bg-white p-3 dark:bg-raised"
     >
-      <p className="flex items-center justify-between text-[12px] tracking-[0.08em]">
+      <p className="flex items-center justify-between text-[14px] tracking-[0.08em]">
         <span className="uppercase">
           <span aria-hidden="true" className="text-pink">
             ◆{' '}
@@ -36,15 +36,22 @@ export function MonthHero({
         </span>
       </p>
       <BigMoney minor={run.left} currency={run.currency} max={34} inset={58} />
-      <p className="text-[13px] text-muted">left to pay this month</p>
+      <p className="text-[14px] text-muted">left to pay this month</p>
       <HpBar size="big" value={run.left} max={run.total} />
       <p className="flex flex-wrap gap-1.5">
         {run.late > 0 && (
           <span className={`${chip} bill-late border-pink text-negative`}>{run.late} LATE</span>
         )}
-        <span className={`${chip} num`}>{formatMoney(run.total, run.currency)} total</span>
+        {/* Nothing paid yet: the total is the big number above, said once. */}
+        {run.left !== run.total && (
+          <span className={`${chip} num`}>of {formatMoney(run.total, run.currency)}</span>
+        )}
         {run.unknown > 0 && <span className={`${chip} text-muted`}>+{run.unknown} that vary</span>}
-        {outside > 0 && <span className={`${chip} text-muted`}>+{outside} outside the bar</span>}
+        {outside > 0 && (
+          <span className={`${chip} text-muted`}>
+            +{outside} card bill{outside === 1 ? '' : 's'}
+          </span>
+        )}
       </p>
     </section>
   );

@@ -242,7 +242,7 @@ function EntryRow({
               if (!dragged.current) onIcon();
             }}
             aria-label={`Change the icon for ${r.title}`}
-            className="grid size-10 shrink-0 place-items-center rounded-full bg-raised-2 text-[19px] active:opacity-70"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-raised-2 text-[19px] active:opacity-70"
           >
             <span aria-hidden="true">{r.emoji}</span>
           </button>
@@ -256,8 +256,10 @@ function EntryRow({
             }}
           >
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[17px]">{r.title}</span>
-              {r.sub && <span className="block truncate text-[15px] text-muted">{r.sub}</span>}
+              <span className="line-clamp-2 break-words text-[17px] leading-snug">{r.title}</span>
+              {r.sub && (
+                <span className="line-clamp-2 text-[15px] leading-snug text-muted">{r.sub}</span>
+              )}
               {returned && (
                 <span className="mt-1 block">
                   <KeyChip state="RETURNED" />
@@ -271,13 +273,13 @@ function EntryRow({
                 {amount}
               </span>
               {p && (
-                <span className="num block text-[13px] text-muted">
+                <span className="num block text-[14px] text-muted">
                   {formatMoney(p.balanceAfter, p.currency)}
                 </span>
               )}
               {e.waiting && WAIT_WORD[e.waiting.state] && (
                 <span
-                  className="wait-word flex items-center justify-end gap-1 text-[13px] font-bold"
+                  className="wait-word flex items-center justify-end gap-1 text-[14px] font-bold"
                   role="status"
                 >
                   {sign && <PixelSign sign={sign} size={11} />}

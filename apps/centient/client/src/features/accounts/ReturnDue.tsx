@@ -40,11 +40,11 @@ export function ReturnDue({ onGo }: { onGo: () => void }) {
                 <span className="truncate text-[15px] font-bold">{a.name}</span>
                 {s.kept && <KeyChip state="KEPT" />}
               </span>
-              <span className="block text-[13px] text-muted">{s.line}</span>
+              <span className="block text-[14px] text-muted">{s.line}</span>
             </span>
             <button
               type="button"
-              className="n-win shrink-0 px-2.5 py-1 text-[13px] font-bold"
+              className="n-win shrink-0 px-2.5 py-1 text-[14px] font-bold"
               aria-label={`Review ${a.name}`}
               onClick={() => {
                 moneyPick.value = a.id;
