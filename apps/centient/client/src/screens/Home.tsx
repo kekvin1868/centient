@@ -1,6 +1,6 @@
 // Home: what you can still spend (the HUD), the log box, then what waits under it (so
 // nothing pushes the log box off the screen): payments in the Inbox and bills coming up, and recent activity.
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { AccountChip } from '../features/accounts/AccountChip';
 import { ReturnDue } from '../features/accounts/ReturnDue';
 import { Headline } from '../features/budgets/Headline';
@@ -12,13 +12,11 @@ import { InboxNotice } from '../features/inbox/InboxNotice';
 import { PhotoButton } from '../features/inbox/PhotoButton';
 import { ComingUp } from '../features/recurring/ComingUp';
 import { Page } from '../layouts/Page';
-import { lazySheet } from '../ui/lazySheet';
+import { lazySheet, onDemand } from '../ui/onDemand';
 import { Logo } from '../ui/Logo';
 
 // Below the fold and not needed for the first paint (the slow-4G budget): fetched right after it.
-const Payouts = lazy(() =>
-  import('../features/projects/Payouts').then(m => ({ default: m.Payouts })),
-);
+const Payouts = onDemand(() => import('../features/projects/Payouts').then(m => m.Payouts));
 
 // Sheets a tap opens are downloaded then, not with Home (its first paint has a size budget).
 const Inbox = lazySheet(() => import('./Inbox').then(m => m.Inbox));
@@ -65,9 +63,7 @@ export function Home({
       <PhotoButton onCaptured={() => setInbox(true)} />
       <InboxNotice onOpen={() => setInbox(true)} />
       <ComingUp onOpen={onGoBills} />
-      <Suspense fallback={null}>
-        <Payouts onOpen={onGoProjects} />
-      </Suspense>
+      <Payouts onOpen={onGoProjects} />
       <Recent onOpen={setOpen} onSeeAll={() => setAll(true)} />
       <AccountPicker open={picking} onClose={() => setPicking(false)} />
       <Inbox open={inbox} onClose={() => setInbox(false)} />

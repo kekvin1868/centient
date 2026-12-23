@@ -1,12 +1,12 @@
 // The flow board: an endless canvas over the menu (Excalidraw-like). Drag the board to pan, pinch or ⌘/Ctrl-scroll
 // to zoom. Tools: MOVE drags account frames (pockets ride along), LINK draws arrows between any two ports (drag
-// one onto another, or tap one then the other), PEN sketches, ERASE removes marks it touches. Every change is one
-// undo step; undo glides frames back and arrows follow.
+// one onto another, or tap one then the other), PEN sketches, ERASE removes marks it touches. A project's arrow to the
+// account it pays into draws itself. Every change is one undo step; undo glides frames back and arrows follow.
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { showToast } from '../../../ui/Toast';
 import { useFx } from '../../../ui/night/tv';
 import { useLayerKeys } from '../../../ui/night/useLayers';
-import { kept, type Draft } from '../model/draft';
+import { kept, paysInto, type Draft } from '../model/draft';
 import { AccountFrame } from './AccountFrame';
 import { edge, fitCamera, linkPath, strokePath, zoomAt, type Box, type Camera } from './geometry';
 import { LinkLayer, type Mark } from './LinkLayer';
@@ -117,6 +117,13 @@ export function FlowBoard({ draft, board, setBoard, undo, onClose }: Props) {
         ),
       });
   }
+  // A project already points at the account it pays into: not a link of the board, so ERASE and CLEAR leave it.
+  for (const a of draft) {
+    const from = box(a.key),
+      into = paysInto(draft, a),
+      to = into && box(into.key);
+    if (from && to) marks.push({ id: `pays:${a.key}`, kind: 'link', d: linkPath(from, to, false) });
+  }
   for (const s of shown.strokes) marks.push({ id: s.id, kind: 'ink', d: strokePath(s.pts) });
 
   const commit = (b: Board) => {
@@ -159,7 +166,7 @@ export function FlowBoard({ draft, board, setBoard, undo, onClose }: Props) {
   const eraseAt = (cx: number, cy: number, d: Extract<Drag, { kind: 'erase' }>) => {
     const id = (document.elementFromPoint(cx, cy)?.closest('[data-mark]') as HTMLElement | null)
       ?.dataset.mark;
-    if (!id || d.hit.has(id)) return;
+    if (!id || id.startsWith('pays:') || d.hit.has(id)) return;
     d.hit.add(id);
     setLive(b => erase(b ?? base, new Set([id])));
   };

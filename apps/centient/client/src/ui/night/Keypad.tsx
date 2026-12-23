@@ -1,19 +1,37 @@
-// Cash App's keypad: a big amount over a 3×4 grid. Rupiah only, in whole rupiah (IDR has no minor digits), so
-// the digits typed are the minor units. A keyboard can also type a sum (+ - * x / ( )); it shows above the result.
+// Cash App's keypad: a big amount over a 4×4 grid, sums included (the last column; a keyboard has brackets too). The
+// sum shows above its result. Rupiah only, in whole rupiah (IDR has no minor digits), so the digits typed are the
+// minor units.
 // pressKey() is pure; keypadKey() maps a keyboard press onto it; keypadValue() reads what was typed.
 import type { ReactNode } from 'react';
 import { evalAmount } from '../../lib/amount';
 import { formatMoney } from '../../lib/format';
 
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', '⌫'];
+/** Row by row: what a key shows, and what it types when that differs. */
+const KEYS: { k: string; type?: string; name?: string }[] = [
+  ...['1', '2', '3'].map(k => ({ k })),
+  { k: '÷', type: '/', name: 'Divide' },
+  ...['4', '5', '6'].map(k => ({ k })),
+  { k: '×', type: '*', name: 'Times' },
+  ...['7', '8', '9'].map(k => ({ k })),
+  { k: '−', type: '-', name: 'Minus' },
+  ...['000', '0'].map(k => ({ k })),
+  { k: '⌫', name: 'Delete' },
+  { k: '+', name: 'Plus' },
+];
 const MAX_DIGITS = 12;
 
-const OPS = '+-*/()';
+const SIGNS = '+-*/';
+const OPS = `${SIGNS}()`;
 
-/** The text after pressing `k`, or null when the press is refused (a number too long, a leading zero). */
+/**
+ * The text after pressing `k`, or null when the press is refused (a number too long, a leading zero, a sign with
+ * nothing before it). A second sign in a row replaces the first.
+ */
 export function pressKey(digits: string, k: string): string | null {
   if (k === '⌫') return digits.slice(0, -1);
   if (k === 'clear') return '';
+  if (SIGNS.includes(k))
+    return !digits || digits.endsWith('(') ? null : digits.replace(/[-+*/]$/, '') + k;
   if (OPS.includes(k)) return digits + k;
   const tail = digits.match(/\d*$/)![0]; // the number being typed
   if (tail.length + k.length > MAX_DIGITS || (!tail && /^0+$/.test(k))) return null;
@@ -35,6 +53,12 @@ export function keypadKey(e: KeyboardEvent): string | null {
   if (k === 'delete') return 'clear';
   return null;
 }
+
+/** The sum as it reads on the keys, numbers grouped: "500.000 − 20.000". */
+const shownSum = (digits: string) =>
+  digits
+    .replace(/\d+/g, n => Number(n).toLocaleString('id-ID'))
+    .replace(/[-+*/]/g, o => ` ${KEYS.find(x => (x.type ?? x.k) === o)!.k} `);
 
 /** The longest start of a sum that works out, with its open brackets closed; 0 when none does. */
 function soFar(digits: string) {
@@ -68,11 +92,7 @@ export function Keypad({
   const size = !shown ? 56 : shown.length > 9 ? 34 : shown.length > 6 ? 44 : 56;
   return (
     <>
-      {sum && (
-        <div className={`k-sum ${v === null ? 'bad' : ''}`}>
-          {digits.replace(/\*/g, '×').replace(/\//g, '÷')}
-        </div>
-      )}
+      {sum && <div className={`k-sum ${v === null ? 'bad' : ''}`}>{shownSum(digits)}</div>}
       <div
         key={refused}
         className={`k-amt money ${shown ? '' : 'unk'} ${refused ? 'shake' : ''}`}
@@ -90,12 +110,13 @@ export function Keypad({
       </div>
       {between}
       <div className="k-keys">
-        {KEYS.map(k => (
+        {KEYS.map(({ k, type, name }) => (
           <button
             key={k}
             type="button"
-            aria-label={k === '⌫' ? 'Delete' : k}
-            onClick={() => onPress(k)}
+            className={type || k === '+' ? 'op' : undefined}
+            aria-label={name ?? k}
+            onClick={() => onPress(type ?? k)}
           >
             {k}
           </button>

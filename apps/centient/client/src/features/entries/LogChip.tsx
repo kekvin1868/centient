@@ -5,7 +5,7 @@ import { ArrowFatUp } from '../../ui/icons';
 import { Button, List } from 'konsta/react';
 import { animate, useMotionValue, useTransform } from 'motion/react';
 import * as m from 'motion/react-m';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { formatMoney } from '../../lib/format';
 import { categoryEmoji, titleCase } from '../../lib/labels';
 import { reducedMotion, useDragGuard } from '../../lib/motion';
@@ -13,11 +13,12 @@ import { catalog, everyday, nameOf } from '../../lib/state';
 import { AmountField } from '../../ui/AmountField';
 import { Chip } from './Chip';
 import { chipView, type Form, type LogItem } from './form';
+import { onDemand } from '../../ui/onDemand';
 
 const plan = () => import('./ChipPlan');
-const Pips = lazy(() => plan().then(m => ({ default: m.Pips })));
-const PickCard = lazy(() => plan().then(m => ({ default: m.PickCard })));
-const AskEach = lazy(() => plan().then(m => ({ default: m.AskEach })));
+const Pips = onDemand(() => plan().then(m => m.Pips));
+const PickCard = onDemand(() => plan().then(m => m.PickCard));
+const AskEach = onDemand(() => plan().then(m => m.AskEach));
 
 export function LogChip({
   item,
@@ -98,9 +99,7 @@ export function LogChip({
               <span className="num block text-[14px] font-bold text-primary">
                 {`${f.plan.count}× · ${formatMoney(eachOf(f.amount, f.plan), currency)}/mo`}
               </span>
-              <Suspense fallback={null}>
-                <Pips count={f.plan.count} />
-              </Suspense>
+              <Pips count={f.plan.count} />
             </span>
           ) : undefined
         }
@@ -144,17 +143,13 @@ export function LogChip({
               </Button>
             ))}
         {v.state === 'ask' && v.ask === 'card' && (
-          <Suspense fallback={null}>
-            <PickCard onPick={accountId => set({}, { accountId, envelopeId: null })} />
-          </Suspense>
+          <PickCard onPick={accountId => set({}, { accountId, envelopeId: null })} />
         )}
         {v.state === 'ask' && v.ask === 'each' && f.plan && (
-          <Suspense fallback={null}>
-            <AskEach
-              plan={f.plan}
-              onOk={each => set({ askEach: false }, { plan: { ...f.plan!, each } })}
-            />
-          </Suspense>
+          <AskEach
+            plan={f.plan}
+            onOk={each => set({ askEach: false }, { plan: { ...f.plan!, each } })}
+          />
         )}
         {v.state === 'ask' && v.ask === 'charged' && (
           <div className="flex w-full items-end gap-2">

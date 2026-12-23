@@ -1,7 +1,7 @@
 // One account on the board as a frame holding its pockets, so they move as a group. The header and every pocket
-// are ports (data-port) that arrows attach to.
+// are ports (data-port) that arrows attach to. A project has no pockets: its terms show instead.
 import { ACCOUNT_KINDS, formatMoney } from '../../../lib/format';
-import { accountBalance, type AccountDraft } from '../model/draft';
+import { accountBalance, isProject, termsLine, type AccountDraft } from '../model/draft';
 
 const money = (v: number | null) =>
   v === null ? <span className="unk">???</span> : formatMoney(v);
@@ -32,7 +32,13 @@ export function AccountFrame({ account: a, x, y, grab, drop, hot, delay }: Props
         <b>{a.name}</b>
       </div>
       <div className="cv-pks">
-        {a.pockets.map(p => (
+        {isProject(a) && (
+          <div className="cv-pk">
+            <span>{a.project ? termsLine(a.project) : 'TERMS'}</span>
+            {!a.project && <span className="unk">???</span>}
+          </div>
+        )}
+        {(isProject(a) ? [] : a.pockets).map(p => (
           <div key={p.key} className={`cv-pk ${hot === p.key ? 'hot' : ''}`} data-port={p.key}>
             <span>{p.name}</span>
             <span className="money">{money(p.balance)}</span>

@@ -46,6 +46,20 @@ const ocrAssets = (): Plugin => ({
   },
 });
 
+// What Home's first paint needs, in one file. Left to itself the bundler cuts each into its own file once a later
+// screen shares it, and every file is one more request. A module that only a later screen uses doesn't belong here: it
+// would join the first download (`npm run perf` shows its size).
+const HOME_SHARED = [
+  /node_modules[\\/](konsta|@tanstack[\\/](react-)?query|@phosphor-icons[\\/]react[\\/]dist[\\/]lib)/,
+  /node_modules[\\/]react-dom[\\/](index|cjs[\\/]react-dom\.production)\./,
+  /packages[\\/]money[\\/]/,
+  /src[\\/]domain[\\/](recurring|categories|tickets|cardBill)\./,
+  /client[\\/]src[\\/]models[\\/](api|dates|account|query|outbox|recurring|useWaiting|entry)\./,
+  /client[\\/]src[\\/]lib[\\/](run|state|format|amount|prices)\./,
+  /client[\\/]src[\\/]ui[\\/](Toast|night[\\/](tv|useLayers|NightSheet))\./,
+  /client[\\/]src[\\/]features[\\/]budgets[\\/]forecast\./,
+];
+
 export default defineConfig({
   plugins: [
     react(),
@@ -60,8 +74,6 @@ export default defineConfig({
     }),
   ],
   publicDir: 'client/public',
-  // Home's first paint needs these anyway; left to itself the bundler splits each into its own file once a lazy
-  // screen shares them (the Projects tab did: 30 -> 34 files, ~150 ms on slow 4G). One file = one round trip.
   build: {
     rolldownOptions: {
       output: {
@@ -69,7 +81,7 @@ export default defineConfig({
           groups: [
             {
               name: 'home-shared',
-              test: /node_modules[\\/](konsta|@tanstack[\\/](react-)?query)|client[\\/]src[\\/](models[\\/](api|dates)|features[\\/]budgets[\\/]forecast)\./,
+              test: (id: string) => HOME_SHARED.some(part => part.test(id)),
             },
           ],
         },

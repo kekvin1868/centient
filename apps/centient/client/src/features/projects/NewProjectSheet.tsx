@@ -3,17 +3,11 @@
 // money left your bank before), you type when the current round started.
 import { Block, Button } from 'konsta/react';
 import { useState } from 'react';
-import { formatMoney } from '../../lib/format';
-import { jakartaToday, monthDay } from '../../models/dates';
-import { bpOf, dueOf, expectedOf, payAccounts, projectQueue } from '../../models/project';
-import { AmountField } from '../../ui/AmountField';
-import { DateRow, InputRow, PickerRow } from '../../ui/Fields';
-import { Group } from '../../ui/List';
-import { Segmented } from '../../ui/Segmented';
+import { payAccounts, projectQueue } from '../../models/project';
+import { PickerRow } from '../../ui/Fields';
 import { Sheet } from '../../ui/Sheet';
 import { uuid } from '../../models/outbox';
-
-type Mode = 'RECURRING' | 'FIXED';
+import { emptyProject, ProjectFields, projectProblem, termsOf } from './ProjectFields';
 
 function Choice({ title, sub, onPick }: { title: string; sub: string; onPick: () => void }) {
   return (
@@ -35,45 +29,23 @@ export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () 
   // Shares usually land in a bank account: the first one, else the first account.
   const first = (accounts.find(a => a.kind === 'BANK') ?? accounts[0])?.id ?? null;
   const [running, setRunning] = useState<boolean | null>(null);
-  const [name, setName] = useState('');
-  const [amount, setAmount] = useState<number | null>(null);
+  const [form, setForm] = useState(emptyProject('', first));
   const [from, setFrom] = useState<string | null>(first);
-  const [rate, setRate] = useState('');
-  const [days, setDays] = useState('14');
-  const [started, setStarted] = useState(jakartaToday());
-  const [mode, setMode] = useState<Mode>('RECURRING');
-  const [into, setInto] = useState<string | null>(first);
-
-  const pct = Number(rate.replace(',', '.'));
-  const n = Number(days);
-  const currency = accounts.find(a => a.id === into)?.currency_code ?? 'IDR';
-  const error = !name.trim()
-    ? 'Name the project'
-    : !amount
-      ? 'Enter the amount'
-      : !rate || !(pct >= 0 && pct <= 100)
-        ? 'Enter the expected %'
-        : !(Number.isInteger(n) && n >= 1 && n <= 366)
-          ? 'Round length: 1 to 366 days'
-          : !into || (!running && !from)
-            ? 'Pick the accounts'
-            : started > jakartaToday()
-              ? "The start day can't be after today"
-              : null;
+  const currency = accounts.find(a => a.id === form.into)?.currency_code ?? 'IDR';
+  const error = projectProblem(form) ?? (!running && !from ? 'Pick where the money is from' : null);
 
   const save = () => {
     if (error) return;
     projectQueue.create(
       {
         id,
-        name: name.trim(),
-        amount: amount!,
+        name: form.name.trim(),
+        amount: form.amount!,
         fromAccountId: running ? null : from,
-        ratePct: pct,
-        roundDays: n,
-        mode,
-        paysIntoId: into!,
-        startedOn: started,
+        ...termsOf(form),
+        mode: form.mode,
+        paysIntoId: form.into!,
+        startedOn: form.started,
       },
       currency,
     );
@@ -99,53 +71,17 @@ export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () 
         </div>
       ) : (
         <>
-          <Group label={running ? 'Already running' : 'New money'}>
-            <InputRow
-              label="Name"
-              value={name}
-              onInput={setName}
-              placeholder="Project 1"
-              maxLength={60}
-            />
-            <AmountField
-              label={running ? 'In the project now' : 'Amount'}
-              value={amount}
-              currency={currency}
-              onChange={v => setAmount(v)}
-            />
+          <ProjectFields
+            form={form}
+            onChange={setForm}
+            running={running}
+            accounts={options}
+            currency={currency}
+          >
             {!running && (
               <PickerRow label="Money from" value={from} options={options} onChange={setFrom} />
             )}
-            <InputRow
-              label="Expected % a round"
-              value={rate}
-              onInput={setRate}
-              placeholder="4"
-              inputMode="decimal"
-            />
-            <InputRow label="Round (days)" value={days} onInput={setDays} inputMode="numeric" />
-            <DateRow
-              label={running ? 'This round started' : 'Starts'}
-              value={started}
-              onChange={setStarted}
-            />
-            <PickerRow label="Pays into" value={into} options={options} onChange={setInto} />
-          </Group>
-          <Segmented
-            label="Type"
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: 'RECURRING', label: 'Recurring' },
-              { value: 'FIXED', label: 'Fixed (one round)' },
-            ]}
-          />
-          {!error && (
-            <p className="mx-4 text-[14px] text-muted">
-              → due {monthDay(dueOf(started, n))} · expect ~
-              {formatMoney(expectedOf(amount!, bpOf(pct)), currency)}
-            </p>
-          )}
+          </ProjectFields>
           <Block>
             <Button
               large

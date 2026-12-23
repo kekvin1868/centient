@@ -5,12 +5,14 @@ import { toSteps } from './commands';
 import {
   addAccount,
   addPocket,
+  addProject,
   cardsUnset,
   editPocket,
   fromCatalog,
   rename,
   setCard,
   setKind,
+  setProject,
   toggle,
 } from './draft';
 
@@ -117,5 +119,29 @@ describe('toSteps', () => {
     expect(card[0].pockets.map(x => [x.main, x.balance])).toEqual([[true, null]]);
     expect(setKind(card, d[0].key, 'BANK')[0].pockets[0].balance).toBeNull();
     expect(setKind(d, d[0].key, 'EWALLET')[0].pockets).toHaveLength(2); // bank to e-wallet keeps them
+  });
+
+  it('adds a running project last, paying into an account of the same draft, and moves no money', () => {
+    const n = addAccount(seed())!; // a new account has no server id yet: the step names its draft key
+    const p = addProject(n.draft)!;
+    const terms = {
+      ratePct: 3.75,
+      roundDays: 14,
+      startedOn: '2026-12-15',
+      mode: 'RECURRING' as const,
+      into: n.key,
+    };
+    const steps = toSteps(
+      setProject(p.draft, p.key, { name: 'Project 1', amount: 5_000_000, ...terms }),
+    );
+    expect(steps.map(s => s.op)).toEqual([
+      'patchAccount',
+      'patchAccount',
+      'patchAccount',
+      'createAccount',
+      'createProject',
+      'finish',
+    ]);
+    expect(steps.at(-2)).toMatchObject({ accountKey: p.key, amount: 5_000_000, ...terms });
   });
 });

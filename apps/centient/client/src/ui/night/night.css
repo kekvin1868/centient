@@ -26,9 +26,9 @@
   --n-bg-rgb: 218 212 187;
   --n-ink-rgb: 78 75 66;
   --n-pink-rgb: 194 24 111;
-  --n-cyan-rgb: 0 110 100;
+  --n-cyan-rgb: 0 95 87;
   --n-shade-rgb: 78 75 66;
-  --n-dim: #6f6a5b;
+  --n-dim: #5f5a4c;
   --n-void: #cdc7ae;
   --n-panel: #e6e1cd;
   --n-text: #4e4b42;
@@ -106,7 +106,7 @@
   -webkit-font-smoothing: antialiased;
 }
 .night .unk {
-  color: var(--n-pink);
+  color: var(--negative);
   text-shadow: 0 0 6px rgb(var(--n-pink-rgb) / 0.55);
   font-family: 'DotGothic16', var(--font-mono);
 }
@@ -121,6 +121,18 @@
     transparent 1px 3px
   );
   opacity: 0.5;
+}
+
+/* A desktop monitor at 1x (or zoomed out): one pixel is as thick as a letter's stroke, so unsmoothed letters lose
+   strokes ("Miscs" read "Miscc") and the scanlines cut through the rest. Phones have 2-3 pixels to spare. */
+@media (max-resolution: 1.9dppx) {
+  .night {
+    -webkit-font-smoothing: antialiased;
+    font-weight: 700;
+  }
+  .n-scan {
+    display: none;
+  }
 }
 
 /* Scenes fill the screen; content sits in a centered column. */
@@ -530,9 +542,12 @@
 .n-list {
   flex: 0 1 auto;
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 3px;
-  padding-left: 16px;
-  max-height: min(32vh, 260px);
+  /* The list clips what leaves it, so it reaches further left than its rows: room for the cursor's swing and glow. */
+  margin-left: -12px;
+  padding-left: 28px;
+  max-height: 32vh;
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: none;
@@ -541,6 +556,7 @@
 }
 .n-row {
   position: relative;
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: 10px minmax(0, 1fr) auto;
   gap: 10px;
@@ -560,6 +576,19 @@
 }
 .n-row {
   animation: n-rowboot 0.36s steps(6) backwards;
+}
+/* The "+" rows share a line, so the panel below keeps its room. It stays in sight; the other rows scroll behind it. */
+.n-row.add {
+  grid-column: auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  min-height: 44px;
+  background: linear-gradient(var(--n-mid), var(--n-mid)) var(--n-bg);
+  box-shadow: 0 0 0 3px var(--n-bg);
+}
+.n-list:has(.add) {
+  scroll-padding-bottom: 50px;
 }
 /* Back from a page inside the Menu: the list is already known, so it is simply there. */
 .fx-in-left .n-row {
@@ -673,6 +702,9 @@
   opacity: 0.5;
 }
 .n-row .nm {
+  /* Room for the tails of g, p and y, which the clipping cut off; the row stays as tall. */
+  padding-bottom: 3px;
+  margin-bottom: -3px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -834,6 +866,17 @@
   flex-direction: column;
   gap: 10px;
   min-height: 0;
+  /* On a short screen the whole panel scrolls: squeezed, its last rows sat under CONFIRM and couldn't be tapped. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.n-pb > * {
+  flex: none;
+}
+.n-pb .n-pockets {
+  max-height: none;
+  overflow: visible;
 }
 .n-name {
   font-size: 29px;
@@ -1306,12 +1349,12 @@
   overflow-wrap: anywhere;
 }
 .k-sum.bad {
-  color: var(--n-pink);
+  color: var(--negative);
 }
 .k-amt {
   text-align: center;
   line-height: 1;
-  padding: 22px 0 14px;
+  padding: 16px 0 10px;
   white-space: nowrap;
 }
 .k-amt .cur {
@@ -1333,9 +1376,13 @@
 }
 .k-keys {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 2px;
   padding: 0 10px;
+  /* However much sits above them, the keys stay where the thumb left them; the rest scrolls. */
+  position: sticky;
+  bottom: 0;
+  background: var(--n-bg);
 }
 .k-keys button {
   border: 0;
@@ -1343,7 +1390,8 @@
   color: var(--n-ink);
   font-size: 28px;
   line-height: 1;
-  padding: 13px 0;
+  min-height: 46px;
+  padding: 0;
   transition:
     background 0.1s,
     color 0.1s;
@@ -1354,6 +1402,10 @@
   color: var(--n-bg);
   text-shadow: none;
 }
+.k-keys .op {
+  background: var(--n-mid);
+  color: var(--n-cyan);
+}
 .n-card {
   width: 100%;
   margin-top: 8px;
@@ -1363,7 +1415,7 @@
 }
 .n-card.unset {
   border-color: var(--n-pink);
-  color: var(--n-pink);
+  color: var(--negative);
 }
 .k-days {
   display: grid;
@@ -1398,7 +1450,7 @@
   color: var(--n-cyan);
 }
 .k-day b.unk {
-  color: var(--n-pink);
+  color: var(--negative);
 }
 .k-days .n-note {
   margin: 2px 0 0;
@@ -1929,14 +1981,14 @@ body:has(.night) .k-toast {
 }
 .k-modes button {
   flex: 1;
-  min-height: 48px;
+  min-height: 44px;
   border: 1px solid var(--n-line);
   background: none;
   color: var(--n-dim);
   font-family: inherit;
-  font-size: 12px;
-  line-height: 1.15;
-  letter-spacing: 0.08em;
+  font-size: 14px;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
   padding: 6px 6px;
   cursor: pointer;
   box-shadow: 0 3px 0 var(--n-line);
@@ -1953,9 +2005,17 @@ body:has(.night) .k-toast {
   transform: translateY(2px);
   text-shadow: none;
 }
-/* The tree of accounts and their pockets to take from. */
+/* Who can give: this account's pockets, or the other accounts with their pockets under them. */
 .k-tree {
   margin: 10px 14px 0;
+}
+.nier .k-tree .n-pk {
+  min-height: 44px;
+}
+/* A phone keeps :hover on the row tapped last, which would look like a second picked row. */
+.k-tree .n-pk:hover:not(:disabled, :focus-visible, [aria-checked='true']) {
+  background: var(--n-mid);
+  color: var(--n-ink);
 }
 .k-tree .n-pk[aria-checked='true'] {
   background: var(--n-ink);
@@ -2046,7 +2106,7 @@ body:has(.night) .k-toast {
 }
 .k-short {
   margin: 10px 14px 0 !important;
-  color: var(--n-pink);
+  color: var(--negative);
   font-size: 15px;
 }
 .k-back {

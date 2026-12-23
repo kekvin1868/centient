@@ -13,9 +13,9 @@ import { blankForm, chipView, fromDraft, toCommand, type LogItem } from './form'
 import { LogChip } from './LogChip';
 import { PocketStamps } from './PocketStamps';
 import { entryApi } from '../../models/entry';
-import { lazySheet } from '../../ui/lazySheet';
+import { lazySheet } from '../../ui/onDemand';
 
-// The review sheet (with the whole entry form) and the guide are downloaded when opened, not for Home's first paint.
+// The review sheet (with the whole entry form) and the guide are downloaded after Home's first paint.
 const LogGuideSheet = lazySheet(() => import('./LogGuideSheet').then(m => m.LogGuideSheet));
 const LogSheet = lazySheet(() =>
   import('./LogSheet').then(

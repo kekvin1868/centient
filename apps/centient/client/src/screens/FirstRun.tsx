@@ -6,7 +6,9 @@ import { useHistory } from '../lib/history';
 import { catalog, me } from '../lib/state';
 import { accountApi, toAccountKind } from '../models/account';
 import { entryApi } from '../models/entry';
+import { uuid } from '../models/outbox';
 import { pocketApi, toPocketKind } from '../models/pocket';
+import { projectApi } from '../models/project';
 import { persist, queryClient } from '../models/query';
 import { workspaceApi } from '../models/workspace';
 import { save } from '../lib/storage';
@@ -89,6 +91,22 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
             date: me.value!.today,
           })),
         });
+      case 'createProject': {
+        // The id is made here and kept, so a retry after a lost answer is still one project.
+        const id = ids.current.get(s.accountKey) ?? uuid();
+        ids.current.set(s.accountKey, id);
+        await projectApi.create({
+          id,
+          name: s.name,
+          amount: s.amount,
+          ratePct: s.ratePct,
+          roundDays: s.roundDays,
+          mode: s.mode,
+          paysIntoId: accountId(s.into),
+          startedOn: s.startedOn,
+        });
+        return;
+      }
       case 'finish':
         return workspaceApi.update({ onboarded: true });
     }

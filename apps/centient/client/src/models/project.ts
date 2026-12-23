@@ -36,6 +36,8 @@ export const projectQueries = {
 const ticket = (key: string) => ({ headers: { 'Idempotency-Key': key } });
 
 export const projectApi = {
+  /** Straight to the server, for the first run (the Projects tab queues it: projectQueue). A repeated id adds one. */
+  create: (json: NewProject & { id: string }) => call(client.api.projects.$post({ json })),
   update: (id: string, json: Patch) => call(one.$patch({ param: { id }, json })),
   /** Takes the last payout back. Direct (online only), like editing terms and past rounds. */
   unpaid: (id: string) => call(one.paid.$delete({ param: { id } })),

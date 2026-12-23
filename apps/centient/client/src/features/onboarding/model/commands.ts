@@ -1,7 +1,7 @@
 // What CONFIRM sends, as plain steps. Each step has a stable id, so a save that fails halfway can be retried and
 // skips what already went through. New accounts and pockets are referred to by draft key until they exist.
 import { isCard } from '../../../../../src/domain/recurring';
-import { accountBalance, kept, type Draft } from './draft';
+import { accountBalance, isProject, kept, type Draft, type ProjectDraft } from './draft';
 
 type AccountPatch = {
   name?: string;
@@ -39,10 +39,19 @@ export type Step =
       op: 'allocate';
       moves: { accountKey: string; pocketKey: string; amount: number }[];
     }
+  /** A project already running: it pays into an account of this same draft (`into` is its key). */
+  | ({
+      id: string;
+      op: 'createProject';
+      accountKey: string;
+      name: string;
+      amount: number;
+    } & ProjectDraft)
   | { id: string; op: 'finish' };
 
 /** Order matters: deletes free names before renames and new accounts reuse them. */
-export function toSteps(draft: Draft): Step[] {
+export function toSteps(all: Draft): Step[] {
+  const draft = all.filter(a => !isProject(a));
   const steps: Step[] = [];
   for (const a of draft)
     if (a.id && !a.kept) steps.push({ id: `del:${a.key}`, op: 'deleteAccount', accountId: a.id });
@@ -113,6 +122,17 @@ export function toSteps(draft: Draft): Step[] {
         moves.push({ accountKey: a.key, pocketKey: p.key, amount: p.balance });
   }
   if (moves.length) steps.push({ id: 'allocate', op: 'allocate', moves });
+  // Last: the accounts they pay into exist by now.
+  for (const a of all)
+    if (a.project)
+      steps.push({
+        id: `prj:${a.key}`,
+        op: 'createProject',
+        accountKey: a.key,
+        name: a.name,
+        amount: accountBalance(a)!,
+        ...a.project,
+      });
   steps.push({ id: 'finish', op: 'finish' });
   return steps;
 }

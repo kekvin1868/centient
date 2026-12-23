@@ -22,6 +22,8 @@ const NETS = {
   '4G': { rtt: 50, kbps: 10000, target: 1000 },
 };
 const REPEAT_TARGET = 1000;
+const TAP_TARGET = 150; // a tab's first tap, once the phone had a moment to fetch it ahead
+const SHIFT_TARGET = 0.1; // how much Home jumps while it loads (web.dev's "good")
 
 const run = cmd => execSync(cmd, { cwd: app, stdio: ['ignore', 'ignore', 'inherit'] });
 console.log('Building…');
@@ -71,6 +73,13 @@ try {
   for (const [name, net] of Object.entries(NETS)) {
     const ctx = await browser.newContext({ ...devices['iPhone 13'] });
     const page = await ctx.newPage();
+    await page.addInitScript(() => {
+      window.shift = 0;
+      new PerformanceObserver(l => l.getEntries().forEach(e => (window.shift += e.value))).observe({
+        type: 'layout-shift',
+        buffered: true,
+      });
+    });
     const cdp = await ctx.newCDPSession(page);
     await cdp.send('Network.enable');
     await cdp.send('Network.emulateNetworkConditions', {
@@ -92,6 +101,26 @@ try {
     check(
       total <= net.target,
       `${name} first visit: Home in ~${total.toFixed(0)} ms (${first} measured + ${transfer.toFixed(0)} transfer; target ${net.target})`,
+    );
+    await page.waitForTimeout(4000); // idle: the other tabs and their data are fetched ahead
+    const shift = await page.evaluate(() => window.shift);
+    check(shift <= SHIFT_TARGET, `${name} first visit: Home shifts by ${shift.toFixed(3)}`);
+    const taps = await page.evaluate(async () => {
+      const out = [];
+      for (const tab of ['Money', 'Bills', 'Projects', 'Menu']) {
+        const t0 = performance.now();
+        [...document.querySelectorAll('nav button')]
+          .find(b => b.textContent.trim() === tab)
+          .click();
+        while (![...document.querySelectorAll('h1')].some(h => h.textContent === tab))
+          await new Promise(requestAnimationFrame);
+        out.push([tab, Math.round(performance.now() - t0)]);
+      }
+      return out;
+    });
+    check(
+      taps.every(([, ms]) => ms <= TAP_TARGET),
+      `${name} first tap: ${taps.map(t => t.join(' ')).join(', ')} ms (target ${TAP_TARGET})`,
     );
     if (name === 'slow 4G') {
       const again = await home(); // code cached; data restored from the device

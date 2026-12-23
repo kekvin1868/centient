@@ -1,6 +1,7 @@
 // The night menu: every account, pocket and starting balance set in one place (NieR:Automata's layout, VA-11
 // Hall-A's lighting). Rows: tap picks, tap again renames, hold opens the type picker, swipe left drops, right
-// keeps. Every change can be undone. It opens the sheets and the flow board; keys go to whichever is on top.
+// keeps. Projects already running sit under the accounts, tied to the one they pay into. Every change can be undone.
+// It opens the sheets and the flow board; keys go to whichever is on top.
 import { FlowArrow } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { formatMoney } from '../../../lib/format';
@@ -17,14 +18,20 @@ import {
   accountBalance,
   addAccount,
   addPocket,
+  addProject,
   cardsUnset,
   kept,
   deletePocket,
+  isProject,
   MAX_ACCOUNTS,
+  paysInto,
+  projectsUnset,
   removePocket,
   rename,
+  sameName,
   setCard,
   setKind,
+  setProject,
   toggle,
   type Draft,
 } from '../model/draft';
@@ -33,6 +40,7 @@ import { ConfirmChanges } from '../sheets/ConfirmChanges';
 import { GuideSheet } from '../sheets/GuideSheet';
 import { DeletePocket } from '../sheets/DeletePocket';
 import { PocketSheet } from '../sheets/PocketSheet';
+import { ProjectSheet } from '../sheets/ProjectSheet';
 import { TypePicker } from '../sheets/TypePicker';
 import { AccountPanel } from './AccountPanel';
 
@@ -49,12 +57,17 @@ type Props = {
 type Open =
   | { kind: 'type' }
   | { kind: 'card' }
+  | { kind: 'project' }
   | { kind: 'pocket'; key: string }
   | { kind: 'delete'; key: string }
   | { kind: 'confirm' }
   | { kind: 'guide' }
   | { kind: 'board' }
   | null;
+
+/** Under a project's name, short enough for one line: "4% → BCA". */
+const projectLine = (d: Draft, a: Draft[number]) =>
+  a.project ? `${a.project.ratePct}% → ${paysInto(d, a)?.name ?? '???'}` : 'PROJECT';
 
 export function NightMenu({
   draft,
@@ -69,8 +82,10 @@ export function NightMenu({
   const [sel, setSel] = useState(0);
   const [renaming, setRenaming] = useState(false);
   const [open, setOpen] = useState<Open>(null);
-  const rows = draft.length + (draft.length < MAX_ACCOUNTS ? 1 : 0);
+  // Two rows under the draft's own: add an account, add a project.
+  const rows = draft.length + (draft.length < MAX_ACCOUNTS ? 2 : 0);
   const a = draft[sel] as Draft[number] | undefined;
+  const addingProject = sel > draft.length;
   const pocket = open?.kind === 'pocket' ? a?.pockets.find(p => p.key === open.key) : undefined;
   const dying = open?.kind === 'delete' ? a?.pockets.find(p => p.key === open.key) : undefined;
 
@@ -87,6 +102,7 @@ export function NightMenu({
   };
   const startRename = () => {
     if (a) setRenaming(true);
+    else if (addingProject) newProject();
     else add();
   };
   const renamed = (name: string | null) => {
@@ -99,8 +115,15 @@ export function NightMenu({
     const r = addAccount(draft);
     if (!r) return;
     change(r.draft);
-    setSel(r.draft.length - 1);
+    setSel(r.draft.findIndex(x => x.key === r.key));
     setRenaming(true);
+  };
+  const newProject = () => {
+    const r = addProject(draft);
+    if (!r) return;
+    change(r.draft);
+    pick(r.draft.length - 1);
+    setOpen({ kind: 'project' });
   };
   const drop = () => {
     if (!a) return;
@@ -109,31 +132,46 @@ export function NightMenu({
     setSel(Math.min(sel, next.length));
   };
   const type = () => {
-    if (a?.kept) setOpen({ kind: 'type' });
+    if (a?.kept && !isProject(a)) setOpen({ kind: 'type' });
   };
   const newPocket = () => {
-    if (!a?.kept || isCard(a.kind)) return;
+    if (!a?.kept || isCard(a.kind) || isProject(a)) return;
     const r = addPocket(draft, a.key);
     change(r.draft);
     setOpen({ kind: 'pocket', key: r.key });
   };
   // 0 is the balance (Main, always first); 1-9 the pockets under it.
   const openPocket = (i: number) => {
-    if (a && isCard(a.kind)) return i === 0 ? card() : undefined;
+    if (a && (isCard(a.kind) || isProject(a))) return i === 0 ? terms() : undefined;
     const p = a?.kept && a.pockets[i];
     if (p) setOpen({ kind: 'pocket', key: p.key });
   };
-  const card = () => {
+  /** A card's limit and bill days, or a project's terms. */
+  const terms = () => {
     if (a?.kept && isCard(a.kind)) setOpen({ kind: 'card' });
+    else if (a && isProject(a)) setOpen({ kind: 'project' });
   };
-  // A card / pay later without its limit and bill days would have no bill: CONFIRM takes you to it instead.
+  // A card / pay later without its limit and bill days would have no bill, and a project needs its terms and an
+  // account to pay into: CONFIRM takes you to it instead.
   const confirm = () => {
     if (!kept(draft).length) return;
-    const unset = cardsUnset(draft)[0];
+    const card = cardsUnset(draft)[0];
+    const unset = card ?? projectsUnset(draft)[0];
+    const twin = sameName(draft);
+    if (!unset && twin) {
+      pick(draft.indexOf(twin));
+      setRenaming(true);
+      return showToast(`${twin.name} IS THERE TWICE. RENAME ONE`);
+    }
     if (!unset) return setOpen({ kind: 'confirm' });
     pick(draft.indexOf(unset));
-    showToast(`${unset.name} NEEDS ITS LIMIT + BILL DAYS`);
-    setOpen({ kind: 'card' });
+    const needs = card
+      ? 'ITS LIMIT + BILL DAYS'
+      : unset.project
+        ? 'AN ACCOUNT TO PAY INTO'
+        : 'ITS AMOUNT + TERMS';
+    showToast(`${unset.name} NEEDS ${needs}`);
+    setOpen({ kind: card ? 'card' : 'project' });
   };
 
   useLayerKeys(e => {
@@ -173,7 +211,7 @@ export function NightMenu({
       e.preventDefault();
       drop();
     } else if (k === 'p') newPocket();
-    else if (k === 'l') card();
+    else if (k === 'l') terms();
     else if (/^[0-9]$/.test(k)) openPocket(+k);
     else if (k === 'c') setOpen({ kind: 'board' });
     else if (k === '?') setOpen({ kind: 'guide' });
@@ -184,6 +222,7 @@ export function NightMenu({
     return {
       key: x.key,
       label: x.name,
+      note: isProject(x) && projectLine(draft, x),
       mark: x.kept ? 'on' : 'off',
       sig: `${x.name}|${x.kept}|${b}`,
       side: !x.kept ? (
@@ -197,7 +236,7 @@ export function NightMenu({
         onTap: () => (i === sel ? startRename() : pick(i)),
         onHold: () => {
           pick(i);
-          if (x.kept) setOpen({ kind: 'type' });
+          if (x.kept && !isProject(x)) setOpen({ kind: 'type' });
         },
         onSwipe: dir => {
           if ((dir === 'left') === x.kept) {
@@ -212,14 +251,22 @@ export function NightMenu({
     };
   });
   if (draft.length < MAX_ACCOUNTS)
-    list.push({
-      key: 'add',
-      label: 'ADD ACCOUNT',
-      mark: 'add',
-      bind: { onClick: () => (sel === draft.length ? add() : pick(draft.length)) },
-    });
+    list.push(
+      {
+        key: 'add',
+        label: 'ADD ACCOUNT',
+        mark: 'add',
+        bind: { onClick: () => (sel === draft.length ? add() : pick(draft.length)) },
+      },
+      {
+        key: 'addProject',
+        label: 'ADD PROJECT',
+        mark: 'add',
+        bind: { onClick: () => (addingProject ? newProject() : pick(draft.length + 1)) },
+      },
+    );
 
-  const hint = open?.kind === 'guide' ? null : ((open?.kind ?? 'menu') as keyof typeof HINTS);
+  const hint = HINTS[(open?.kind ?? 'menu') as keyof typeof HINTS] as string | undefined;
   return (
     <div className={`scene nier ${closing ? 'n-close' : ''}`}>
       <div className="n-roll" aria-hidden="true" />
@@ -247,12 +294,14 @@ export function NightMenu({
         renaming={renaming}
         onRename={startRename}
         onRenamed={renamed}
+        addingProject={addingProject}
+        paysInto={a && paysInto(draft, a)?.name}
         onType={type}
         onToggle={drop}
-        onAdd={add}
+        onAdd={startRename}
         onAddPocket={newPocket}
         onPocket={key => setOpen({ kind: 'pocket', key })}
-        onCard={card}
+        onTerms={terms}
       />
       <div className="n-foot">
         <button
@@ -288,6 +337,15 @@ export function NightMenu({
           account={a}
           onClose={() => setOpen(null)}
           onSave={c => change(setCard(draft, a.key, c))}
+        />
+      )}
+      {open?.kind === 'project' && a && (
+        <ProjectSheet
+          key={a.key}
+          draft={draft}
+          account={a}
+          onClose={() => setOpen(null)}
+          onSave={p => change(setProject(draft, a.key, p))}
         />
       )}
       {pocket && a && (
@@ -338,7 +396,7 @@ export function NightMenu({
         />
       )}
       {hint && !closing && (
-        <IdleHint key={hint} id={hint} text={HINTS[hint]} top={hint !== 'menu'} />
+        <IdleHint key={hint} id={open?.kind ?? 'menu'} text={hint} top={Boolean(open)} />
       )}
     </div>
   );
