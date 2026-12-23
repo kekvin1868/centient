@@ -18,6 +18,7 @@ import {
   sources,
   removePocket,
   rename,
+  sameName,
   setKind,
   setProject,
   toggle,
@@ -243,5 +244,18 @@ describe('draft', () => {
     // Its account dropped, or turned into a card: it has nowhere to pay again.
     expect(projectsUnset(toggle(d, bank))).toHaveLength(1);
     expect(projectsUnset(setKind(d, bank, 'CREDIT_CARD'))).toHaveLength(1);
+  });
+
+  it('gives a new project a free name, and finds a name used twice among what is kept', () => {
+    const one = addProject(seed())!;
+    const two = addProject(one.draft)!;
+    const again = addProject(toggle(two.draft, one.key))!;
+    expect(again.draft.slice(-2).map(a => a.name)).toEqual(['Project 2', 'Project 1']);
+    expect(sameName(again.draft)).toBeUndefined();
+
+    const start = seed();
+    const d = rename(start, start[1].key, 'Main Account');
+    expect(sameName(d)?.key).toBe(d[1].key);
+    expect(sameName(toggle(d, d[0].key))).toBeUndefined(); // the other one is dropped
   });
 });

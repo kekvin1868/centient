@@ -1,6 +1,7 @@
 // The night menu: every account, pocket and starting balance set in one place (NieR:Automata's layout, VA-11
 // Hall-A's lighting). Rows: tap picks, tap again renames, hold opens the type picker, swipe left drops, right
-// keeps. Projects already running sit under the accounts, tied to the one they pay into. Every change can be undone. It opens the sheets and the flow board; keys go to whichever is on top.
+// keeps. Projects already running sit under the accounts, tied to the one they pay into. Every change can be undone.
+// It opens the sheets and the flow board; keys go to whichever is on top.
 import { FlowArrow } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { formatMoney } from '../../../lib/format';
@@ -27,6 +28,7 @@ import {
   projectsUnset,
   removePocket,
   rename,
+  sameName,
   setCard,
   setKind,
   setProject,
@@ -155,6 +157,12 @@ export function NightMenu({
     if (!kept(draft).length) return;
     const card = cardsUnset(draft)[0];
     const unset = card ?? projectsUnset(draft)[0];
+    const twin = sameName(draft);
+    if (!unset && twin) {
+      pick(draft.indexOf(twin));
+      setRenaming(true);
+      return showToast(`${twin.name} IS THERE TWICE. RENAME ONE`);
+    }
     if (!unset) return setOpen({ kind: 'confirm' });
     pick(draft.indexOf(unset));
     const needs = card

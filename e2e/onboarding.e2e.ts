@@ -173,6 +173,17 @@ test('adds a project already running, tied to the account it pays into', async (
   const row = menu().getByRole('option', { name: /Project 1/ });
   await expect(row).toContainText('4% → BCA');
   await expect(row).toContainText('Rp5.000.000');
+
+  // A name used twice would be refused halfway through the save: CONFIRM asks for another one first.
+  const name = page.getByRole('textbox', { name: 'Account name' });
+  await page.getByRole('button', { name: 'RENAME' }).tap();
+  await name.fill('BCA');
+  await name.press('Enter');
+  await page.getByRole('button', { name: 'CONFIRM ▸' }).tap();
+  await expect(page.getByText('BCA IS THERE TWICE. RENAME ONE')).toBeVisible();
+  await name.fill('Project 1');
+  await name.press('Enter');
+  await expect(row).toBeVisible();
 });
 
 test('the guide has two tabs and closes on a tap outside', async () => {

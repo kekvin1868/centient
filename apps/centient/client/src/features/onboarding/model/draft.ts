@@ -171,6 +171,10 @@ export const paysInto = (d: Draft, a: AccountDraft) =>
 /** Projects still missing their terms or an account to pay into: CONFIRM waits for them. */
 export const projectsUnset = (d: Draft) => d.filter(a => isProject(a) && !paysInto(d, a));
 
+/** The first one named like another above it: the server refuses a second one, so CONFIRM waits for a new name. */
+export const sameName = (d: Draft) =>
+  kept(d).find((a, i, all) => all.findIndex(b => b.name === a.name) < i);
+
 /** Seeded accounts drop and come back; ones added in this draft are simply removed. */
 export const toggle = (d: Draft, k: string) => {
   const a = d.find(x => x.key === k);
@@ -196,8 +200,11 @@ function add(d: Draft, name: string, kind: string): { draft: Draft; key: string 
   return { draft: [...draft.filter(x => !isProject(x)), ...draft.filter(isProject)], key: a.key };
 }
 export const addAccount = (d: Draft) => add(d, 'New Account', 'CASH');
-export const addProject = (d: Draft) =>
-  add(d, `Project ${d.filter(isProject).length + 1}`, 'PROJECT');
+export function addProject(d: Draft) {
+  let n = 1;
+  while (d.some(a => a.name === `Project ${n}`)) n++;
+  return add(d, `Project ${n}`, 'PROJECT');
+}
 
 /** A project's name, the money in it and its terms, all at once. */
 export const setProject = (
