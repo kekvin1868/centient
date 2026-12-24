@@ -2,7 +2,7 @@
 // paint does not carry it.
 import { useState } from 'react';
 import { isCard } from '../../../../src/domain/recurring';
-import { amountInput, showAmount } from '../../lib/amount';
+import { plainAmount, showAmount } from '../../lib/amount';
 import { formatMoney } from '../../lib/format';
 import { attempt } from '../../lib/run';
 import { everyday } from '../../lib/state';
@@ -110,9 +110,7 @@ export function OverLimitSheet({
                     inputMode="numeric"
                     autoFocus
                     value={showAmount(limit, short.currency)}
-                    onChange={e =>
-                      setLimit(amountInput(e.target.value.replace(/\D/g, ''), short.currency).minor)
-                    }
+                    onChange={e => setLimit(plainAmount(e.target.value, short.currency))}
                     className="ml-1 w-32 border-b-2 border-dotted border-current bg-transparent text-right [font-size:16px]"
                   />
                 </span>
