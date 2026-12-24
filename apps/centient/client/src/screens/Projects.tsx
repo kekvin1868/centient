@@ -1,9 +1,10 @@
 // Projects tab (slice-earnings): money in other people's projects that pays a share each round. The list (reworked
 // 2026-12-24): how much is in projects, big, and how it is split; what was earned this month beside the next payout;
 // then a card per project, closed ones folded at the bottom. A card opens its page (U2): its money and round,
-// PAID · WITHDRAW · TOP UP keys, then the rounds, newest first.
+// PAID · WITHDRAW · TOP UP keys, the rounds, newest first, and Delete last.
 import { Block, Button } from 'konsta/react';
 import { useState, type ReactNode } from 'react';
+import { DeleteProjectSheet } from '../features/projects/DeleteProjectSheet';
 import { EditProjectSheet } from '../features/projects/EditProjectSheet';
 import { HistorySheet } from '../features/projects/HistorySheet';
 import { PaidSheet } from '../features/projects/PaidSheet';
@@ -108,9 +109,9 @@ function Split({ items, looks }: { items: ShownProject[]; looks: Map<string, str
 }
 
 function ProjectPage({ p, look, back }: { p: ShownProject; look: string; back: Back }) {
-  const [sheet, setSheet] = useState<'paid' | 'withdraw' | 'undo' | 'history' | 'edit' | null>(
-    null,
-  );
+  const [sheet, setSheet] = useState<
+    'paid' | 'withdraw' | 'undo' | 'history' | 'edit' | 'delete' | null
+  >(null);
   const [dropping, setDropping] = useState<string | null>(null);
   const money = (n: number) => formatMoney(n, p.currency);
   const lastPaid = p.rounds.find(r => r.paidOn && !r.history);
@@ -235,6 +236,21 @@ function ProjectPage({ p, look, back }: { p: ShownProject; look: string; back: B
           </Button>
         </Block>
       )}
+      {!p.waiting && (
+        <Block>
+          <Button large rounded tonal onClick={() => setSheet('delete')}>
+            <span className="font-bold text-negative">Delete project</span>
+          </Button>
+        </Block>
+      )}
+      <DeleteProjectSheet
+        key={`delete:${sheet === 'delete'}`}
+        p={p}
+        look={look}
+        open={sheet === 'delete'}
+        onClose={() => setSheet(null)}
+        onDeleted={back.onBack}
+      />
       {p.current && (
         <PaidSheet
           key={`${p.current.id}:${sheet === 'paid'}`}

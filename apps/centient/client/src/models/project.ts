@@ -49,6 +49,9 @@ export const projectApi = {
   update: (id: string, json: Patch) => call(one.$patch({ param: { id }, json })),
   /** Takes the last payout back. Direct (online only), like editing terms and past rounds. */
   unpaid: (id: string) => call(one.paid.$delete({ param: { id } })),
+  /** Deletes it; what it still holds moves to `toAccountId` (null = nowhere). A retry deletes and pays once. */
+  remove: (id: string, toAccountId: string | null) =>
+    call(one.$delete({ param: { id }, json: { toAccountId } }, ticket(`project-delete:${id}`))),
   /** `key` is made once per sheet, so a double tap adds one round. */
   addHistory: (id: string, json: History, key: string) =>
     call(one.history.$post({ param: { id }, json }, ticket(`project-history:${key}`))),

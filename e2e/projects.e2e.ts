@@ -1,5 +1,5 @@
 // End to end: projects (slice-earnings). Add a project already running, ask money back, PAID with a top up, take
-// the payout back, a past round for the record, and Home's PAYOUTS box. Projects
+// the payout back, a past round for the record, Home's PAYOUTS box, and delete with the money going back. Projects
 // stay out of Home's total and the Money hand. Skips the first run through the API and resets at the end. The
 // server's clock is real, so dates are relative to today.
 import { expect, test, type Page } from '@playwright/test';
@@ -211,7 +211,22 @@ test('offline: PAID and a new project show at once and are sent when the signal 
   expect(p2.current.no).toBe(2);
 });
 
-test('new money leaves the account picked', async () => {
+test('delete one already running: asks where its money goes, the number is free again', async () => {
+  const before = (await balances())['Main Account'];
+  await card('Project 3').tap();
+  await page.getByRole('button', { name: 'Delete project' }).tap();
+  const ask = sheet('Delete Project 3?');
+  await expect(ask.getByRole('button', { name: 'PICK ONE' })).toBeDisabled();
+  await ask.getByRole('radio', { name: /^Main Account/ }).tap();
+  await expect(ask.getByRole('radio', { name: /^Main Account/ })).toContainText('→');
+  await ask.getByRole('button', { name: 'DELETE' }).tap();
+  await expect(ask).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
+  await expect(card('Project 3')).toHaveCount(0);
+  await settled('Main Account').toBe(before + 4_500_000);
+});
+
+test('new money leaves the account picked, and a delete puts it back there without asking', async () => {
   const before = (await balances())['Main Account'];
   await page.getByRole('button', { name: '+ New project' }).tap();
   const form = sheet('New project');
@@ -237,4 +252,16 @@ test('new money leaves the account picked', async () => {
   await form.getByRole('button', { name: 'ADD PROJECT' }).tap();
   await expect(page.getByText('⏳ Waiting')).toHaveCount(0);
   await settled('Main Account').toBe(before - 1_000_000);
+
+  await card('Project 3').tap();
+  await page.getByRole('button', { name: 'Delete project' }).tap();
+  const ask = sheet('Delete Project 3?');
+  await expect(ask.getByText('Goes back to')).toBeVisible();
+  await expect(ask.getByRole('radio')).toHaveCount(0);
+  await ask.getByRole('button', { name: 'DELETE' }).tap();
+  await expect(ask).toBeHidden();
+  await settled('Main Account').toBe(before);
+  // The log keeps both moves, named even though the project is gone.
+  await tab('Home').tap();
+  await expect(page.getByText('Deleted project → Main Account').first()).toBeVisible();
 });
