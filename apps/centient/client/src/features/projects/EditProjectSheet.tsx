@@ -1,51 +1,49 @@
-// Edit terms (follow-up grill F1): name, expected %, round length, Recurring / Fixed, pays into. A new % re-prices
-// the open round's expected share; a new length moves its due day (start + length); the rest counts from the next
-// payout. Only what changed is sent.
+// Edit terms (follow-up grill F1): the project's form without its money. A new % re-prices the open round's expected
+// share; a new length moves its due day (start + length); the rest counts from the next payout. Only what changed is
+// sent.
 import { Block, Button } from 'konsta/react';
 import { useState } from 'react';
 import { persist } from '../../models/query';
-import { payAccounts, projectApi, type Project } from '../../models/project';
-import { InputRow, PickerRow } from '../../ui/Fields';
-import { Group } from '../../ui/List';
-import { Segmented } from '../../ui/Segmented';
+import { projectApi, type Project } from '../../models/project';
 import { Sheet } from '../../ui/Sheet';
-
-type Mode = 'RECURRING' | 'FIXED';
+import { ProjectFields, projectProblem, termsOf, type ProjectForm } from './ProjectFields';
+import { useAccountOptions } from './useAccountOptions';
 
 export function EditProjectSheet({
   p,
+  look,
   open,
   onClose,
 }: {
   p: Project;
+  look: string;
   open: boolean;
   onClose: () => void;
 }) {
-  const [name, setName] = useState(p.name);
-  const [rate, setRate] = useState(String(p.ratePct));
-  const [days, setDays] = useState(String(p.roundDays));
-  const [mode, setMode] = useState<Mode>(p.mode);
-  const [into, setInto] = useState<string | null>(p.paysIntoId);
-  const pct = Number(rate.replace(',', '.'));
-  const n = Number(days);
-  const error = !name.trim()
-    ? 'Name the project'
-    : !rate || !(pct >= 0 && pct <= 100)
-      ? 'Expected % from 0 to 100'
-      : !(Number.isInteger(n) && n >= 1 && n <= 366)
-        ? 'Round length: 1 to 366 days'
-        : mode === 'FIXED' && p.current?.withdrawal
-          ? 'Cancel the withdraw first (fixed pays it all back)'
-          : null;
+  const [form, setForm] = useState<ProjectForm>({
+    name: p.name,
+    amount: p.balance,
+    rate: String(p.ratePct),
+    days: String(p.roundDays),
+    started: p.startedOn,
+    into: p.paysIntoId,
+    mode: p.mode,
+  });
+  const accounts = useAccountOptions(p.currency);
+  const { ratePct, roundDays } = termsOf(form);
+  const name = form.name.trim() || p.name;
+  const error =
+    projectProblem(form, 'edit') ??
+    (form.mode === 'FIXED' && p.current?.withdrawal ? 'Cancel the withdraw first' : null);
 
   const save = async () => {
     if (error) return;
     const json = {
-      ...(name.trim() !== p.name && { name: name.trim() }),
-      ...(pct !== p.ratePct && { ratePct: pct }),
-      ...(n !== p.roundDays && { roundDays: n }),
-      ...(mode !== p.mode && { mode }),
-      ...(into && into !== p.paysIntoId && { paysIntoId: into }),
+      ...(name !== p.name && { name }),
+      ...(ratePct !== p.ratePct && { ratePct }),
+      ...(roundDays !== p.roundDays && { roundDays }),
+      ...(form.mode !== p.mode && { mode: form.mode }),
+      ...(form.into && form.into !== p.paysIntoId && { paysIntoId: form.into }),
     };
     if (!Object.keys(json).length || (await persist(() => projectApi.update(p.id, json))))
       onClose();
@@ -53,34 +51,17 @@ export function EditProjectSheet({
 
   return (
     <Sheet open={open} onClose={onClose} title="Edit project">
-      <Group foot="A new % changes this round's expected share. A new length moves its due day.">
-        <InputRow label="Name" value={name} onInput={setName} maxLength={60} />
-        <InputRow label="Expected % a round" value={rate} onInput={setRate} inputMode="decimal" />
-        <InputRow label="Round (days)" value={days} onInput={setDays} inputMode="numeric" />
-        <PickerRow
-          label="Pays into"
-          value={into}
-          options={payAccounts(p.currency).map(a => ({ value: a.id, label: a.name }))}
-          onChange={setInto}
-        />
-      </Group>
-      <Segmented
-        label="Type"
-        value={mode}
-        onChange={setMode}
-        options={[
-          { value: 'RECURRING', label: 'Recurring' },
-          { value: 'FIXED', label: 'Fixed (one round)' },
-        ]}
+      <ProjectFields
+        form={form}
+        onChange={setForm}
+        kind="edit"
+        auto={p.name}
+        look={look}
+        accounts={accounts}
+        currency={p.currency}
       />
       <Block>
-        <Button
-          large
-          rounded
-          disabled={Boolean(error)}
-
-          onClick={save}
-        >
+        <Button large rounded disabled={Boolean(error)} onClick={save}>
           {error ?? 'SAVE'}
         </Button>
       </Block>

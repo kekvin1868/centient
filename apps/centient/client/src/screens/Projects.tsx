@@ -17,6 +17,7 @@ import { dayWords } from '../models/dates';
 import { persist } from '../models/query';
 import {
   dayShort,
+  lookAt,
   projectApi,
   sortProjects,
   type ShownProject,
@@ -40,7 +41,7 @@ function Hero({ left, right }: { left: [string, string]; right: [string, string]
   );
 }
 
-function ProjectPage({ p, back }: { p: ShownProject; back: Back }) {
+function ProjectPage({ p, look, back }: { p: ShownProject; look: string; back: Back }) {
   const [sheet, setSheet] = useState<'paid' | 'withdraw' | 'undo' | 'history' | 'edit' | null>(
     null,
   );
@@ -85,6 +86,7 @@ function ProjectPage({ p, back }: { p: ShownProject; back: Back }) {
       <EditProjectSheet
         key={`edit:${sheet === 'edit'}`}
         p={p}
+        look={look}
         open={sheet === 'edit'}
         onClose={() => setSheet(null)}
       />
@@ -183,8 +185,12 @@ export function Projects() {
   const [id, open, back, returned] = useSubPage<string>();
   const [adding, setAdding] = useState(false);
   const [showClosed, setShowClosed] = useState(false);
-  const picked = data?.items.find(p => p.id === id);
-  if (picked) return <ProjectPage p={picked} back={{ label: 'Projects', onBack: back }} />;
+  const place = data?.items.findIndex(p => p.id === id) ?? -1;
+  const picked = data?.items[place];
+  if (picked)
+    return (
+      <ProjectPage p={picked} look={lookAt(place)} back={{ label: 'Projects', onBack: back }} />
+    );
 
   const { open: running, closed } = sortProjects(data?.items ?? []);
   const t = data?.totals.find(x => x.currency === 'IDR') ?? data?.totals[0];

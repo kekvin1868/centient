@@ -9,10 +9,18 @@ import { call, client, type Req, type Res } from './api';
 import { everyday } from '../lib/state';
 import { monthDay } from './dates';
 
-import { bpOf, dayOf, dueOf, expectedOf, lateDays, payoutOf } from '../../../src/domain/rounds';
+import {
+  bpOf,
+  dayOf,
+  dueOf,
+  expectedOf,
+  lateDays,
+  nextProjectName,
+  payoutOf,
+} from '../../../src/domain/rounds';
 import { outbox, outboxItems, type OutboxItem, type ProjectOp } from './outbox';
 
-export { bpOf, dueOf, expectedOf, payoutOf };
+export { bpOf, dueOf, expectedOf, nextProjectName, payoutOf };
 
 type List = Res<typeof client.api.projects.$get>;
 export type Project = List['items'][number];
@@ -128,6 +136,12 @@ export function roundChip(p: Project) {
     tone: r.day >= p.roundDays - 2 ? ('soon' as const) : ('due' as const),
   };
 }
+
+/**
+ * A project's colour class by its place in the whole list, oldest first (styles.css `proj-*`).
+ * ponytail: deleting one moves the colours after it up; save a colour per project if that ever confuses.
+ */
+export const lookAt = (place: number) => `proj-${Math.max(0, place) % 5}`;
 
 /** Open projects first (late first, then by due day), closed ones after. */
 export function sortProjects(items: Project[]) {
