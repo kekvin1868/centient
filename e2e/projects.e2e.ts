@@ -263,5 +263,9 @@ test('new money leaves the account picked, and a delete puts it back there witho
   await settled('Main Account').toBe(before);
   // The log keeps both moves, named even though the project is gone.
   await tab('Home').tap();
-  await expect(page.getByText('Deleted project → Main Account').first()).toBeVisible();
+  await page.getByText('Deleted project → Main Account').first().tap();
+  // Read only: the account it left is gone, so there is nothing to pick.
+  const row = sheet('Deleted project → Main Account');
+  await expect(row.getByText('Project 3 deleted')).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Save' })).toHaveCount(0);
 });
