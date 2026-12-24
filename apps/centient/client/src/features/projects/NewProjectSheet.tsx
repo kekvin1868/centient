@@ -43,7 +43,7 @@ function Choice({
 }
 
 export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const accounts = useAccountOptions();
+  const options = useAccountOptions();
   const projects = useProjects().data?.items ?? [];
   const look = lookAt(projects.length);
   const auto = nextProjectName(
@@ -53,13 +53,17 @@ export function NewProjectSheet({ open, onClose }: { open: boolean; onClose: () 
   // The new account's id, made once per sheet: a double tap or a retry is one project.
   const [id] = useState(uuid);
   // Shares usually land in a bank account: the first one, else the first account.
-  const first = (accounts.find(a => a.kind === 'BANK') ?? accounts[0])?.value ?? null;
+  const first = (options.find(a => a.kind === 'BANK') ?? options[0])?.value ?? null;
   const [kind, setKind] = useState<'new' | 'running' | null>(null);
   const [form, setForm] = useState(emptyProject(first));
   const [from, setFrom] = useState<string | null>(first);
-  const currency = accounts.find(a => a.value === form.into)?.currency ?? 'IDR';
-  const source = kind === 'new' ? accounts.find(a => a.value === from) : undefined;
+  const currency = options.find(a => a.value === form.into)?.currency ?? 'IDR';
+  const source = kind === 'new' ? options.find(a => a.value === from) : undefined;
   const sameMoney = !source || source.currency === currency;
+  // The account it comes from counts down while the amount is typed, on both tiles when it is also the one paid into.
+  const accounts = options.map(a =>
+    a === source && sameMoney ? { ...a, change: -(form.amount ?? 0) } : a,
+  );
   const error =
     projectProblem(form) ??
     (kind === 'new' && !source ? 'Pick the account' : null) ??
