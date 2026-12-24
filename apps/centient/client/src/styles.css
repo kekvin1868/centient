@@ -364,8 +364,9 @@ body::after {
   --rarity: var(--miku);
 }
 
-/* A project's own colour, by its place in the list (features/projects): its tile, its card's edge, its part of the
-   total. Same in both themes; --on-violet (dark ink) is 8.6:1 or better on each. No button uses them. */
+/* A project's own colour, by its place in the list (features/projects): its tile, its round's bar, its part of the
+   total, the picked chips in its form. Same in both themes; --on-violet (dark ink) is 8.6:1 or better on each. No
+   button uses them. */
 .proj-0 {
   --proj: #8ec9ff;
 }

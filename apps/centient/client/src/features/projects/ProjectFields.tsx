@@ -24,7 +24,7 @@ export type ProjectForm = {
   mode: NewProject['mode'];
 };
 /** `new`: money leaves an account now. `running`: it is in there already. `edit`: only the terms. */
-export type FormKind = 'new' | 'running' | 'edit';
+type FormKind = 'new' | 'running' | 'edit';
 
 export const emptyProject = (into: string | null): ProjectForm => ({
   name: '',
