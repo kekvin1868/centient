@@ -244,7 +244,7 @@ test('new money leaves the account picked, and a delete puts it back there witho
     await box.pressSequentially(keys);
     await expect(box).toHaveValue(shows);
   };
-  await type('Share each round, other', '-3a,7,5%', '3,75');
+  await type('Share each round, other', '-3a,7.,5%', '3,75');
   await type('Days in a round, other', '1x0.', '10');
   await type('How much', 'Rp1+0a00.0-0*0e', '1.000.000');
   await expect(left(before - 1_000_000)).toBeVisible();

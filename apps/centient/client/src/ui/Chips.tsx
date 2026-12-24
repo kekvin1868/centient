@@ -5,7 +5,7 @@ import { useId, useState } from 'react';
 
 /** Digits only; with `decimal`, one point or comma as well. */
 const numeric = (s: string, decimal: boolean) =>
-  decimal ? s.replace(/[^\d.,]/g, '').replace(/([.,].*?)[.,]+/g, '$1') : s.replace(/\D/g, '');
+  s.replace(/\D/g, (c, i: number) => (decimal && i === s.search(/[.,]/) ? c : ''));
 
 export function Chips<T extends string>({
   label,
