@@ -7,7 +7,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { call, client, type Req, type Res } from './api';
 import { everyday } from '../lib/state';
-import { monthDay } from './dates';
+import { daysBetween, jakartaToday, monthDay } from './dates';
 
 import {
   bpOf,
@@ -125,15 +125,16 @@ export const payAccounts = (currency?: string) =>
 /** A day as the cards print it: "3 DEC". */
 export const dayShort = (d: string) => monthDay(d).toUpperCase();
 
-/** The words for a round's state on its card chip: "DAY 9/14 · 3 DEC", "2 DAYS LATE". */
-export function roundChip(p: Project) {
+/** The words for a round's state on its tag: "5 DAYS LEFT", "DUE TODAY", "2 DAYS LATE". */
+export function roundChip(p: Project, today = jakartaToday()) {
   const r = p.current;
-  if (!r) return { text: `CLOSED ${dayShort(p.closedOn ?? p.startedOn)}`, tone: 'due' as const };
-  if (r.lateDays > 0)
-    return { text: `${r.lateDays} DAY${r.lateDays > 1 ? 'S' : ''} LATE`, tone: 'late' as const };
+  const days = (n: number) => `${n} DAY${n === 1 ? '' : 'S'}`;
+  if (!r) return { text: `CLOSED ${dayShort(p.closedOn ?? p.startedOn)}`, tone: 'plain' as const };
+  if (r.lateDays > 0) return { text: `${days(r.lateDays)} LATE`, tone: 'warn' as const };
+  const left = daysBetween(today, r.dueOn);
   return {
-    text: `DAY ${r.day}/${p.roundDays} · ${dayShort(r.dueOn)}`,
-    tone: r.day >= p.roundDays - 2 ? ('soon' as const) : ('due' as const),
+    text: left > 0 ? `${days(left)} LEFT` : 'DUE TODAY',
+    tone: left <= 2 ? ('miku' as const) : ('plain' as const),
   };
 }
 

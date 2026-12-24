@@ -12,14 +12,13 @@ const project = (o: { id?: string; closedOn?: string; current?: Cur | null } = {
   }) as unknown as Project;
 
 describe('project cards', () => {
-  it('says how far into the round, soon in the last days, or how late', () => {
-    expect(roundChip(project())).toEqual({ text: 'DAY 4/14 · 8 DEC', tone: 'due' });
-    expect(roundChip(project({ current: { day: 12 } })).tone).toBe('soon');
-    expect(roundChip(project({ current: { lateDays: 1 } }))).toEqual({
-      text: '1 DAY LATE',
-      tone: 'late',
-    });
-    expect(roundChip(project({ current: { lateDays: 3 } })).text).toBe('3 DAYS LATE');
+  it('says how long is left, soon in the last two days, or how late', () => {
+    const on = (today: string, current: Cur = {}) => roundChip(project({ current }), today);
+    expect(on('2026-11-28')).toEqual({ text: '10 DAYS LEFT', tone: 'plain' });
+    expect(on('2026-12-07')).toEqual({ text: '1 DAY LEFT', tone: 'miku' });
+    expect(on('2026-12-08')).toEqual({ text: 'DUE TODAY', tone: 'miku' });
+    expect(on('2026-12-09', { lateDays: 1 })).toEqual({ text: '1 DAY LATE', tone: 'warn' });
+    expect(on('2026-12-11', { lateDays: 3 }).text).toBe('3 DAYS LATE');
     expect(roundChip(project({ current: null, closedOn: '2026-11-24' })).text).toBe(
       'CLOSED 24 NOV',
     );

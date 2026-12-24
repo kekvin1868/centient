@@ -63,10 +63,10 @@ test('add a project already running: no transfer, kept off Home and Money', asyn
   await expect(form).toBeHidden();
 
   await expect(page.getByText('Rp5.000.000').first()).toBeVisible();
-  await expect(card('Project 1')).toContainText('DAY 1/14');
-  await expect(card('Project 1')).toContainText('~+Rp250.000');
+  await expect(card('Project 1')).toContainText('14 DAYS LEFT');
+  await expect(card('Project 1')).toContainText('+Rp250.000');
   // Already running = an opening balance on the project; Main Account untouched, Home's total too.
-  await expect(page.getByText('⏳ WAITING')).toHaveCount(0);
+  await expect(page.getByText('⏳ Waiting')).toHaveCount(0);
   await settled('Project 1').toBe(5_000_000);
   expect((await balances())['Main Account']).toBe(20_000_000);
   await tab('Home').tap();
@@ -84,8 +84,8 @@ test('withdraw half: REQUESTED stamp and what stays vs comes back', async () => 
   await w.getByRole('button', { name: 'REQUEST Rp2.500.000' }).tap();
   await expect(w).toBeHidden();
   const screen = page.getByRole('main');
-  await expect(screen.getByText('REQUESTED')).toBeVisible();
-  await expect(screen.getByText(/stays Rp2\.500\.000/)).toBeVisible();
+  await expect(screen.getByText('Requested')).toBeVisible();
+  await expect(screen.getByText('Rp2.500.000 stays')).toBeVisible();
 });
 
 test('PAID with the withdraw paid out and a top up for the next round', async () => {
@@ -105,10 +105,10 @@ test('PAID with the withdraw paid out and a top up for the next round', async ()
   await settled('Main Account').toBe(20_000_000 + 250_000 + 2_500_000 - 1_000_000);
   expect((await balances())['Project 1']).toBe(3_500_000);
   const screen = page.getByRole('main');
-  await expect(screen.getByText('REQUESTED')).toHaveCount(0);
+  await expect(screen.getByText('Requested')).toHaveCount(0);
   await expect(screen.getByText('~+Rp175.000').first()).toBeVisible();
   await expect(screen.getByText(/withdrew Rp2\.500\.000/)).toBeVisible();
-  await expect(screen.getByText('+Rp250.000')).toBeVisible();
+  await expect(screen.getByText('+Rp250.000').first()).toBeVisible();
 });
 
 test('take back the last payout', async () => {
@@ -118,7 +118,7 @@ test('take back the last payout', async () => {
   await settled('Main Account').toBe(20_000_000);
   expect((await balances())['Project 1']).toBe(5_000_000);
   // The ask is back on the open round.
-  await expect(page.getByRole('main').getByText('REQUESTED')).toBeVisible();
+  await expect(page.getByRole('main').getByText('Requested')).toBeVisible();
 
   // Paying the same round again is a new save (its own ticket), not a refused repeat.
   await page.getByRole('button', { name: 'PAID', exact: true }).tap();
@@ -138,8 +138,8 @@ test('edit terms: a new % re-prices this round', async () => {
   await e.getByRole('button', { name: 'SAVE' }).tap();
   await expect(e).toBeHidden();
   // Round 2 holds 2.5jt: 4.5% = 112.500.
-  await expect(page.getByRole('main').getByText('4.5%')).toBeVisible();
-  await expect(page.getByRole('main').getByText('~+Rp112.500').first()).toBeVisible();
+  await expect(page.getByRole('main').getByText('4.5% every 14 days')).toBeVisible();
+  await expect(page.getByRole('main').getByText('+Rp112.500').first()).toBeVisible();
 });
 
 test('a past round is history only: totals see it, balances do not', async () => {
@@ -189,7 +189,7 @@ test('offline: PAID and a new project show at once and are sent when the signal 
   await paid.getByRole('button', { name: 'PAID', exact: true }).tap();
   await expect(paid).toBeHidden();
   // Shown at once: the next round, marked waiting; take back waits for the server.
-  await expect(page.getByText('⏳ WAITING').first()).toBeVisible();
+  await expect(page.getByText('⏳ Waiting').first()).toBeVisible();
   await expect(page.getByRole('main').getByText('Round 2')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Take back the last payout' })).toHaveCount(0);
 
@@ -201,10 +201,10 @@ test('offline: PAID and a new project show at once and are sent when the signal 
   await form.getByRole('textbox', { name: 'Money in it now' }).fill('4500000');
   await form.getByRole('radio', { name: '3%' }).tap();
   await form.getByRole('button', { name: 'ADD PROJECT' }).tap();
-  await expect(card('Project 3')).toContainText('⏳ WAITING');
+  await expect(card('Project 3')).toContainText('⏳ Waiting');
 
   await page.context().setOffline(false);
-  await expect(page.getByText('⏳ WAITING')).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByText('⏳ Waiting')).toHaveCount(0, { timeout: 15_000 });
   await settled('Project 3').toBe(4_500_000);
   const list = await (await page.request.get('/api/projects')).json();
   const p2 = list.items.find((p: { name: string }) => p.name === 'Project 2');
@@ -235,6 +235,6 @@ test('new money leaves the account picked', async () => {
   await expect(left(before - 1_000_000)).toBeVisible();
   await form.getByRole('radio', { name: '4%' }).tap();
   await form.getByRole('button', { name: 'ADD PROJECT' }).tap();
-  await expect(page.getByText('⏳ WAITING')).toHaveCount(0);
+  await expect(page.getByText('⏳ Waiting')).toHaveCount(0);
   await settled('Main Account').toBe(before - 1_000_000);
 });
