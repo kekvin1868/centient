@@ -11,6 +11,8 @@ export type ProjectRow = {
   round_days: number;
   mode: 'RECURRING' | 'FIXED';
   pays_into_id: string;
+  /** Where its first money came from; null = already running when it was added. */
+  from_id: string | null;
   started_on: string;
   closed_on: string | null;
 };
@@ -64,7 +66,7 @@ export function projectsRepo(db: D1Database) {
       const [projects, rounds, withdrawals] = await db.batch<unknown>([
         s(
           `SELECT p.account_id, a.name, a.currency_code, p.rate_bp, p.round_days, p.mode, p.pays_into_id,
-                  p.started_on, p.closed_on
+                  p.from_id, p.started_on, p.closed_on
            FROM projects p JOIN accounts a ON a.id = p.account_id
            WHERE p.workspace_id = ? AND a.deleted_at IS NULL ORDER BY a.rowid`,
           ws,
@@ -83,6 +85,17 @@ export function projectsRepo(db: D1Database) {
         rounds: rounds.results as RoundRow[],
         withdrawals: withdrawals.results as WithdrawalRow[],
       };
+    },
+
+    /** Deleted projects by name ("Project 1 (deleted)"): their entries stay, so an export can still say whose. */
+    deleted(ws: string) {
+      return all<{ id: string; name: string; currency_code: string }>(
+        db,
+        `SELECT a.id, replace(a.name, ' ' || a.id || ')', ')') AS name, a.currency_code
+         FROM projects p JOIN accounts a ON a.id = p.account_id
+         WHERE p.workspace_id = ? AND a.deleted_at IS NOT NULL`,
+        ws,
+      );
     },
 
     /** Whether this account is already a project (a repeat of a create). */
@@ -111,18 +124,34 @@ export function projectsRepo(db: D1Database) {
           due_day: null,
         }),
         s(
-          `INSERT INTO projects (account_id, workspace_id, rate_bp, round_days, mode, pays_into_id, started_on)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO projects (account_id, workspace_id, rate_bp, round_days, mode, pays_into_id, from_id, started_on)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           p.account_id,
           ws,
           p.rate_bp,
           p.round_days,
           p.mode,
           p.pays_into_id,
+          p.from_id,
           p.started_on,
         ),
         roundInsert(ws, p.account_id, first),
       ];
+    },
+
+    /**
+     * Takes a project off every list. Unlike an account's delete its entries stay: the shares are real income and the
+     * money that went in and out is real too. The name gets its id behind it (names are unique), so a new project can
+     * use it again.
+     */
+    removeStatement(ws: string, projectId: string, now: string) {
+      return s(
+        `UPDATE accounts SET deleted_at = ?, name = name || ' (deleted ' || id || ')'
+         WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL`,
+        now,
+        projectId,
+        ws,
+      );
     },
 
     /** Ends a round with its payout; then either the next round starts or the project closes. */

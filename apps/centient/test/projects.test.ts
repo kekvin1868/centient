@@ -229,6 +229,59 @@ describe('projects', () => {
     );
   });
 
+  it('deletes one: what it holds goes back where it came from, shares stay, its name is free again', async () => {
+    const t = await workspace('2026-11-24');
+    const ovo = (await t.svc().accounts.create({ name: 'OVO', kind: 'EWALLET' })).id;
+    const id = await t.make();
+    expect((await t.project(id)).fromId).toBe(t.bca);
+    // Half was withdrawn into another account: only what is still inside goes back.
+    await t.svc().projects.withdraw(id, { amount: 2_000_000 });
+    await t.svc().projects.paid(id, { paidOn: '2026-11-24', share: 250_000, paysIntoId: ovo });
+    await t.svc().projects.remove(id, { toAccountId: t.bca });
+    expect(await t.balance(t.bca)).toBe(18_000_000);
+    expect(await t.balance(ovo)).toBe(2_250_000);
+    expect((await t.svc().projects.list()).items).toEqual([]);
+    const { accounts } = await t.svc().ledger.balances();
+    expect(accounts.some(a => a.id === id)).toBe(false);
+    await expect(t.svc().projects.remove(id, { toAccountId: t.bca })).rejects.toThrow('not found');
+    expect((await t.project(await t.make())).name).toBe('Project 1');
+  });
+
+  it('deletes one already running: into the account picked, or nowhere when it never came back', async () => {
+    const t = await workspace('2026-11-24');
+    const a = await t.make({ fromAccountId: null });
+    expect((await t.project(a)).fromId).toBeNull();
+    await expect(t.svc().projects.remove(a, { toAccountId: a })).rejects.toThrow('must be one of');
+    await t.svc().projects.remove(a, { toAccountId: t.bca });
+    expect(await t.balance(t.bca)).toBe(25_000_000);
+    // The export still names it.
+    expect(await t.svc().workspace.csv({})).toContain('Project 1 (deleted),-5000000,IDR');
+    const b = await t.make({ fromAccountId: null });
+    await t.svc().projects.remove(b, { toAccountId: null });
+    expect(await t.balance(t.bca)).toBe(25_000_000);
+    expect((await t.svc().projects.list()).totals).toEqual([]);
+  });
+
+  it('migration 0033 finds where older projects got their money', async () => {
+    const [before, after] = migrationsSql().split("-- Which account a project's first money");
+    const seed = `INSERT INTO workspaces (id, name) VALUES ('w', 'Old');
+      INSERT INTO accounts (id, workspace_id, name, kind, currency_code) VALUES
+        ('bca', 'w', 'BCA', 'BANK', 'IDR'), ('new', 'w', 'P1', 'IOU', 'IDR'), ('run', 'w', 'P2', 'IOU', 'IDR');
+      INSERT INTO projects (account_id, workspace_id, rate_bp, round_days, mode, pays_into_id, started_on) VALUES
+        ('new', 'w', 400, 14, 'RECURRING', 'bca', '2026-11-10'), ('run', 'w', 400, 14, 'RECURRING', 'bca', '2026-11-10');
+      INSERT INTO transactions (id, workspace_id, type, occurred_at, note) VALUES
+        ('t1', 'w', 'TRANSFER', '2026-11-10T03:00:00Z', 'Into P1'), ('t2', 'w', 'TRANSFER', '2026-11-24T03:00:00Z', 'Top up · P2');
+      INSERT INTO entries (transaction_id, account_id, amount) VALUES
+        ('t1', 'bca', -5), ('t1', 'new', 5), ('t2', 'bca', -1), ('t2', 'run', 1);`;
+    const db = testD1(`${before}\n${seed}\n-- Which account a project's first money${after}`);
+    const rows = (await db.prepare('SELECT account_id, from_id FROM projects ORDER BY 1').all())
+      .results;
+    expect(rows).toEqual([
+      { account_id: 'new', from_id: 'bca' },
+      { account_id: 'run', from_id: null },
+    ]);
+  });
+
   it('reminds a payout on its due day only', async () => {
     const t = await workspace('2026-11-10');
     await t.make();

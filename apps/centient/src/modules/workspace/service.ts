@@ -141,6 +141,7 @@ export function createWorkspaceService({
       const name = (rows: { id: string; name: string }[], id: string | null) =>
         rows.find(r => r.id === id)?.name ?? '';
       const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+      const accounts = [...c.accounts, ...(await repos.projects.deleted(ws))];
       const lines = ['date,type,account,amount,currency,envelope,category,merchant,note'];
       let cursor: string | undefined;
       do {
@@ -155,7 +156,7 @@ export function createWorkspaceService({
           // One row per account line; an ALLOCATE has none, so it gets one row per envelope line.
           const rows = t.entries.length
             ? t.entries.map(e => {
-                const acc = c.accounts.find(a => a.id === e.account_id);
+                const acc = accounts.find(a => a.id === e.account_id);
                 return [acc?.name ?? '', e.amount, acc?.currency_code ?? '', envelopes];
               })
             : t.allocations.map(a => {

@@ -180,6 +180,7 @@ function apply(items: ShownProject[], op: ProjectOp, today: string): ShownProjec
       roundDays: j.roundDays,
       mode: j.mode,
       paysIntoId: j.paysIntoId,
+      fromId: j.fromAccountId,
       startedOn: j.startedOn,
       closedOn: null,
       earned: 0,

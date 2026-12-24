@@ -56,6 +56,9 @@ export function entryRow(e: EntryView & { command: Command | null }, cat: Catalo
 function baseRow(e: EntryView & { command: Command | null }, cat: Catalog): EntryRow {
   const name = (rows: { id: string; name: string }[], id?: string | null) =>
     rows.find(r => r.id === id)?.name ?? '';
+  // Only a deleted project keeps its entries, so an account that is gone was one (its name is in the note).
+  const account = (id?: string | null) =>
+    nameOf(cat.accounts, id) || (cat.accounts.length ? 'Deleted project' : '');
   const accCur = (id?: string | null) =>
     cat.accounts.find(a => a.id === id)?.currency_code ?? 'IDR';
   const c = e.command;
@@ -68,7 +71,7 @@ function baseRow(e: EntryView & { command: Command | null }, cat: Catalog): Entr
       emoji: opening ? '🏁' : '⚖️',
       title: opening ? 'Starting balance' : 'Balance correction',
       sub: [
-        name(cat.accounts, line?.account_id),
+        account(line?.account_id),
         !opening && category !== 'Balance adjustment' ? category : '',
       ]
         .filter(Boolean)
@@ -104,7 +107,7 @@ function baseRow(e: EntryView & { command: Command | null }, cat: Catalog): Entr
     case 'TRANSFER':
       return {
         emoji: '🔁',
-        title: `${name(cat.accounts, c.fromAccountId)} → ${name(cat.accounts, c.toAccountId)}`,
+        title: `${account(c.fromAccountId)} → ${account(c.toAccountId)}`,
         sub: [
           cat.accounts.some(a => a.id === c.fromAccountId && a.kind === 'IOU')
             ? 'Paid back'

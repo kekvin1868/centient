@@ -48,6 +48,12 @@ export const projectsRoutes = new Hono<AppEnv>()
     },
   )
 
+  // `toAccountId` = where the money still in it goes; null = it never came back.
+  .delete('/:id', json(z.object({ toAccountId: id.nullable() })), async c => {
+    await c.var.services.projects.remove(c.req.param('id'), c.req.valid('json'));
+    return c.json({ ok: true });
+  })
+
   .post(
     '/:id/paid',
     json(
