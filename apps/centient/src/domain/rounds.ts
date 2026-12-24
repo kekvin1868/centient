@@ -49,3 +49,15 @@ export function payoutOf(p: {
     topUp: closes ? 0 : (p.topUp ?? 0),
   };
 }
+
+/**
+ * The name a new project gets when none is typed: "Project 3" after two projects. When that one is taken (an earlier
+ * project was deleted), the first number that is free, so numbers never run past how many projects there are.
+ * `taken` = every account name (they are unique).
+ */
+export function nextProjectName(projects: string[], taken: string[] = projects) {
+  const free = (n: number) => !taken.includes(`Project ${n}`);
+  let n = projects.length + 1;
+  if (!free(n)) for (n = 1; !free(n);) n++;
+  return `Project ${n}`;
+}

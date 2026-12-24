@@ -1,7 +1,14 @@
 // Projects (slice-earnings): round maths, and the service end to end on the owner's examples (2026-11-27).
 import { describe, expect, it } from 'vitest';
 import { payoutNotes } from '../src/domain/reminders';
-import { dayOf, dueOf, expectedOf, lateDays, payoutOf } from '../src/domain/rounds';
+import {
+  dayOf,
+  dueOf,
+  expectedOf,
+  lateDays,
+  nextProjectName,
+  payoutOf,
+} from '../src/domain/rounds';
 import { migrationsSql, testD1 } from './d1shim';
 import { world } from './world';
 
@@ -84,6 +91,18 @@ describe('round maths', () => {
         topUp: 2_500_000,
       }),
     ).toMatchObject({ next: 5_000_000, nextExpected: 250_000 });
+  });
+});
+
+describe('the name of a new project', () => {
+  it('counts on from the projects there are, and reuses a deleted number instead of running past it', () => {
+    expect(nextProjectName([])).toBe('Project 1');
+    expect(nextProjectName(['Project 1', 'Kos Depok'])).toBe('Project 3');
+    // Three, the last one deleted: Project 3 again. The first one deleted: 3 is taken, so its number comes back.
+    expect(nextProjectName(['Project 1', 'Project 2'])).toBe('Project 3');
+    expect(nextProjectName(['Project 2', 'Project 3'])).toBe('Project 1');
+    // An ordinary account may hold the name too.
+    expect(nextProjectName(['Kos'], ['Kos', 'BCA', 'Project 2'])).toBe('Project 1');
   });
 });
 
