@@ -217,7 +217,16 @@ test('new money leaves the account picked', async () => {
   const form = sheet('New project');
   await form.getByRole('button', { name: /NEW MONEY/ }).tap();
   await form.getByRole('combobox', { name: 'Money from' }).selectOption(main);
-  await form.getByRole('textbox', { name: 'How much' }).fill('1000000');
+  // The keyboard types numbers only: letters and symbols never land, in the amount and in the typed chips.
+  const type = async (name: string, keys: string, shows: string) => {
+    const box = form.getByRole('textbox', { name });
+    await box.fill('');
+    await box.pressSequentially(keys);
+    await expect(box).toHaveValue(shows);
+  };
+  await type('Share each round, other', '-3a,7,5%', '3,75');
+  await type('Days in a round, other', '1x0.', '10');
+  await type('How much', 'Rp1+0a00.0-0*0e', '1.000.000');
   await form.getByRole('radio', { name: '4%' }).tap();
   await form.getByRole('button', { name: 'ADD PROJECT' }).tap();
   await expect(page.getByText('⏳ WAITING')).toHaveCount(0);

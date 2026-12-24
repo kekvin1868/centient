@@ -16,6 +16,8 @@ export function useSumInput(
   value: number | null,
   currency: string,
   onChange: (minor: number | null, invalid: boolean) => void,
+  /** The keyboard types digits only (and a decimal point where the currency has cents); sums come from the keys. */
+  numbersOnly = false,
 ) {
   const ref = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(showAmount(value, currency));
@@ -26,13 +28,31 @@ export function useSumInput(
     if (amountInput(text, currency).minor !== value) setText(showAmount(value, currency));
   }, [value, currency]);
   useEffect(() => () => clearTimeout(leaving.current), []);
+  // Refused before it lands, so nothing flickers and the caret stays. Our own keys don't raise beforeinput.
+  useEffect(() => {
+    const el = ref.current;
+    if (!numbersOnly || !el) return;
+    const guard = (e: InputEvent) => {
+      const typed = e.data ?? e.dataTransfer?.getData('text/plain') ?? '';
+      const ok = /^insertFrom/.test(e.inputType)
+        ? /^\s*(rp\.?)?[\d.,\s]*$/i // a pasted "Rp5.000.000" is a number too; "5jt" is not
+        : DECIMALS[currency]
+          ? /^[\d.,]*$/
+          : /^\d*$/;
+      if (!ok.test(typed)) e.preventDefault();
+    };
+    el.addEventListener('beforeinput', guard);
+    return () => el.removeEventListener('beforeinput', guard);
+  }, [numbersOnly, currency]);
   const r = amountInput(text, currency);
   const input = {
     ref,
     value: text,
     inputMode: (DECIMALS[currency] ? 'decimal' : 'numeric') as 'decimal' | 'numeric',
     onChange: (e: ChangeEvent<HTMLInputElement>) => {
-      const n = amountInput(e.target.value, currency);
+      // Letters that got past the guard (a paste's "Rp", a keyboard that composes).
+      const v = numbersOnly ? e.target.value.replace(/\p{L}+\.?/gu, '') : e.target.value;
+      const n = amountInput(v, currency);
       setText(n.text);
       onChange(n.minor, n.invalid);
     },

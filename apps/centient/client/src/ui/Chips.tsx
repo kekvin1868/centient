@@ -3,6 +3,10 @@
 // what is chosen never looks like a hint.
 import { useId, useState } from 'react';
 
+/** Digits only; with `decimal`, one point or comma as well. */
+const numeric = (s: string, decimal: boolean) =>
+  decimal ? s.replace(/[^\d.,]/g, '').replace(/([.,].*?)[.,]+/g, '$1') : s.replace(/\D/g, '');
+
 export function Chips<T extends string>({
   label,
   options,
@@ -57,8 +61,9 @@ export function Chips<T extends string>({
               className="w-full min-w-0 bg-transparent text-center outline-none placeholder:text-ink placeholder:opacity-100"
               value={typed ? value : ''}
               onChange={e => {
-                setTyped(e.target.value !== '');
-                onChange(e.target.value as T);
+                const v = numeric(e.target.value, own.inputMode === 'decimal');
+                setTyped(v !== '');
+                onChange(v as T);
               }}
             />
             {typed && <span className="shrink-0">{own.unit}</span>}

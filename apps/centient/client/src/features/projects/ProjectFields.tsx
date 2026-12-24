@@ -73,7 +73,7 @@ function Amount({
   currency: string;
   onChange: (v: number | null) => void;
 }) {
-  const { input, below, text } = useSumInput(value, currency, onChange);
+  const { input, below, text } = useSumInput(value, currency, onChange, true);
   return (
     <label className="panel mx-4 block rounded-md bg-raised px-3 pb-2 pt-2.5 focus-within:outline-2 focus-within:outline-ink">
       <span className="text-[15px] font-bold">{label}</span>
