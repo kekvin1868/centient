@@ -146,6 +146,21 @@ test('a past round is history only: totals see it, balances do not', async () =>
   const before = (await balances())['Main Account'];
   await page.getByRole('button', { name: '+ Add past round' }).tap();
   const h = sheet('Add past round');
+  // The two days stay one 14-day round apart, whichever is picked.
+  const day = (label: string) => h.getByRole('button', { name: new RegExp(`^${label}, `) });
+  const pick = async (label: string, d: string) => {
+    await day(label).tap();
+    const cal = h.getByRole('group', { name: `${label} calendar` });
+    while (!(await cal.locator(`[data-date="${d}"]`).count()))
+      await cal.getByRole('button', { name: 'Previous month' }).tap();
+    await cal.locator(`[data-date="${d}"]`).tap();
+  };
+  await expect(day('Started')).toHaveAttribute('data-value', daysAgo(14));
+  await expect(day('Paid on')).toHaveAttribute('data-value', today);
+  await pick('Paid on', daysAgo(1));
+  await expect(day('Started')).toHaveAttribute('data-value', daysAgo(15));
+  await pick('Started', daysAgo(20));
+  await expect(day('Paid on')).toHaveAttribute('data-value', daysAgo(6));
   await h.getByRole('textbox', { name: 'Share' }).fill('240000');
   await h.getByRole('button', { name: 'ADD ROUND' }).tap();
   await expect(h).toBeHidden();

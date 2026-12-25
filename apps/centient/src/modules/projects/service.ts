@@ -314,8 +314,9 @@ export function createProjectsService({
     },
 
     /**
-     * A past round typed in for the record: before the project's first round, paid with `share`. Nothing is
-     * logged (your bank balance already holds that money), so only the project's totals see it.
+     * A past round typed in for the record: before the project's first round, paid with `share`, and as long as
+     * its rounds are. Nothing is logged (your bank balance already holds that money), so only the project's totals
+     * see it.
      */
     async addHistory(
       projectId: string,
@@ -323,11 +324,16 @@ export function createProjectsService({
     ) {
       const { project, rounds } = await load(projectId);
       checkDay(i.paidOn, 'The payout day');
-      if (!realDay(i.startsOn) || i.startsOn > i.paidOn)
-        throw new DomainError('VALIDATION', 'The round starts after it was paid');
+      if (!realDay(i.startsOn))
+        throw new DomainError('VALIDATION', 'The start day is not a real date');
       const first = rounds.find(r => !r.history)!;
       if (i.paidOn > first.starts_on)
         throw new DomainError('HISTORY_AFTER', 'A past round ends before the tracked rounds start');
+      if (i.paidOn !== dueOf(i.startsOn, project.round_days))
+        throw new DomainError(
+          'HISTORY_LENGTH',
+          `A round of this project is ${project.round_days} days long`,
+        );
       const principal = i.principal ?? first.principal;
       await repos.batch([
         repos.projects.historyStatement(ws, project.account_id, {

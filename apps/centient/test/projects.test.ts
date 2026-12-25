@@ -211,6 +211,9 @@ describe('projects', () => {
     await expect(
       t.svc().projects.addHistory(id, { startsOn: '2026-11-20', paidOn: '2026-11-25', share: 1 }),
     ).rejects.toThrow('before the tracked rounds');
+    await expect(
+      t.svc().projects.addHistory(id, { startsOn: '2026-10-20', paidOn: '2026-10-30', share: 1 }),
+    ).rejects.toThrow('14 days long');
   });
 
   it('is kind PROJECT, never a tab, and refuses what makes no sense', async () => {
