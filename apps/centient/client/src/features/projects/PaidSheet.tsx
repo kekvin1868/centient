@@ -1,14 +1,16 @@
 // PAID (UI round U4 + U-T): ends the open round. Three boxes in order, each its own colour, none a button's:
 // ① THIS ROUND (paper: money in it, the share, editable), ② NEXT ROUND (violet, the new plan: what stays in, a top
 // up, the new expected share; or CLOSES), ③ COMING TO <account> (teal: share + money back = TOTAL). The submit
-// key is Miku red. Top up lives only here (U-T): chips Fill to <the most it held> / +1jt / Other.
+// key is Miku red. "All back" in ② ends a project that would keep going, on the payout day. Top up lives only here (U-T): chips Fill to <the most it held> / +1jt / Other.
 import { Block, Button } from 'konsta/react';
 import { useState, type ReactNode } from 'react';
 import { formatMoney } from '../../lib/format';
-import { jakartaToday } from '../../models/dates';
+import { daysBetween, jakartaToday } from '../../models/dates';
 import {
   bpOf,
   dayShort,
+  dueOf,
+  isEarly,
   payAccounts,
   payoutOf,
   projectQueue,
@@ -83,6 +85,8 @@ export function PaidSheet({
   const [topPick, setTopPick] = useState<'none' | 'fill' | 'jt' | 'other'>('none');
   const [other, setOther] = useState<number | null>(null);
   const [topFrom, setTopFrom] = useState(p.paysIntoId);
+  // Ends here with everything back, without asking for a withdraw first.
+  const [allBack, setAllBack] = useState(false);
   const withdraw = r.withdrawal?.amount ?? 0;
   const stays = r.principal - Math.min(withdraw, r.principal);
   const topUp =
@@ -96,7 +100,7 @@ export function PaidSheet({
   const out = payoutOf({
     principal: r.principal,
     rateBp: bpOf(p.ratePct),
-    mode: p.mode,
+    mode: allBack ? 'FIXED' : p.mode,
     share: share ?? 0,
     withdraw: withdraw || undefined,
     topUp: topUp || undefined,
@@ -116,6 +120,11 @@ export function PaidSheet({
             ? 'Enter the top up'
             : null;
 
+  const early = isEarly(r, on);
+  const daysEarly = daysBetween(on, r.dueOn);
+  // A fixed project, or a withdraw of it all, ends anyway: nothing to choose.
+  const canGoOn = p.mode === 'RECURRING' && withdraw < r.principal;
+
   const save = () => {
     if (error) return;
     projectQueue.paid(
@@ -125,6 +134,7 @@ export function PaidSheet({
         paidOn: on,
         share: share ?? 0,
         paysIntoId: into,
+        ...(allBack && { allBack }),
         topUp: out.topUp ? { amount: out.topUp, fromAccountId: topFrom } : null,
       },
       out,
@@ -140,7 +150,7 @@ export function PaidSheet({
   ];
 
   return (
-    <Sheet open={open} onClose={onClose} title={`Paid · Round ${r.no}`}>
+    <Sheet open={open} onClose={onClose} title={`${early ? 'Paid early' : 'Paid'} · Round ${r.no}`}>
       <Group>
         <AmountField
           label="Share received"
@@ -158,14 +168,39 @@ export function PaidSheet({
       </Group>
       <div className="flex flex-col gap-3 pb-2">
         <Box tone="paper" title={`① THIS ROUND · ${dayShort(r.startsOn)} → ${dayShort(on)}`}>
+          {early && !error && (
+            <p className="text-[15px]">
+              Due {dayShort(r.dueOn)}, {daysEarly} day{daysEarly === 1 ? '' : 's'} early
+            </p>
+          )}
           <Line label="In project" value={short(r.principal)} />
           <Line label={`Share ${pct}%`} value={`+${short(share ?? 0)}`} />
         </Box>
         <Box
           tone="next"
-          title={out.closes ? '② CLOSES' : `② NEXT ROUND · FROM ${dayShort(on)}`}
+          title={
+            out.closes
+              ? '② CLOSES'
+              : `② NEXT ROUND · ${dayShort(on)} → ${dayShort(dueOf(on, p.roundDays))}`
+          }
           tag={out.closes ? undefined : 'NEW'}
         >
+          {canGoOn && (
+            <div className="flex gap-1.5" role="radiogroup" aria-label="After this payout">
+              {[false, true].map(all => (
+                <button
+                  key={String(all)}
+                  type="button"
+                  role="radio"
+                  aria-checked={allBack === all}
+                  onClick={() => setAllBack(all)}
+                  className={`min-h-11 flex-1 rounded-sm border border-on-violet px-2 text-[15px] ${allBack === all ? 'bg-on-violet text-violet' : ''}`}
+                >
+                  {all ? 'All back' : 'Keep going'}
+                </button>
+              ))}
+            </div>
+          )}
           {out.closes ? (
             <p className="text-[15px]">
               {p.mode === 'FIXED' ? 'A fixed project ends here.' : 'All of it comes back.'}{' '}

@@ -348,6 +348,22 @@ describe('projects', () => {
     expect((await t.svc().projects.list()).totals[0].earnedMonth).toBe(0);
   });
 
+  it('ends a running project early with everything back, and can take that back', async () => {
+    const t = await workspace('2026-11-20');
+    const id = await t.make();
+    await t.svc().projects.withdraw(id, { amount: 1_000_000 });
+    await t.svc().projects.paid(id, { paidOn: '2026-11-20', share: 200_000, allBack: true });
+    expect(await t.project(id)).toMatchObject({
+      closedOn: '2026-11-20',
+      current: null,
+      balance: 0,
+    });
+    expect(await t.balance(t.bca)).toBe(20_200_000);
+    await t.svc().projects.unpaid(id);
+    expect(await t.project(id)).toMatchObject({ closedOn: null, balance: 5_000_000 });
+    expect(await t.balance(t.bca)).toBe(15_000_000);
+  });
+
   it('migration 0033 finds where older projects got their money', async () => {
     const [before, after] = migrationsSql().split("-- Which account a project's first money");
     const seed = `INSERT INTO workspaces (id, name) VALUES ('w', 'Old');

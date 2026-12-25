@@ -129,6 +129,9 @@ export const payAccounts = (currency?: string) =>
 /** A day as the cards print it: "3 DEC". */
 export const dayShort = (d: string) => monthDay(d).toUpperCase();
 
+/** A payout on `on` comes before the round is due. */
+export const isEarly = (r: { dueOn: string }, on = jakartaToday()) => on < r.dueOn;
+
 /** The words for a round's state on its tag: "5 DAYS LEFT", "DUE TODAY", "2 DAYS LATE". */
 export function roundChip(p: Project, today = jakartaToday()) {
   const r = p.current;
@@ -227,7 +230,7 @@ function apply(items: ShownProject[], op: ProjectOp, today: string): ShownProjec
     const out = payoutOf({
       principal: r.principal,
       rateBp: bpOf(p.ratePct),
-      mode: p.mode,
+      mode: j.allBack ? 'FIXED' : p.mode,
       share: j.share,
       withdraw: r.withdrawal?.amount,
       topUp: j.topUp?.amount,

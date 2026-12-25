@@ -20,6 +20,7 @@ import { dayWords } from '../models/dates';
 import { persist } from '../models/query';
 import {
   dayShort,
+  isEarly,
   lookAt,
   projectApi,
   sortProjects,
@@ -143,7 +144,11 @@ function ProjectPage({ p, look, back }: { p: ShownProject; look: string; back: B
         {p.current && (
           <>
             <div className="flex gap-2">
-              <Key label="PAID" main onClick={() => setSheet('paid')} />
+              <Key
+                label={isEarly(p.current) ? 'PAID EARLY' : 'PAID'}
+                main
+                onClick={() => setSheet('paid')}
+              />
               {p.mode === 'RECURRING' && (
                 <Key label="WITHDRAW" onClick={() => setSheet('withdraw')} />
               )}

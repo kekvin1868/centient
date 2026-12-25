@@ -89,8 +89,8 @@ test('withdraw half: REQUESTED stamp and what stays vs comes back', async () => 
 });
 
 test('PAID with the withdraw paid out and a top up for the next round', async () => {
-  await page.getByRole('button', { name: 'PAID', exact: true }).tap();
-  const paid = sheet('Paid · Round 1');
+  await page.getByRole('button', { name: 'PAID EARLY', exact: true }).tap();
+  const paid = sheet('Paid early · Round 1');
   await expect(paid.getByRole('textbox', { name: 'Share received' })).toHaveValue('250.000');
   await expect(paid.getByText('② NEXT ROUND')).toBeVisible();
   await expect(paid.getByText('TOTAL')).toBeVisible();
@@ -121,8 +121,8 @@ test('take back the last payout', async () => {
   await expect(page.getByRole('main').getByText('Requested')).toBeVisible();
 
   // Paying the same round again is a new save (its own ticket), not a refused repeat.
-  await page.getByRole('button', { name: 'PAID', exact: true }).tap();
-  const again = sheet('Paid · Round 1');
+  await page.getByRole('button', { name: 'PAID EARLY', exact: true }).tap();
+  const again = sheet('Paid early · Round 1');
   await again.getByRole('button', { name: 'PAID', exact: true }).tap();
   await expect(again).toBeHidden();
   await settled('Project 1').toBe(2_500_000);
@@ -274,4 +274,46 @@ test('new money leaves the account picked, and a delete puts it back there witho
   await expect(
     page.getByRole('button', { name: 'Delete Deleted project → Main Account' }),
   ).toHaveCount(0);
+});
+
+test('end one early with everything back; its earnings outlive it, past rounds too', async () => {
+  const before = (await balances())['Main Account'];
+  const inAll = async () =>
+    Number((await page.getByText(/ in all$/).textContent())!.replace(/\D/g, ''));
+  await tab('Projects').tap();
+  const earned = await inAll();
+  await page.getByRole('button', { name: '+ New project' }).tap();
+  const form = sheet('New project');
+  await form.getByRole('button', { name: /NEW MONEY/ }).tap();
+  await form.getByRole('combobox', { name: 'Money from' }).selectOption(main);
+  await form.getByRole('textbox', { name: 'How much' }).fill('1000000');
+  await form.getByRole('radio', { name: '4%' }).tap();
+  await form.getByRole('button', { name: 'ADD PROJECT' }).tap();
+  await settled('Main Account').toBe(before - 1_000_000);
+  await expect(page.getByText('⏳ Waiting')).toHaveCount(0);
+
+  await card('Project 3').tap();
+  await page.getByRole('button', { name: '+ Add past round' }).tap();
+  const h = sheet('Add past round');
+  await h.getByRole('textbox', { name: 'Share' }).fill('30000');
+  await h.getByRole('button', { name: 'ADD ROUND' }).tap();
+  await expect(h).toBeHidden();
+
+  await page.getByRole('button', { name: 'PAID EARLY', exact: true }).tap();
+  const paid = sheet('Paid early · Round 2');
+  await expect(paid.getByText(/14 days early/)).toBeVisible();
+  await paid.getByRole('radio', { name: 'All back' }).tap();
+  await expect(paid.getByText('② CLOSES')).toBeVisible();
+  await expect(paid.getByText('1.040.000')).toBeVisible();
+  await paid.getByRole('button', { name: 'PAID', exact: true }).tap();
+  await settled('Main Account').toBe(before + 40_000);
+  await expect(page.getByText('⏳ Waiting')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Delete project' }).tap();
+  const ask = sheet('Delete Project 3?');
+  await expect(ask.getByText(/You keep the Rp70\.000 it earned in 2 rounds/)).toBeVisible();
+  await ask.getByRole('button', { name: 'DELETE' }).tap();
+  await expect(ask).toBeHidden();
+  await expect.poll(inAll).toBe(earned + 70_000);
+  expect((await balances())['Main Account']).toBe(before + 40_000);
 });

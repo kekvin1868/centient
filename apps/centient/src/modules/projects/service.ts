@@ -192,7 +192,8 @@ export function createProjectsService({
      * PAID: ends the open round with its share. Money asked back this round (or everything, for a fixed project
      * or a withdraw of it all) comes back too; a top up goes in for the next round. All in one write: the share
      * as income in Returns, each money move a transfer, the round paid and the next one started (or the project
-     * closed). `id` = the share entry's id made by the phone.
+     * closed). `allBack` ends a project that would keep going: everything comes back with this share, on any day.
+     * `id` = the share entry's id made by the phone.
      */
     async paid(
       projectId: string,
@@ -201,6 +202,7 @@ export function createProjectsService({
         paidOn: string;
         share: number;
         paysIntoId?: string;
+        allBack?: boolean;
         topUp?: { amount: number; fromAccountId: string } | null;
       },
     ) {
@@ -218,7 +220,7 @@ export function createProjectsService({
       const out = payoutOf({
         principal: open.principal,
         rateBp: project.rate_bp,
-        mode: project.mode,
+        mode: i.allBack ? 'FIXED' : project.mode,
         share: i.share,
         withdraw: withdrawal?.amount,
         topUp: i.topUp?.amount,
