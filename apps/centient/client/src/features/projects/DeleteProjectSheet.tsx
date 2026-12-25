@@ -33,6 +33,8 @@ export function DeleteProjectSheet({
   const [busy, setBusy] = useState(false);
   const held = Math.max(0, p.balance);
   const to = held ? (source?.value ?? picked) : NOWHERE;
+  // Past rounds typed in count too: their share reached you before the project was added here.
+  const paid = p.rounds.filter(r => r.paidOn).length;
   const money = (n: number) => formatMoney(n, p.currency);
 
   const remove = async () => {
@@ -88,7 +90,7 @@ export function DeleteProjectSheet({
         )}
         <p className="mt-3 text-[15px]">
           {p.earned > 0
-            ? `You keep the ${money(p.earned)} it earned.`
+            ? `You keep the ${money(p.earned)} it earned in ${paid} round${paid === 1 ? '' : 's'}. It still counts in your Projects total.`
             : 'This removes its rounds too.'}
         </p>
         {/* Stuck to the bottom: with many accounts the list scrolls under it. */}

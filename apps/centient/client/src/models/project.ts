@@ -17,6 +17,7 @@ import {
   lateDays,
   nextProjectName,
   payoutOf,
+  projectTotals,
 } from '../../../src/domain/rounds';
 import { outbox, outboxItems, type OutboxItem, type ProjectOp } from './outbox';
 
@@ -268,14 +269,8 @@ export function withWaitingProjects(data: List, outbox: OutboxItem[], fetchedAt:
   if (!ops.length) return data;
   let items: ShownProject[] = data.items;
   for (const i of ops) items = apply(items, i.project!, data.today);
-  const totals = new Map<string, ProjectTotals>();
-  for (const p of items) {
-    const t = totals.get(p.currency) ?? { currency: p.currency, out: 0, earnedMonth: 0 };
-    if (!p.closedOn) t.out += p.balance;
-    t.earnedMonth += p.earnedMonth;
-    totals.set(p.currency, t);
-  }
-  return { ...data, items, totals: [...totals.values()] };
+  // A list saved on the phone before `gone` existed has none.
+  return { ...data, items, totals: projectTotals(items, data.gone ?? []) };
 }
 
 /** The projects every screen shows: the server's list with the phone's waiting changes on top. */

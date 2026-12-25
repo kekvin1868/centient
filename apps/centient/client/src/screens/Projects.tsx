@@ -301,9 +301,8 @@ export function Projects() {
   const cur = t?.currency ?? 'IDR';
   const mine = running.filter(p => p.currency === cur);
   const next = running[0]?.current ? running[0] : undefined;
-  const earned = (data?.items ?? [])
-    .filter(p => p.currency === cur)
-    .reduce((n, p) => n + p.earned, 0);
+  // Deleted projects' shares count too: deleting one doesn't take back what it paid.
+  const earned = t?.earned ?? 0;
   return (
     <Page title="Projects" returned={returned}>
       {data && !data.items.length ? (
@@ -326,22 +325,24 @@ export function Projects() {
             {mine.length > 1 && <Split items={mine} looks={looks} />}
             <p className="text-[14px]">Not in your Home total</p>
           </Hero>
-          <div className="mx-4 mt-3 flex gap-2">
-            <Stat
-              label={data ? `Earned in ${dayWords(data.today, { month: 'long' })}` : 'Earned'}
-              value={`+${formatMoney(t?.earnedMonth ?? 0, cur)}`}
-              sub={`${formatMoney(earned, cur)} in all`}
-            />
-            {next && (
-              <Stat
-                look={looks.get(next.id)}
-                label={next.current!.lateDays ? 'Late payout' : 'Next payout'}
-                value={`+${formatMoney(next.current!.expected, next.currency)}`}
-                sub={`${dayShort(next.current!.dueOn)} · ${next.name}`}
-              />
-            )}
-          </div>
         </>
+      )}
+      {(data?.items.length !== 0 || earned > 0) && (
+        <div className="mx-4 mt-3 flex gap-2">
+          <Stat
+            label={data ? `Earned in ${dayWords(data.today, { month: 'long' })}` : 'Earned'}
+            value={`+${formatMoney(t?.earnedMonth ?? 0, cur)}`}
+            sub={`${formatMoney(earned, cur)} in all`}
+          />
+          {next && (
+            <Stat
+              look={looks.get(next.id)}
+              label={next.current!.lateDays ? 'Late payout' : 'Next payout'}
+              value={`+${formatMoney(next.current!.expected, next.currency)}`}
+              sub={`${dayShort(next.current!.dueOn)} · ${next.name}`}
+            />
+          )}
+        </div>
       )}
       <div className="mx-4 mt-6 flex flex-col gap-3">
         {running.map(p => (

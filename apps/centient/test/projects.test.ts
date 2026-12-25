@@ -231,7 +231,7 @@ describe('projects', () => {
     expect(await t.make({ id })).toBe(id);
     expect((await t.svc().projects.list()).items).toHaveLength(1);
     expect((await t.svc().projects.list()).totals).toEqual([
-      { currency: 'IDR', out: 5_000_000, earnedMonth: 0 },
+      { currency: 'IDR', out: 5_000_000, earned: 0, earnedMonth: 0 },
     ]);
   });
 
@@ -320,6 +320,32 @@ describe('projects', () => {
     await t.svc().projects.remove(id, { toAccountId: null });
     expect((await log(t)).some(e => e.id === opening.id)).toBe(false);
     expect(await t.balance(t.bca)).toBe(20_000_000);
+  });
+
+  it('counts what deleted projects paid, past rounds included, without moving that money again', async () => {
+    const t = await workspace('2026-11-24');
+    const id = await t.make({ fromAccountId: null });
+    const past = { startsOn: '2026-10-13', paidOn: '2026-10-27', share: 160_000 };
+    await t.svc().projects.addHistory(id, past);
+    await t
+      .svc()
+      .projects.addHistory(id, { startsOn: '2026-10-27', paidOn: '2026-11-10', share: 240_000 });
+    await t.svc().projects.paid(id, { paidOn: '2026-11-24', share: 250_000 });
+    expect((await t.project(id)).earned).toBe(650_000);
+    const other = await t.make({ name: 'Project 2', fromAccountId: null });
+    await t.svc().projects.addHistory(other, past);
+    const total = { currency: 'IDR', earned: 810_000, earnedMonth: 250_000 };
+    expect((await t.svc().projects.list()).totals).toEqual([{ ...total, out: 10_000_000 }]);
+
+    await t.svc().projects.remove(id, { toAccountId: t.bca });
+    // Only the logged share and the money inside reached the balance: past rounds were in the bank before.
+    expect(await t.balance(t.bca)).toBe(20_000_000 + 250_000 + 5_000_000);
+    expect((await t.svc().projects.list()).totals).toEqual([{ ...total, out: 5_000_000 }]);
+    await t.svc().projects.remove(other, { toAccountId: null });
+    expect((await t.svc().projects.list()).totals).toEqual([{ ...total, out: 0 }]);
+    // Next month they are no longer "this month".
+    t.clock.now = at('2026-12-01');
+    expect((await t.svc().projects.list()).totals[0].earnedMonth).toBe(0);
   });
 
   it('migration 0033 finds where older projects got their money', async () => {

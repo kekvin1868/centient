@@ -6,7 +6,15 @@ import type { ServiceDeps } from '../../context';
 import { RETURNS_CATEGORY } from '../../domain/categories';
 import { jakartaToday, realDay } from '../../domain/cycle';
 import { DomainError } from '../../domain/ledger';
-import { bpOf, dayOf, dueOf, expectedOf, lateDays, payoutOf } from '../../domain/rounds';
+import {
+  bpOf,
+  dayOf,
+  dueOf,
+  expectedOf,
+  lateDays,
+  payoutOf,
+  projectTotals,
+} from '../../domain/rounds';
 import type { Command } from '../../lib/schemas';
 import type { RoundRow } from '../../repos/projects';
 import type { AccountsService } from '../accounts/service';
@@ -65,9 +73,10 @@ export function createProjectsService({
     async list() {
       const day = today();
       const month = day.slice(0, 7);
-      const [all, balances] = await Promise.all([
+      const [all, balances, gone] = await Promise.all([
         repos.projects.list(ws),
         repos.entries.balances(ws),
+        repos.projects.earnedByDeleted(ws, month),
       ]);
       const items = all.projects.map(p => {
         const rounds = all.rounds
@@ -114,14 +123,8 @@ export function createProjectsService({
           rounds: rounds.reverse(),
         };
       });
-      const totals = new Map<string, { currency: string; out: number; earnedMonth: number }>();
-      for (const p of items) {
-        const t = totals.get(p.currency) ?? { currency: p.currency, out: 0, earnedMonth: 0 };
-        if (!p.closedOn) t.out += p.balance;
-        t.earnedMonth += p.earnedMonth;
-        totals.set(p.currency, t);
-      }
-      return { today: day, items, totals: [...totals.values()] };
+      // `gone` goes along so the phone can add its waiting changes and total again.
+      return { today: day, items, gone, totals: projectTotals(items, gone) };
     },
 
     /**

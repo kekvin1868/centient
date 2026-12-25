@@ -98,6 +98,20 @@ export function projectsRepo(db: D1Database) {
       );
     },
 
+    /** What deleted projects paid, per currency: every share, and the logged ones paid in `month` (YYYY-MM). */
+    earnedByDeleted(ws: string, month: string) {
+      return all<{ currency: string; earned: number; earnedMonth: number }>(
+        db,
+        `SELECT a.currency_code AS currency, SUM(r.share) AS earned,
+                SUM(CASE WHEN r.history = 0 AND substr(r.paid_on, 1, 7) = ? THEN r.share ELSE 0 END) AS earnedMonth
+         FROM project_rounds r JOIN accounts a ON a.id = r.project_id
+         WHERE r.workspace_id = ? AND a.deleted_at IS NOT NULL
+         GROUP BY a.currency_code HAVING SUM(r.share) > 0`,
+        month,
+        ws,
+      );
+    },
+
     /**
      * Which of these entries a project made: its first money (the oldest entry on its account, deleted ones counted)
      * and what its payouts logged. Its rounds are built on them, so the log can't change or delete them one by one.
