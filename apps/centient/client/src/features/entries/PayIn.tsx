@@ -3,7 +3,7 @@
 // their dotted leaders: EACH MONTH (price ÷ count until typed), INTEREST / MONTH and TOTAL INTEREST (or INTEREST
 // 0% · none), a ruled YOU PAY IN ALL, and ALREADY PAID when the date is old enough that some of the plan's bills
 // have closed (logged late).
-import { amountInput, showAmount } from '../../lib/amount';
+import { plainAmount, showAmount } from '../../lib/amount';
 import { formatMoney } from '../../lib/format';
 import { ReceiptLine } from '../../ui/Receipt';
 import { COUNTS, OTHER_START, eachOf, interestOf, type PlanForm } from './planForm';
@@ -104,7 +104,7 @@ export function PayIn({
                 onChange={e =>
                   onChange({
                     ...plan,
-                    each: amountInput(e.target.value.replace(/\D/g, ''), currency).minor,
+                    each: plainAmount(e.target.value, currency),
                   })
                 }
                 className="absolute inset-0 w-full cursor-text opacity-0 [font-size:16px]"

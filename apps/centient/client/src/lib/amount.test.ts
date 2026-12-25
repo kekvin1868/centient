@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountInput, evalAmount } from './amount';
+import { amountInput, evalAmount, plainAmount } from './amount';
 
 describe('evalAmount', () => {
   it('multiplies and divides before adding and subtracting', () => {
@@ -64,5 +64,22 @@ describe('amountInput', () => {
   });
   it('marks a half-typed sum invalid', () => {
     expect(amountInput('1500000+', 'IDR')).toMatchObject({ minor: null, sum: true, invalid: true });
+  });
+  it('drops the cents of a pasted rupiah amount', () => {
+    expect(amountInput('Rp5.000.000,00', 'IDR')).toMatchObject({
+      minor: 5_000_000,
+      text: '5.000.000',
+    });
+  });
+});
+
+describe('plainAmount', () => {
+  it('drops the cents of a pasted rupiah amount', () => {
+    expect(plainAmount('2.500,00', 'IDR')).toBe(2_500);
+    expect(plainAmount('2.5000', 'IDR')).toBe(25_000);
+    expect(plainAmount('', 'IDR')).toBeNull();
+  });
+  it('takes the "," a dollar field adds for thousands, as before', () => {
+    expect(plainAmount('1,5000', 'USD')).toBe(1_500_000);
   });
 });

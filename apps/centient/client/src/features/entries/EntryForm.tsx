@@ -3,7 +3,7 @@
 // change; the pocket is picked up front as stamps (Main pressed by default); the amount is the TOTAL.
 import { Minus, Plus, X } from '@phosphor-icons/react';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
-import { amountInput, showAmount } from '../../lib/amount';
+import { amountInput, plainAmount, showAmount } from '../../lib/amount';
 import { formatMoney } from '../../lib/format';
 import { active, catalog, everyday, me } from '../../lib/state';
 import { isCard } from '../../../../src/domain/recurring';
@@ -246,9 +246,7 @@ export function EntryForm({
                 aria-label="Admin fee"
                 inputMode="numeric"
                 value={showAmount(form.fee, 'IDR')}
-                onChange={e =>
-                  set({ fee: amountInput(e.target.value.replace(/\D/g, ''), 'IDR').minor })
-                }
+                onChange={e => set({ fee: plainAmount(e.target.value, 'IDR') })}
                 className="absolute inset-0 w-full cursor-text opacity-0 [font-size:16px]"
               />
             }

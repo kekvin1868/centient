@@ -12,6 +12,11 @@ export const showAmount = (minor: number | null, cur: string) => {
   });
 };
 
+/** For a small field that shows showAmount and takes no sums. Other currencies lose their decimals: the field puts
+ * its own "," between thousands, which would read as a decimal point. */
+export const plainAmount = (text: string, cur: string) =>
+  readAmount(cur === 'IDR' ? text : text.replace(/\D/g, ''), cur);
+
 /** State for an amount input: the text as typed, and its minor units. A sum keeps its text as typed (`sum`), and
  * `invalid` marks one that can't be worked out. */
 export const amountInput = (text: string, cur: string) => {

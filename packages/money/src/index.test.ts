@@ -6,6 +6,7 @@ import {
   formatMoney,
   parseAmount,
   parseNumber,
+  readAmount,
   toMinor,
 } from './index';
 
@@ -67,6 +68,42 @@ describe('parseAmount', () => {
     expect(parseAmount('idr 52.500')).toEqual({ kind: 'exact', value: 52500 });
     expect(parseAmount('$20btc')).toBeNull();
   });
+});
+
+describe('readAmount in rupiah', () => {
+  it.each([
+    ['5.000.000,00', 5_000_000],
+    ['Rp5.000.000,00', 5_000_000],
+    ['Rp. 5.000.000,00', 5_000_000],
+    ['5,000,000.00', 5_000_000],
+    ['Rp. 5,000.00', 5_000],
+    ['5000000,00', 5_000_000],
+    ['5000000.00', 5_000_000],
+    ['500,00', 500],
+    ['5.000,5', 5_001],
+  ])('reads the cents of a pasted %s as cents', (s, n) => expect(readAmount(s, 'IDR')).toBe(n));
+
+  it.each([
+    ['Rp5.000.000', 5_000_000],
+    ['5,000,000', 5_000_000],
+    ['5,000', 5_000],
+    ['5000000', 5_000_000],
+    ['5.000.000,', 5_000_000],
+    ['', null],
+  ])('reads %s as before', (s, n) => expect(readAmount(s, 'IDR')).toBe(n));
+
+  // The field groups with dots by itself, so while typing these are a number with one digit added or removed.
+  it.each([
+    ['1.000.00', 100_000],
+    ['1.000.0', 10_000],
+    ['100.00', 10_000],
+    ['1.00', 100],
+    ['25.0000', 250_000],
+    ['1.0000.000', 10_000_000],
+  ])('takes %s as still being typed, not as cents', (s, n) => expect(readAmount(s, 'IDR')).toBe(n));
+
+  it('reads cents inside a sum too', () =>
+    expect(evalAmount('5.000,00*2 + 1.500,00', 'IDR')).toBe(11_500));
 });
 
 describe('formatMoney', () => {

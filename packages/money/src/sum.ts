@@ -3,12 +3,18 @@
 // k, jt, juta; "1,5jt"), read like a quick add amount.
 import { DECIMALS, parseNumber, SUFFIX } from './index';
 
-/** Rupiah: every non-digit is grouping. Others: the last "." or "," is the decimal point. */
+/** Rupiah cents, from a pasted "5.000.000,00", "5,000,000.00" or "5000000.00". Not "1.000.00": the amount fields
+ * group with dots while you type, so that is 1.000.000 with its last digit just removed. */
+const CENTS = /^([^,]*\d,|.*(?:,\d{3}|\d{4})\.)(\d{1,2})$/;
+
+/** Rupiah: whole, so cents are rounded and every other non-digit is grouping. Others: the last "." or "," is the
+ * decimal point. */
 export function readAmount(raw: string, cur: string): number | null {
   const d = DECIMALS[cur] ?? 0;
   if (cur === 'IDR') {
-    const n = raw.replace(/\D/g, '');
-    return n ? Number(n) : null;
+    const [, whole, cents] = raw.trim().match(CENTS) ?? ['', raw, '0'];
+    const n = whole.replace(/\D/g, '');
+    return n ? Math.round(Number(`${n}.${cents}`)) : null;
   }
   const m = raw.replace(/[^\d.,]/g, '').match(/^(.*?)(?:[.,](\d*))?$/);
   if (!m || (!m[1] && !m[2])) return null;
