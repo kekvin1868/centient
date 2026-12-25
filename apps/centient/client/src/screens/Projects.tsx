@@ -1,13 +1,16 @@
-// Projects tab (slice-earnings): money in other people's projects that pays a share each round. The list (UI round
-// U1): OUT (money in projects) + EARNED this month, then a card per project; closed ones folded at the bottom. A
-// card opens its page (U2): the same card, PAID · WITHDRAW · TOP UP keys, then the rounds, newest first.
+// Projects tab (slice-earnings): money in other people's projects that pays a share each round. The list (reworked
+// 2026-12-24): how much is in projects, big, and how it is split; what was earned this month beside the next payout;
+// then a card per project, closed ones folded at the bottom. A card opens its page (U2): its money and round,
+// PAID · WITHDRAW · TOP UP keys, the rounds, newest first, and Delete last.
 import { Block, Button } from 'konsta/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { DeleteProjectSheet } from '../features/projects/DeleteProjectSheet';
 import { EditProjectSheet } from '../features/projects/EditProjectSheet';
 import { HistorySheet } from '../features/projects/HistorySheet';
 import { PaidSheet } from '../features/projects/PaidSheet';
 import { NewProjectSheet } from '../features/projects/NewProjectSheet';
-import { ProjectCard } from '../features/projects/ProjectCard';
+import { Plant, stageOf } from '../features/projects/Plant';
+import { ProjectCard, RoundLine, termsWords } from '../features/projects/ProjectCard';
 import { WithdrawSheet } from '../features/projects/WithdrawSheet';
 import { Page, type Back } from '../layouts/Page';
 import { useSubPage } from '../layouts/useSubPage';
@@ -17,41 +20,126 @@ import { dayWords } from '../models/dates';
 import { persist } from '../models/query';
 import {
   dayShort,
+  lookAt,
   projectApi,
   sortProjects,
   type ShownProject,
   useProjects,
 } from '../models/project';
+import { BigMoney } from '../ui/BigMoney';
 import { ConfirmSheet } from '../ui/ConfirmSheet';
 import { Key } from '../ui/Key';
+import { Tag } from '../ui/Tag';
 
-function Hero({ left, right }: { left: [string, string]; right: [string, string] }) {
+/** The money that is in there: one big number on a filled panel, with a picture or a bar beside it. */
+function Hero({
+  look,
+  label,
+  minor,
+  currency,
+  inset,
+  picture,
+  children,
+}: {
+  look: string;
+  label: string;
+  minor: number;
+  currency: string;
+  /** Pixels the number can't use (padding, picture). */
+  inset: number;
+  picture?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <div className="mx-4 mt-2 flex justify-between gap-3 text-[14px] text-muted">
-      <span>
-        {left[0]}
-        <strong className="block text-[22px] font-normal text-ink tabular-nums">{left[1]}</strong>
-      </span>
-      <span className="text-right">
-        {right[0]}
-        <strong className="block text-[22px] font-normal text-gain tabular-nums">{right[1]}</strong>
-      </span>
-    </div>
+    <section
+      aria-label={label}
+      className={`${look} panel halftone relative mx-4 mt-3 flex items-center gap-3 rounded-md bg-[var(--proj)] p-3.5 text-on-violet`}
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p className="text-[15px]">{label}</p>
+        <BigMoney minor={minor} currency={currency} max={40} inset={inset} />
+        {children}
+      </div>
+      {picture}
+    </section>
   );
 }
 
-function ProjectPage({ p, back }: { p: ShownProject; back: Back }) {
-  const [sheet, setSheet] = useState<'paid' | 'withdraw' | 'undo' | 'history' | 'edit' | null>(
-    null,
+/** A small box with one number: what it is, the number, one line about it. */
+function Stat({
+  label,
+  value,
+  sub,
+  look,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+  /** The project it is about, in its colour; none = money earned, green. */
+  look?: string;
+}) {
+  return (
+    <p
+      className={`flex min-w-0 flex-1 flex-col gap-1 rounded-md p-3 ${look ? `${look} panel bg-[var(--proj)] text-on-violet` : 'payouts border-2'}`}
+    >
+      <span className="text-[14px]">{label}</span>
+      <b
+        className={`text-[20px] font-bold leading-tight tabular-nums ${look ? '' : 'payouts-amount'}`}
+      >
+        {value}
+      </b>
+      <span className="line-clamp-2 text-[14px]">{sub}</span>
+    </p>
   );
+}
+
+/** Each project's part of the money, in its card's colour. The cards under it say the same in numbers. */
+function Split({ items, looks }: { items: ShownProject[]; looks: Map<string, string> }) {
+  return (
+    <span aria-hidden="true" className="flex h-4 border border-on-violet">
+      {items.map(p => (
+        <i
+          key={p.id}
+          className={`${looks.get(p.id)} border-r border-on-violet bg-[var(--proj)] last:border-r-0`}
+          style={{ flexGrow: Math.max(p.balance, 1) }}
+        />
+      ))}
+    </span>
+  );
+}
+
+function ProjectPage({ p, look, back }: { p: ShownProject; look: string; back: Back }) {
+  const [sheet, setSheet] = useState<
+    'paid' | 'withdraw' | 'undo' | 'history' | 'edit' | 'delete' | null
+  >(null);
   const [dropping, setDropping] = useState<string | null>(null);
   const money = (n: number) => formatMoney(n, p.currency);
   const lastPaid = p.rounds.find(r => r.paidOn && !r.history);
   return (
     <Page title={p.name} back={back}>
-      <Hero left={['IN PROJECT', money(p.balance)]} right={['EARNED', money(p.earned)]} />
-      <div className="mx-4 mt-3 flex flex-col gap-3">
-        <ProjectCard p={p} />
+      <Hero
+        look={look}
+        label="In this project"
+        minor={p.balance}
+        currency={p.currency}
+        inset={150}
+        picture={<Plant stage={stageOf(p)} size={64} />}
+      >
+        <p className="flex items-center gap-2 text-[15px]">
+          {termsWords(p)}
+          {p.waiting && <Tag>⏳ Waiting</Tag>}
+        </p>
+      </Hero>
+      <div className={`${look} mx-4 mt-3 flex flex-col gap-3`}>
+        <div className="panel flex flex-col gap-2.5 rounded-md bg-raised p-3">
+          <RoundLine p={p} />
+        </div>
+        {p.current && p.earned > 0 && (
+          <p className="payouts flex items-center justify-between gap-2 rounded-md border-2 px-3 py-2 text-[15px]">
+            Earned so far
+            <b className="payouts-amount text-[20px] font-bold tabular-nums">+{money(p.earned)}</b>
+          </p>
+        )}
         {p.current && (
           <>
             <div className="flex gap-2">
@@ -62,9 +150,7 @@ function ProjectPage({ p, back }: { p: ShownProject; back: Back }) {
               <Key label="TOP UP" disabled />
             </div>
             <p className="text-[14px] text-muted">
-              Due {dayShort(p.current.dueOn)} · pays into{' '}
-              {nameOf(catalog.value.accounts, p.paysIntoId)}
-              {p.mode === 'FIXED' ? ' · everything comes back then' : ''}. Top up inside PAID.
+              Pays into {nameOf(catalog.value.accounts, p.paysIntoId)}. Top up inside PAID.
             </p>
           </>
         )}
@@ -76,7 +162,7 @@ function ProjectPage({ p, back }: { p: ShownProject; back: Back }) {
       ) : (
         <button
           type="button"
-          className="mx-4 mt-3 min-h-9 text-[14px] text-muted underline active:opacity-60"
+          className="mx-4 mt-1 min-h-11 text-[14px] text-muted underline active:opacity-60"
           onClick={() => setSheet('edit')}
         >
           Edit terms ›
@@ -85,6 +171,7 @@ function ProjectPage({ p, back }: { p: ShownProject; back: Back }) {
       <EditProjectSheet
         key={`edit:${sheet === 'edit'}`}
         p={p}
+        look={look}
         open={sheet === 'edit'}
         onClose={() => setSheet(null)}
       />
@@ -149,6 +236,21 @@ function ProjectPage({ p, back }: { p: ShownProject; back: Back }) {
           </Button>
         </Block>
       )}
+      {!p.waiting && (
+        <Block>
+          <Button large rounded tonal onClick={() => setSheet('delete')}>
+            <span className="font-bold text-negative">Delete project</span>
+          </Button>
+        </Block>
+      )}
+      <DeleteProjectSheet
+        key={`delete:${sheet === 'delete'}`}
+        p={p}
+        look={look}
+        open={sheet === 'delete'}
+        onClose={() => setSheet(null)}
+        onDeleted={back.onBack}
+      />
       {p.current && (
         <PaidSheet
           key={`${p.current.id}:${sheet === 'paid'}`}
@@ -183,27 +285,67 @@ export function Projects() {
   const [id, open, back, returned] = useSubPage<string>();
   const [adding, setAdding] = useState(false);
   const [showClosed, setShowClosed] = useState(false);
+  const looks = new Map(data?.items.map((p, i) => [p.id, lookAt(i)]));
   const picked = data?.items.find(p => p.id === id);
-  if (picked) return <ProjectPage p={picked} back={{ label: 'Projects', onBack: back }} />;
+  if (picked)
+    return (
+      <ProjectPage
+        p={picked}
+        look={looks.get(picked.id)!}
+        back={{ label: 'Projects', onBack: back }}
+      />
+    );
 
   const { open: running, closed } = sortProjects(data?.items ?? []);
   const t = data?.totals.find(x => x.currency === 'IDR') ?? data?.totals[0];
   const cur = t?.currency ?? 'IDR';
-  const month = data ? dayWords(data.today, { month: 'short' }).toUpperCase() : '';
+  const mine = running.filter(p => p.currency === cur);
+  const next = running[0]?.current ? running[0] : undefined;
+  const earned = (data?.items ?? [])
+    .filter(p => p.currency === cur)
+    .reduce((n, p) => n + p.earned, 0);
   return (
     <Page title="Projects" returned={returned}>
-      <Hero
-        left={['MONEY OUT', formatMoney(t?.out ?? 0, cur)]}
-        right={[`EARNED ${month}`, formatMoney(t?.earnedMonth ?? 0, cur)]}
-      />
-      <div className="mx-4 mt-4 flex flex-col gap-3">
-        {data && !data.items.length && (
-          <p className="text-[15px] text-muted">
-            No projects yet. Add one you put money into: it tracks each round and its share.
+      {data && !data.items.length ? (
+        <section className="proj-4 panel halftone relative mx-4 mt-3 flex items-center gap-4 rounded-md bg-[var(--proj)] p-4 text-on-violet">
+          <Plant stage="sprout" size={72} />
+          <p className="text-[17px]">
+            <b className="font-bold">No projects yet.</b> Put money in one. It pays you a share each
+            round.
           </p>
-        )}
+        </section>
+      ) : (
+        <>
+          <Hero
+            look="proj-4"
+            label={`In ${mine.length} project${mine.length === 1 ? '' : 's'}`}
+            minor={t?.out ?? 0}
+            currency={cur}
+            inset={64}
+          >
+            {mine.length > 1 && <Split items={mine} looks={looks} />}
+            <p className="text-[14px]">Not in your Home total</p>
+          </Hero>
+          <div className="mx-4 mt-3 flex gap-2">
+            <Stat
+              label={data ? `Earned in ${dayWords(data.today, { month: 'long' })}` : 'Earned'}
+              value={`+${formatMoney(t?.earnedMonth ?? 0, cur)}`}
+              sub={`${formatMoney(earned, cur)} in all`}
+            />
+            {next && (
+              <Stat
+                look={looks.get(next.id)}
+                label={next.current!.lateDays ? 'Late payout' : 'Next payout'}
+                value={`+${formatMoney(next.current!.expected, next.currency)}`}
+                sub={`${dayShort(next.current!.dueOn)} · ${next.name}`}
+              />
+            )}
+          </div>
+        </>
+      )}
+      <div className="mx-4 mt-6 flex flex-col gap-3">
         {running.map(p => (
-          <ProjectCard key={p.id} p={p} onOpen={() => open(p.id)} />
+          <ProjectCard key={p.id} p={p} look={looks.get(p.id)!} onOpen={() => open(p.id)} />
         ))}
       </div>
       <Block>
@@ -215,14 +357,16 @@ export function Projects() {
         <div className="mx-4 mb-6 flex flex-col gap-3">
           <button
             type="button"
-            className="text-left text-[15px] text-muted"
+            className="min-h-11 text-left text-[15px] text-muted"
             aria-expanded={showClosed}
             onClick={() => setShowClosed(!showClosed)}
           >
             {showClosed ? '▾' : '▸'} Closed ({closed.length})
           </button>
           {showClosed &&
-            closed.map(p => <ProjectCard key={p.id} p={p} onOpen={() => open(p.id)} />)}
+            closed.map(p => (
+              <ProjectCard key={p.id} p={p} look={looks.get(p.id)!} onOpen={() => open(p.id)} />
+            ))}
         </div>
       )}
       <NewProjectSheet key={String(adding)} open={adding} onClose={() => setAdding(false)} />

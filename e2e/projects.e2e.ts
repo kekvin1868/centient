@@ -1,7 +1,7 @@
 // End to end: projects (slice-earnings). Add a project already running, ask money back, PAID with a top up, take
-// the payout back, a past round for the record, and Home's PAYOUTS box. Projects stay out of Home's total and the
-// Money hand. Skips the first run through the API and resets at the end. The server's clock is real, so dates are
-// relative to today.
+// the payout back, a past round for the record, Home's PAYOUTS box, and delete with the money going back. Projects
+// stay out of Home's total and the Money hand. Skips the first run through the API and resets at the end. The
+// server's clock is real, so dates are relative to today.
 import { expect, test, type Page } from '@playwright/test';
 
 test.describe.configure({ mode: 'serial' });
@@ -45,20 +45,28 @@ test('add a project already running: no transfer, kept off Home and Money', asyn
 
   const form = sheet('New project');
   await form.getByRole('button', { name: /ALREADY RUNNING/ }).tap();
-  await expect(form.getByRole('button', { name: 'Name the project' })).toBeDisabled();
-  await form.getByLabel('Name').fill('Project 1');
-  await form.getByRole('textbox', { name: 'In the project now' }).fill('5000000');
-  await form.getByLabel('Expected % a round').fill('5');
-  await expect(form.getByLabel('Pays into')).toHaveValue(main);
-  await expect(form.getByText('expect ~Rp250.000')).toBeVisible();
+  // Back to the first question and in again; the name is ready, the amount is not.
+  await form.getByRole('button', { name: 'Back' }).tap();
+  await form.getByRole('button', { name: /ALREADY RUNNING/ }).tap();
+  await expect(form.getByRole('textbox', { name: 'Name' })).toHaveAttribute(
+    'placeholder',
+    'Project 1',
+  );
+  await expect(form.getByRole('button', { name: 'Enter the amount' })).toBeDisabled();
+  await form.getByRole('textbox', { name: 'Money in it now' }).fill('5000000');
+  await expect(form.getByRole('button', { name: 'Pick the share %' })).toBeDisabled();
+  await form.getByRole('radio', { name: '5%' }).tap();
+  await expect(form.getByRole('combobox', { name: 'Pays into' })).toHaveValue(main);
+  await expect(form.getByRole('combobox', { name: 'Money from' })).toHaveCount(0);
+  await expect(form.getByText('+Rp250.000')).toBeVisible();
   await form.getByRole('button', { name: 'ADD PROJECT' }).tap();
   await expect(form).toBeHidden();
 
   await expect(page.getByText('Rp5.000.000').first()).toBeVisible();
-  await expect(card('Project 1')).toContainText('DAY 1/14');
-  await expect(card('Project 1')).toContainText('~+Rp250.000');
+  await expect(card('Project 1')).toContainText('14 DAYS LEFT');
+  await expect(card('Project 1')).toContainText('+Rp250.000');
   // Already running = an opening balance on the project; Main Account untouched, Home's total too.
-  await expect(page.getByText('⏳ WAITING')).toHaveCount(0);
+  await expect(page.getByText('⏳ Waiting')).toHaveCount(0);
   await settled('Project 1').toBe(5_000_000);
   expect((await balances())['Main Account']).toBe(20_000_000);
   await tab('Home').tap();
@@ -76,8 +84,8 @@ test('withdraw half: REQUESTED stamp and what stays vs comes back', async () => 
   await w.getByRole('button', { name: 'REQUEST Rp2.500.000' }).tap();
   await expect(w).toBeHidden();
   const screen = page.getByRole('main');
-  await expect(screen.getByText('REQUESTED')).toBeVisible();
-  await expect(screen.getByText(/stays Rp2\.500\.000/)).toBeVisible();
+  await expect(screen.getByText('Requested')).toBeVisible();
+  await expect(screen.getByText('Rp2.500.000 stays')).toBeVisible();
 });
 
 test('PAID with the withdraw paid out and a top up for the next round', async () => {
@@ -97,10 +105,10 @@ test('PAID with the withdraw paid out and a top up for the next round', async ()
   await settled('Main Account').toBe(20_000_000 + 250_000 + 2_500_000 - 1_000_000);
   expect((await balances())['Project 1']).toBe(3_500_000);
   const screen = page.getByRole('main');
-  await expect(screen.getByText('REQUESTED')).toHaveCount(0);
+  await expect(screen.getByText('Requested')).toHaveCount(0);
   await expect(screen.getByText('~+Rp175.000').first()).toBeVisible();
   await expect(screen.getByText(/withdrew Rp2\.500\.000/)).toBeVisible();
-  await expect(screen.getByText('+Rp250.000')).toBeVisible();
+  await expect(screen.getByText('+Rp250.000').first()).toBeVisible();
 });
 
 test('take back the last payout', async () => {
@@ -110,7 +118,7 @@ test('take back the last payout', async () => {
   await settled('Main Account').toBe(20_000_000);
   expect((await balances())['Project 1']).toBe(5_000_000);
   // The ask is back on the open round.
-  await expect(page.getByRole('main').getByText('REQUESTED')).toBeVisible();
+  await expect(page.getByRole('main').getByText('Requested')).toBeVisible();
 
   // Paying the same round again is a new save (its own ticket), not a refused repeat.
   await page.getByRole('button', { name: 'PAID', exact: true }).tap();
@@ -123,12 +131,15 @@ test('take back the last payout', async () => {
 test('edit terms: a new % re-prices this round', async () => {
   await page.getByRole('button', { name: 'Edit terms ›' }).tap();
   const e = sheet('Edit project');
-  await e.getByLabel('Expected % a round').fill('4.5');
+  // Typing 4 on the way to 4.5 stays in the field, it does not jump to the 4% chip.
+  const own = e.getByRole('textbox', { name: 'Share each round, other' });
+  await own.pressSequentially('4.5');
+  await expect(own).toHaveValue('4.5');
   await e.getByRole('button', { name: 'SAVE' }).tap();
   await expect(e).toBeHidden();
   // Round 2 holds 2.5jt: 4.5% = 112.500.
-  await expect(page.getByRole('main').getByText('4.5%')).toBeVisible();
-  await expect(page.getByRole('main').getByText('~+Rp112.500').first()).toBeVisible();
+  await expect(page.getByRole('main').getByText('4.5% every 14 days')).toBeVisible();
+  await expect(page.getByRole('main').getByText('+Rp112.500').first()).toBeVisible();
 });
 
 test('a past round is history only: totals see it, balances do not', async () => {
@@ -178,7 +189,7 @@ test('offline: PAID and a new project show at once and are sent when the signal 
   await paid.getByRole('button', { name: 'PAID', exact: true }).tap();
   await expect(paid).toBeHidden();
   // Shown at once: the next round, marked waiting; take back waits for the server.
-  await expect(page.getByText('⏳ WAITING').first()).toBeVisible();
+  await expect(page.getByText('⏳ Waiting').first()).toBeVisible();
   await expect(page.getByRole('main').getByText('Round 2')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Take back the last payout' })).toHaveCount(0);
 
@@ -186,16 +197,75 @@ test('offline: PAID and a new project show at once and are sent when the signal 
   await page.getByRole('button', { name: '+ New project' }).tap();
   const form = sheet('New project');
   await form.getByRole('button', { name: /ALREADY RUNNING/ }).tap();
-  await form.getByLabel('Name').fill('Project 3');
-  await form.getByRole('textbox', { name: 'In the project now' }).fill('4500000');
-  await form.getByLabel('Expected % a round').fill('3');
+  // No name typed: two projects so far, so this is Project 3.
+  await form.getByRole('textbox', { name: 'Money in it now' }).fill('4500000');
+  await form.getByRole('radio', { name: '3%' }).tap();
   await form.getByRole('button', { name: 'ADD PROJECT' }).tap();
-  await expect(card('Project 3')).toContainText('⏳ WAITING');
+  await expect(card('Project 3')).toContainText('⏳ Waiting');
 
   await page.context().setOffline(false);
-  await expect(page.getByText('⏳ WAITING')).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByText('⏳ Waiting')).toHaveCount(0, { timeout: 15_000 });
   await settled('Project 3').toBe(4_500_000);
   const list = await (await page.request.get('/api/projects')).json();
   const p2 = list.items.find((p: { name: string }) => p.name === 'Project 2');
   expect(p2.current.no).toBe(2);
+});
+
+test('delete one already running: asks where its money goes, the number is free again', async () => {
+  const before = (await balances())['Main Account'];
+  await card('Project 3').tap();
+  await page.getByRole('button', { name: 'Delete project' }).tap();
+  const ask = sheet('Delete Project 3?');
+  await expect(ask.getByRole('button', { name: 'PICK ONE' })).toBeDisabled();
+  await ask.getByRole('radio', { name: /^Main Account/ }).tap();
+  await expect(ask.getByRole('radio', { name: /^Main Account/ })).toContainText('→');
+  await ask.getByRole('button', { name: 'DELETE' }).tap();
+  await expect(ask).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
+  await expect(card('Project 3')).toHaveCount(0);
+  await settled('Main Account').toBe(before + 4_500_000);
+});
+
+test('new money leaves the account picked, and a delete puts it back there without asking', async () => {
+  const before = (await balances())['Main Account'];
+  await page.getByRole('button', { name: '+ New project' }).tap();
+  const form = sheet('New project');
+  await form.getByRole('button', { name: /NEW MONEY/ }).tap();
+  await form.getByRole('combobox', { name: 'Money from' }).selectOption(main);
+  // The account counts down while the amount is typed.
+  const left = (n: number) =>
+    form.getByText(`Rp${n.toLocaleString('id-ID')}`, { exact: true }).first();
+  await form.getByRole('textbox', { name: 'How much' }).fill('1000');
+  await expect(left(before - 1_000)).toBeVisible();
+  // The keyboard types numbers only: letters and symbols never land, in the amount and in the typed chips.
+  const type = async (name: string, keys: string, shows: string) => {
+    const box = form.getByRole('textbox', { name });
+    await box.fill('');
+    await box.pressSequentially(keys);
+    await expect(box).toHaveValue(shows);
+  };
+  await type('Share each round, other', '-3a,7.,5%', '3,75');
+  await type('Days in a round, other', '1x0.', '10');
+  await type('How much', 'Rp1+0a00.0-0*0e', '1.000.000');
+  await expect(left(before - 1_000_000)).toBeVisible();
+  await form.getByRole('radio', { name: '4%' }).tap();
+  await form.getByRole('button', { name: 'ADD PROJECT' }).tap();
+  await expect(page.getByText('⏳ Waiting')).toHaveCount(0);
+  await settled('Main Account').toBe(before - 1_000_000);
+
+  await card('Project 3').tap();
+  await page.getByRole('button', { name: 'Delete project' }).tap();
+  const ask = sheet('Delete Project 3?');
+  await expect(ask.getByText('Goes back to')).toBeVisible();
+  await expect(ask.getByRole('radio')).toHaveCount(0);
+  await ask.getByRole('button', { name: 'DELETE' }).tap();
+  await expect(ask).toBeHidden();
+  await settled('Main Account').toBe(before);
+  // The log keeps both moves, named even though the project is gone.
+  await tab('Home').tap();
+  await page.getByText('Deleted project → Main Account').first().tap();
+  // Read only: the account it left is gone, so there is nothing to pick.
+  const row = sheet('Deleted project → Main Account');
+  await expect(row.getByText('Project 3 deleted')).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Save' })).toHaveCount(0);
 });

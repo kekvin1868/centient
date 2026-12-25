@@ -3,6 +3,7 @@
 import type { Account } from '../../../../../src/repos/accounts';
 import type { Envelope } from '../../../../../src/repos/envelopes';
 import { isCard } from '../../../../../src/domain/recurring';
+import { nextProjectName } from '../../../../../src/domain/rounds';
 import type { NewProject } from '../../../models/project';
 
 export type PocketKind = 'SPENDING' | 'SAVINGS';
@@ -201,9 +202,8 @@ function add(d: Draft, name: string, kind: string): { draft: Draft; key: string 
 }
 export const addAccount = (d: Draft) => add(d, 'New Account', 'CASH');
 export function addProject(d: Draft) {
-  let n = 1;
-  while (d.some(a => a.name === `Project ${n}`)) n++;
-  return add(d, `Project ${n}`, 'PROJECT');
+  const names = (rows: Draft) => rows.map(a => a.name);
+  return add(d, nextProjectName(names(d.filter(isProject)), names(d)), 'PROJECT');
 }
 
 /** A project's name, the money in it and its terms, all at once. */

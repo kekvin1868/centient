@@ -8,22 +8,23 @@ const EASE = [0.32, 0.72, 0, 1] as const;
 export const reducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** A number that rolls to its new value (an arcade score) instead of jumping. First render shows it as is. */
+/** A number that rolls to its new value (an arcade score) instead of jumping. First render shows it as is. A new
+ *  target mid-roll goes on from the number on screen, so typing digit after digit is one run. */
 export function useCountUp(target: number) {
   const [shown, setShown] = useState(target);
-  const prev = useRef(target);
+  const at = useRef(target);
   useEffect(() => {
-    const from = prev.current;
-    prev.current = target;
+    const from = at.current;
     if (from === target) return;
+    const show = (v: number) => setShown((at.current = Math.round(v)));
     if (reducedMotion()) {
-      setShown(target);
+      show(target);
       return;
     }
     const run = animate(from, target, {
       duration: 0.8,
       ease: EASE,
-      onUpdate: v => setShown(Math.round(v)),
+      onUpdate: show,
     });
     return () => run.stop();
   }, [target]);

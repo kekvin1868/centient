@@ -95,6 +95,7 @@ export function createProjectsService({
           roundDays: p.round_days,
           mode: p.mode,
           paysIntoId: p.pays_into_id,
+          fromId: p.from_id,
           startedOn: p.started_on,
           closedOn: p.closed_on,
           earned: rounds.reduce((n, r) => n + (r.share ?? 0), 0),
@@ -161,6 +162,7 @@ export function createProjectsService({
             round_days: i.roundDays,
             mode: i.mode,
             pays_into_id: into.id,
+            from_id: from?.id ?? null,
             started_on: i.startedOn,
           },
           { starts_on: i.startedOn, principal: i.amount, expected: expectedOf(i.amount, rate) },
@@ -370,6 +372,36 @@ export function createProjectsService({
           open.principal,
           expectedOf(open.principal, rate),
         );
+    },
+
+    /**
+     * Deletes a project. What it still holds moves to `toAccountId` as an ordinary transfer today (null = it never
+     * came back, no balance changes); shares already paid stay as income. Money and delete are one write.
+     */
+    async remove(projectId: string, i: { toAccountId: string | null }) {
+      const { project } = await load(projectId);
+      const held = (await repos.entries.balances(ws)).accounts[projectId] ?? 0;
+      const to = i.toAccountId ? await ownAccount(i.toAccountId, 'Money back to') : null;
+      if (to && to.currency_code !== project.currency_code)
+        throw new DomainError('PROJECT_CURRENCY', `${to.name} is not in ${project.currency_code}`);
+      const back =
+        to && held > 0
+          ? await ledger.recordStatements([
+              {
+                type: 'TRANSFER',
+                fromAccountId: projectId,
+                toAccountId: to.id,
+                amount: held,
+                date: today(),
+                note: `${project.name} deleted`,
+              },
+            ])
+          : null;
+      await repos.batch([
+        ...(back?.stmts ?? []),
+        repos.projects.removeStatement(ws, projectId, new Date(now()).toISOString()),
+      ]);
+      catalog.invalidate();
     },
   };
 }

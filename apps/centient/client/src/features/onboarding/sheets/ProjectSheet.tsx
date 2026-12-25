@@ -10,8 +10,10 @@ import {
   termsOf,
   type ProjectForm,
 } from '../../projects/ProjectFields';
+import { lookAt } from '../../../models/project';
 import {
   accountBalance,
+  isProject,
   NAME_MAX,
   payable,
   paysInto,
@@ -36,7 +38,7 @@ export function ProjectSheet({
   const into = (paysInto(draft, a) ?? accounts.find(x => x.kind === 'BANK') ?? accounts[0])?.key;
   const p = a.project;
   const [form, setForm] = useState<ProjectForm>({
-    ...emptyProject(a.name, into ?? null),
+    ...emptyProject(into ?? null),
     ...(p && {
       amount: accountBalance(a),
       rate: String(p.ratePct),
@@ -46,11 +48,11 @@ export function ProjectSheet({
     }),
   });
   const [open, setOpen] = useState(true);
-  const error = projectProblem(form);
+  const error = projectProblem(form, 'running');
   const save = () => {
     if (error) return;
     onSave({
-      name: form.name,
+      name: form.name.trim() || a.name,
       amount: form.amount!,
       ...termsOf(form),
       startedOn: form.started,
@@ -61,14 +63,18 @@ export function ProjectSheet({
   };
   return (
     <Sheet open={open} onClose={() => setOpen(false)} onClosed={onClose} title={a.name}>
-      <p className="mx-4 mb-2 mt-4 text-[15px]">
-        Money you already put in this project. Your account balances stay as you typed them.
-      </p>
       <ProjectFields
         form={form}
         onChange={setForm}
-        running
-        accounts={accounts.map(x => ({ value: x.key, label: x.name }))}
+        kind="running"
+        auto={a.name}
+        look={lookAt(draft.filter(isProject).findIndex(x => x.key === a.key))}
+        accounts={accounts.map(x => ({
+          value: x.key,
+          label: x.name,
+          kind: x.kind,
+          balance: accountBalance(x) ?? 0,
+        }))}
         currency="IDR"
         nameMax={NAME_MAX}
       />

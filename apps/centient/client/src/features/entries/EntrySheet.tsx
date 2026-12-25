@@ -27,10 +27,17 @@ import { entryApi, type PaybackMode } from '../../models/entry';
 import { outbox } from '../../models/outbox';
 import { leavesPaybacksOver } from '../../models/useWaiting';
 
+/** Money in or out of a project deleted since: no account is left to pick, so the entry can only be read. */
+const ofDeleted = (e: Entry) =>
+  !e.waiting &&
+  e.transactions.some(t => t.entries.some(x => !nameOf(catalog.value.accounts, x.account_id)));
+
 /** Render with key={entry id}: the form is set up once per opened entry. */
 export function EntrySheet({ entry, onClose }: { entry: Entry | null; onClose: () => void }) {
   const [form, setForm] = useState<Form | null>(
-    entry?.command ? fromCommand(entry.command, id => nameOf(catalog.value.accounts, id)) : null,
+    entry?.command && !ofDeleted(entry)
+      ? fromCommand(entry.command, id => nameOf(catalog.value.accounts, id))
+      : null,
   );
   // The edit leaves someone's Paid backs over their new share: ask what happened to that money.
   const [tied, setTied] = useState(false);
@@ -188,7 +195,13 @@ export function EntrySheet({ entry, onClose }: { entry: Entry | null; onClose: (
         </>
       ) : (
         <Group
-          foot={`${entry.kind === 'OPENING' ? 'To change it, use Update balance on the Money tab.' : 'Corrections come from Update balance on the Money tab.'}`}
+          foot={
+            ofDeleted(entry)
+              ? "Its project is deleted, so this can't be edited. Deleting it undoes the money move."
+              : entry.kind === 'OPENING'
+                ? 'To change it, use Update balance on the Money tab.'
+                : 'Corrections come from Update balance on the Money tab.'
+          }
         >
           <Row title={row.sub || row.title} trail={formatMoney(row.amount, row.currency)} />
         </Group>

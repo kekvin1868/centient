@@ -10,23 +10,27 @@ const SIZE = {
   small: 'px-2.5 py-1.5 text-[14px]',
 } as const;
 
-/** The keycap look: `main` = the one teal action of a screen; disabled ones fade and can't be pressed. */
+/** The keycap look: `main` = the one teal action of a screen; `danger` = a delete, pink; disabled ones fade and can't
+ * be pressed. */
 export const keyStyle = ({
   main = false,
+  danger = false,
   size = 'card',
-}: { main?: boolean; size?: keyof typeof SIZE } = {}) =>
-  `panel flex items-center justify-center gap-2 rounded-sm active:translate-y-[2px] active:shadow-none disabled:pointer-events-none disabled:opacity-40 ${SIZE[size]} ${main ? 'bg-miku text-on-miku' : 'bg-raised text-ink dark:bg-raised-2'}`;
+}: { main?: boolean; danger?: boolean; size?: keyof typeof SIZE } = {}) =>
+  `panel flex items-center justify-center gap-2 rounded-sm active:translate-y-[2px] active:shadow-none disabled:pointer-events-none disabled:opacity-40 ${SIZE[size]} ${danger ? 'bg-pink font-bold text-white' : main ? 'bg-miku text-on-miku' : 'bg-raised text-ink dark:bg-raised-2'}`;
 
 export function Key({
   label,
   onClick,
   main,
+  danger,
   disabled,
   aria,
 }: {
   label: string;
   onClick?: () => void;
   main?: boolean;
+  danger?: boolean;
   disabled?: boolean;
   /** A longer name for screen readers when the label alone is unclear ("Add warteg Mamoka"). */
   aria?: string;
@@ -37,7 +41,7 @@ export function Key({
       disabled={disabled}
       onClick={onClick}
       aria-label={aria}
-      className={`${keyStyle({ main })} min-w-0 flex-1`}
+      className={`${keyStyle({ main, danger })} min-w-0 flex-1`}
     >
       {label}
     </button>

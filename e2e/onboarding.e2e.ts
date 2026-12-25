@@ -164,10 +164,10 @@ test('adds a project already running, tied to the account it pays into', async (
   // Without its terms it can't be saved: CONFIRM opens it.
   await page.getByRole('button', { name: 'CONFIRM ▸' }).tap();
   await expect(page.getByText('Project 1 NEEDS ITS AMOUNT + TERMS')).toBeVisible();
-  await form.getByRole('textbox', { name: 'In the project now' }).fill('5000000');
-  await form.getByLabel('Expected % a round').fill('4');
-  await form.getByLabel('Pays into').selectOption({ label: 'BCA' });
-  await expect(form.getByText('expect ~Rp200.000')).toBeVisible();
+  await form.getByRole('textbox', { name: 'Money in it now' }).fill('5000000');
+  await form.getByRole('radio', { name: '4%' }).tap();
+  await form.getByRole('combobox', { name: 'Pays into' }).selectOption({ label: 'BCA' });
+  await expect(form.getByText('+Rp200.000')).toBeVisible();
   await form.getByRole('button', { name: 'SET PROJECT' }).tap();
   await expect(form).toBeHidden();
   const row = menu().getByRole('option', { name: /Project 1/ });

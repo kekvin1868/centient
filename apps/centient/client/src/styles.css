@@ -73,6 +73,16 @@
      2026-11-27: no box and no button share a colour). Same in both themes; --on-violet is 10:1 on it. */
   --violet: #b3a8ff;
   --on-violet: #150f33;
+  /* The pixels of a project's plant (features/projects/Plant), same in both themes: it sits on its own tile. */
+  --px-k: #1a1712;
+  --px-g: #2f9d57;
+  --px-l: #7fe39c;
+  --px-y: #f8d848;
+  --px-o: #d9a514;
+  --px-w: #fffbe0;
+  --px-s: #5a3b28;
+  --px-p: #d9794f;
+  --px-q: #b35a36;
   /* Home's stacked budget bar (features/budgets/HomeBudgets): one colour per budget, bright in both themes. */
   --slice-1: #1ff0dc;
   --slice-2: #e12885;
@@ -352,6 +362,25 @@ body::after {
 }
 .rarity-ALL {
   --rarity: var(--miku);
+}
+
+/* A project's own colour, by its place in the list (features/projects): its tile, its round's bar, its part of the
+   total, the picked chips in its form. Same in both themes; --on-violet (dark ink) is 8.6:1 or better on each. No
+   button uses them. */
+.proj-0 {
+  --proj: #8ec9ff;
+}
+.proj-1 {
+  --proj: #ffa3cf;
+}
+.proj-2 {
+  --proj: #8fe0a6;
+}
+.proj-3 {
+  --proj: #ffc68f;
+}
+.proj-4 {
+  --proj: var(--violet);
 }
 
 /* Idle float for cards in hand (Balatro). */
