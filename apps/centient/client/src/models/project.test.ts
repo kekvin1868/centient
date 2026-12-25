@@ -48,7 +48,7 @@ describe('waiting project changes on the list', () => {
         at: n,
         state: 'waiting',
       }) as never;
-    const list = { today: '2026-11-24', items: [], totals: [] };
+    const list = { today: '2026-11-24', items: [], gone: [], totals: [] };
     const shown = withWaitingProjects(
       list,
       [
@@ -93,6 +93,8 @@ describe('waiting project changes on the list', () => {
       withdrawal: null,
     });
     expect(p.rounds[1]).toMatchObject({ no: 1, share: 250_000, withdrawn: 2_500_000 });
-    expect(shown.totals).toEqual([{ currency: 'IDR', out: 2_500_000, earnedMonth: 250_000 }]);
+    expect(shown.totals).toEqual([
+      { currency: 'IDR', out: 2_500_000, earned: 250_000, earnedMonth: 250_000 },
+    ]);
   });
 });

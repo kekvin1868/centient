@@ -15,7 +15,7 @@ import { entryRow } from '../../lib/labels';
 import { retroList, useSwipe } from '../../lib/motion';
 import { catalog, hiddenEntries, me } from '../../lib/state';
 import { ConfirmSheet } from '../../ui/ConfirmSheet';
-import type { BillPerson, PaybackMode } from '../../models/entry';
+import type { BillPerson, EntryItem, PaybackMode } from '../../models/entry';
 import type { WaitingMark } from '../../models/waiting';
 import { syncedIds } from '../../models/outbox';
 import { PixelSign, type Sign } from '../../ui/PixelSign';
@@ -31,6 +31,8 @@ export type Entry = EntryView & {
   command: Command | null;
   pocket?: { amount: number; balanceAfter: number; currency: string };
   people?: BillPerson[] | null;
+  /** Made by a project, running or deleted since: it can be read here, not changed or deleted. */
+  project?: EntryItem['project'];
   /** Not on the server yet (models/outbox): how its row is marked. */
   waiting?: WaitingMark;
 };
@@ -61,6 +63,7 @@ const WAIT_SIGN: Partial<Record<WaitingMark['state'], Sign>> = {
 };
 
 const ACTIONS = 136; // two 64px actions + gap: how far a row slides open
+const ONE_ACTION = 72; // a project's row: open only
 
 /** A Paid back whose bills are all in this list: shown under them, not on its own row. */
 export function tiedHere(e: Entry, ids: Set<string>) {
@@ -182,10 +185,11 @@ function EntryRow({
   onIcon: () => void;
 }) {
   const r = entryRow(e, catalog.value);
-  const { x, drag, dragged } = useSwipe(ACTIONS, open, onSwipe);
+  const width = e.project ? ONE_ACTION : ACTIONS;
+  const { x, drag, dragged } = useSwipe(width, open, onSwipe);
   // The actions "unlock" as the row slides: they grow from small and faint to full size.
-  const reveal = useTransform(x, [-ACTIONS, -24, 0], [1, 0.55, 0.4]);
-  const fade = useTransform(x, [-ACTIONS, -40, 0], [1, 0.3, 0]);
+  const reveal = useTransform(x, [-width, -24, 0], [1, 0.55, 0.4]);
+  const fade = useTransform(x, [-width, -40, 0], [1, 0.3, 0]);
   const p = e.pocket;
   const tone = p ? (p.amount < 0 ? 'out' : 'in') : r.tone;
   const isTab = (id: string) => catalog.value.accounts.some(a => a.id === id && a.kind === 'IOU');
@@ -214,21 +218,23 @@ function EntryRow({
               onSwipe(false);
               onOpen();
             }}
-            aria-label={`Edit ${r.title}`}
+            aria-label={`${e.project ? 'Open' : 'Edit'} ${r.title}`}
             className="grid size-14 place-items-center rounded-2xl bg-[#86cecb] text-[#0b0f10] active:opacity-70"
           >
             <PencilSimple size={22} weight="bold" aria-hidden="true" />
           </m.button>
-          <m.button
-            type="button"
-            style={{ scale: reveal, opacity: fade }}
-            onFocus={() => onSwipe(true)}
-            onClick={onDelete}
-            aria-label={`Delete ${r.title}`}
-            className="grid size-14 place-items-center rounded-2xl bg-pink text-white active:opacity-70"
-          >
-            <Trash size={22} weight="bold" aria-hidden="true" />
-          </m.button>
+          {!e.project && (
+            <m.button
+              type="button"
+              style={{ scale: reveal, opacity: fade }}
+              onFocus={() => onSwipe(true)}
+              onClick={onDelete}
+              aria-label={`Delete ${r.title}`}
+              className="grid size-14 place-items-center rounded-2xl bg-pink text-white active:opacity-70"
+            >
+              <Trash size={22} weight="bold" aria-hidden="true" />
+            </m.button>
+          )}
         </div>
         <m.div
           {...drag}

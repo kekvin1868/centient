@@ -27,15 +27,20 @@ import { entryApi, type PaybackMode } from '../../models/entry';
 import { outbox } from '../../models/outbox';
 import { leavesPaybacksOver } from '../../models/useWaiting';
 
-/** Money in or out of a project deleted since: no account is left to pick, so the entry can only be read. */
-const ofDeleted = (e: Entry) =>
-  !e.waiting &&
-  e.transactions.some(t => t.entries.some(x => !nameOf(catalog.value.accounts, x.account_id)));
+/** Why an entry can only be read here, and where it is changed instead. */
+const readOnlyWhy = (e: Entry) =>
+  e.project === 'DELETED'
+    ? 'Its project is deleted. This stays as history.'
+    : e.project
+      ? 'This belongs to a project. To undo it, open the project and use Take back the last payout or Delete project.'
+      : e.kind === 'OPENING'
+        ? 'To change it, use Update balance on the Money tab.'
+        : 'Corrections come from Update balance on the Money tab.';
 
 /** Render with key={entry id}: the form is set up once per opened entry. */
 export function EntrySheet({ entry, onClose }: { entry: Entry | null; onClose: () => void }) {
   const [form, setForm] = useState<Form | null>(
-    entry?.command && !ofDeleted(entry)
+    entry?.command && !entry.project
       ? fromCommand(entry.command, id => nameOf(catalog.value.accounts, id))
       : null,
   );
@@ -194,19 +199,11 @@ export function EntrySheet({ entry, onClose }: { entry: Entry | null; onClose: (
           />
         </>
       ) : (
-        <Group
-          foot={
-            ofDeleted(entry)
-              ? "Its project is deleted, so this can't be edited. Deleting it undoes the money move."
-              : entry.kind === 'OPENING'
-                ? 'To change it, use Update balance on the Money tab.'
-                : 'Corrections come from Update balance on the Money tab.'
-          }
-        >
+        <Group foot={readOnlyWhy(entry)}>
           <Row title={row.sub || row.title} trail={formatMoney(row.amount, row.currency)} />
         </Group>
       )}
-      {!form && !refused && deleteParts}
+      {!form && !refused && !entry.project && deleteParts}
     </Sheet>
   );
 }

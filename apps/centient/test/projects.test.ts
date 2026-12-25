@@ -211,6 +211,9 @@ describe('projects', () => {
     await expect(
       t.svc().projects.addHistory(id, { startsOn: '2026-11-20', paidOn: '2026-11-25', share: 1 }),
     ).rejects.toThrow('before the tracked rounds');
+    await expect(
+      t.svc().projects.addHistory(id, { startsOn: '2026-10-20', paidOn: '2026-10-30', share: 1 }),
+    ).rejects.toThrow('14 days long');
   });
 
   it('is kind PROJECT, never a tab, and refuses what makes no sense', async () => {
@@ -231,7 +234,7 @@ describe('projects', () => {
     expect(await t.make({ id })).toBe(id);
     expect((await t.svc().projects.list()).items).toHaveLength(1);
     expect((await t.svc().projects.list()).totals).toEqual([
-      { currency: 'IDR', out: 5_000_000, earnedMonth: 0 },
+      { currency: 'IDR', out: 5_000_000, earned: 0, earnedMonth: 0 },
     ]);
   });
 
@@ -279,6 +282,89 @@ describe('projects', () => {
     await t.svc().projects.remove(b, { toAccountId: null });
     expect(await t.balance(t.bca)).toBe(25_000_000);
     expect((await t.svc().projects.list()).totals).toEqual([]);
+  });
+
+  const log = async (t: Awaited<ReturnType<typeof workspace>>) =>
+    (await t.svc().ledger.listEntries({ limit: 50 })).items;
+
+  it('keeps the rows a project made: they cannot be deleted or changed one by one', async () => {
+    const t = await workspace('2026-11-24');
+    const id = await t.make();
+    await t.svc().projects.paid(id, { paidOn: '2026-11-24', share: 250_000 });
+    // Logged by hand, by mistake: not the project's own, so it can still be taken out.
+    const [mine] = await t
+      .svc()
+      .ledger.record([
+        { type: 'TRANSFER', fromAccountId: t.bca, toAccountId: id, amount: 1, date: '2026-11-24' },
+      ]);
+    const rows = (await log(t)).filter(e => e.kind === 'USER');
+    expect(rows.map(e => e.project).sort()).toEqual(['LIVE', 'LIVE', undefined]);
+    for (const e of rows.filter(x => x.project)) {
+      await expect(t.svc().ledger.remove(e.id)).rejects.toThrow('belongs to a project');
+      await expect(t.svc().ledger.edit(e.id, e.command!)).rejects.toThrow('belongs to a project');
+    }
+    await t.svc().ledger.remove(mine);
+
+    // Deleted: the row that gave the money back can't be taken out either, so the money stays back.
+    await t.svc().projects.remove(id, { toAccountId: t.bca });
+    expect(await t.balance(t.bca)).toBe(20_250_000);
+    const after = (await log(t)).filter(e => e.kind === 'USER');
+    expect(after.map(e => e.project)).toEqual(['DELETED', 'DELETED', 'DELETED']);
+    for (const e of after)
+      await expect(t.svc().ledger.remove(e.id)).rejects.toThrow('stays as history');
+    expect(await t.balance(t.bca)).toBe(20_250_000);
+  });
+
+  it('a starting balance cannot be deleted while it runs, and leaves the log when the money goes nowhere', async () => {
+    const t = await workspace('2026-11-24');
+    const id = await t.make({ fromAccountId: null });
+    const opening = (await log(t)).find(e => e.kind === 'OPENING' && e.project)!;
+    await expect(t.svc().ledger.remove(opening.id)).rejects.toThrow('belongs to a project');
+    await t.svc().projects.remove(id, { toAccountId: null });
+    expect((await log(t)).some(e => e.id === opening.id)).toBe(false);
+    expect(await t.balance(t.bca)).toBe(20_000_000);
+  });
+
+  it('counts what deleted projects paid, past rounds included, without moving that money again', async () => {
+    const t = await workspace('2026-11-24');
+    const id = await t.make({ fromAccountId: null });
+    const past = { startsOn: '2026-10-13', paidOn: '2026-10-27', share: 160_000 };
+    await t.svc().projects.addHistory(id, past);
+    await t
+      .svc()
+      .projects.addHistory(id, { startsOn: '2026-10-27', paidOn: '2026-11-10', share: 240_000 });
+    await t.svc().projects.paid(id, { paidOn: '2026-11-24', share: 250_000 });
+    expect((await t.project(id)).earned).toBe(650_000);
+    const other = await t.make({ name: 'Project 2', fromAccountId: null });
+    await t.svc().projects.addHistory(other, past);
+    const total = { currency: 'IDR', earned: 810_000, earnedMonth: 250_000 };
+    expect((await t.svc().projects.list()).totals).toEqual([{ ...total, out: 10_000_000 }]);
+
+    await t.svc().projects.remove(id, { toAccountId: t.bca });
+    // Only the logged share and the money inside reached the balance: past rounds were in the bank before.
+    expect(await t.balance(t.bca)).toBe(20_000_000 + 250_000 + 5_000_000);
+    expect((await t.svc().projects.list()).totals).toEqual([{ ...total, out: 5_000_000 }]);
+    await t.svc().projects.remove(other, { toAccountId: null });
+    expect((await t.svc().projects.list()).totals).toEqual([{ ...total, out: 0 }]);
+    // Next month they are no longer "this month".
+    t.clock.now = at('2026-12-01');
+    expect((await t.svc().projects.list()).totals[0].earnedMonth).toBe(0);
+  });
+
+  it('ends a running project early with everything back, and can take that back', async () => {
+    const t = await workspace('2026-11-20');
+    const id = await t.make();
+    await t.svc().projects.withdraw(id, { amount: 1_000_000 });
+    await t.svc().projects.paid(id, { paidOn: '2026-11-20', share: 200_000, allBack: true });
+    expect(await t.project(id)).toMatchObject({
+      closedOn: '2026-11-20',
+      current: null,
+      balance: 0,
+    });
+    expect(await t.balance(t.bca)).toBe(20_200_000);
+    await t.svc().projects.unpaid(id);
+    expect(await t.project(id)).toMatchObject({ closedOn: null, balance: 5_000_000 });
+    expect(await t.balance(t.bca)).toBe(15_000_000);
   });
 
   it('migration 0033 finds where older projects got their money', async () => {

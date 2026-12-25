@@ -220,11 +220,32 @@ export function createLedgerService({ ws, now, repos, catalog }: ServiceDeps) {
   async function views(entries: EntryView[]) {
     const items = entries.map(e => ({ ...e, command: commandOf(e) }));
     const bills = items.filter(e => e.command?.type === 'EXPENSE' && e.command.split);
-    const [c, links] = await Promise.all([catalog.load(), linksTo(bills.map(b => b.id))]);
+    const [c, links, owners] = await Promise.all([
+      catalog.load(),
+      linksTo(bills.map(b => b.id)),
+      repos.projects.entryOwners(
+        ws,
+        items.map(e => e.id),
+      ),
+    ]);
     return items.map(e => ({
       ...e,
       people: bills.includes(e) ? peopleOf(e.id, e.transactions, isTabOf(c), links) : null,
+      /** Made by a project (repos/projects entryOwners): read only here. Left out for every other entry. */
+      ...(owners.has(e.id) && { project: owners.get(e.id) }),
     }));
+  }
+
+  /** A project's money moves and shares are changed on its page, never one by one (its rounds would stop adding up). */
+  async function notProject(id: string) {
+    const owner = (await repos.projects.entryOwners(ws, [id])).get(id);
+    if (owner)
+      throw new DomainError(
+        'PROJECT_ENTRY',
+        owner === 'DELETED'
+          ? 'Its project is deleted, so this stays as history'
+          : 'This belongs to a project. Change it on the Projects tab',
+      );
   }
 
   return {
@@ -269,6 +290,7 @@ export function createLedgerService({ ws, now, repos, catalog }: ServiceDeps) {
         throw new DomainError('ENTRY_CHANGED', 'This entry was changed somewhere else');
       if (entry.kind !== 'USER')
         throw new DomainError('NOT_EDITABLE', 'Use Update balance to change this');
+      await notProject(id);
       if (commandOf(entry)?.type !== cmd.type)
         throw new DomainError(
           'TYPE_LOCKED',
@@ -306,12 +328,13 @@ export function createLedgerService({ ws, now, repos, catalog }: ServiceDeps) {
      */
     async remove(id: string, mode?: PaybackMode): Promise<void> {
       if (!(await repos.entries.get(ws, id))) throw new DomainError('NOT_FOUND', 'Entry not found');
+      await notProject(id);
       const tied = await settle(await catalog.load(), id, new Map(), mode);
       const back = await unpay(repos, ws, [id]);
       await repos.batch([...repos.entries.removeStatements(ws, id), ...tied, ...back]);
     },
 
-    /** Entries, newest first; each split bill carries its people (share, paid, Paid backs). */
+    /** Entries, newest first; each split bill carries its people (share, paid, Paid backs), a project's row `project`. */
     async listEntries(f: TxFilter) {
       const page = await repos.entries.listEntries(ws, f);
       return { ...page, items: await views(page.items) };

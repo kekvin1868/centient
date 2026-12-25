@@ -11,6 +11,38 @@ export const bpOf = (pct: number) => Math.round(pct * 100);
 export const expectedOf = (principal: number, rateBp: number) =>
   Math.round((principal * rateBp) / 10_000);
 
+/**
+ * Totals per currency: money in the open projects, and what every project ever paid. `gone` = the shares of deleted
+ * projects, past rounds included: that money was earned, so deleting a project doesn't take it off the total.
+ */
+export function projectTotals(
+  items: {
+    currency: string;
+    balance: number;
+    closedOn: string | null;
+    earned: number;
+    earnedMonth: number;
+  }[],
+  gone: { currency: string; earned: number; earnedMonth: number }[],
+) {
+  const totals = new Map<
+    string,
+    { currency: string; out: number; earned: number; earnedMonth: number }
+  >();
+  const add = (currency: string, out: number, earned: number, earnedMonth: number) => {
+    const t = totals.get(currency) ?? { currency, out: 0, earned: 0, earnedMonth: 0 };
+    totals.set(currency, {
+      currency,
+      out: t.out + out,
+      earned: t.earned + earned,
+      earnedMonth: t.earnedMonth + earnedMonth,
+    });
+  };
+  for (const p of items) add(p.currency, p.closedOn ? 0 : p.balance, p.earned, p.earnedMonth);
+  for (const g of gone) add(g.currency, 0, g.earned, g.earnedMonth);
+  return [...totals.values()];
+}
+
 /** The day a round starting on `startsOn` is due. */
 export const dueOf = (startsOn: string, roundDays: number) => addDays(startsOn, roundDays);
 

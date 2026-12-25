@@ -98,6 +98,63 @@ export function projectsRepo(db: D1Database) {
       );
     },
 
+    /** What deleted projects paid, per currency: every share, and the logged ones paid in `month` (YYYY-MM). */
+    earnedByDeleted(ws: string, month: string) {
+      return all<{ currency: string; earned: number; earnedMonth: number }>(
+        db,
+        `SELECT a.currency_code AS currency, SUM(r.share) AS earned,
+                SUM(CASE WHEN r.history = 0 AND substr(r.paid_on, 1, 7) = ? THEN r.share ELSE 0 END) AS earnedMonth
+         FROM project_rounds r JOIN accounts a ON a.id = r.project_id
+         WHERE r.workspace_id = ? AND a.deleted_at IS NOT NULL
+         GROUP BY a.currency_code HAVING SUM(r.share) > 0`,
+        month,
+        ws,
+      );
+    },
+
+    /**
+     * Which of these entries a project made: its first money (the oldest entry on its account, deleted ones counted)
+     * and what its payouts logged. Its rounds are built on them, so the log can't change or delete them one by one.
+     * A transfer logged by hand is not one of them, until the project is deleted (DELETED): then every row stays,
+     * because what was inside has already gone back.
+     */
+    async entryOwners(ws: string, ids: string[]) {
+      if (!ids.length) return new Map<string, 'LIVE' | 'DELETED'>();
+      const list = JSON.stringify(ids);
+      const rows = await all<{ id: string; gone: number }>(
+        db,
+        `SELECT t.group_id AS id, a.deleted_at IS NOT NULL AS gone
+         FROM transactions t JOIN entries e ON e.transaction_id = t.id
+           JOIN projects p ON p.account_id = e.account_id JOIN accounts a ON a.id = p.account_id
+         WHERE t.workspace_id = ? AND t.group_id IN (SELECT value FROM json_each(?))
+           AND (a.deleted_at IS NOT NULL OR t.group_id = (
+             SELECT g.id FROM entry_groups g JOIN transactions t1 ON t1.group_id = g.id
+               JOIN entries e1 ON e1.transaction_id = t1.id
+             WHERE e1.account_id = p.account_id ORDER BY g.rowid LIMIT 1))
+         UNION
+         SELECT j.value, a.deleted_at IS NOT NULL
+         FROM project_rounds r JOIN json_each(r.entry_ids) j JOIN accounts a ON a.id = r.project_id
+         WHERE r.workspace_id = ? AND j.value IN (SELECT value FROM json_each(?))`,
+        ws,
+        list,
+        ws,
+        list,
+      );
+      return new Map(rows.map(r => [r.id, r.gone ? ('DELETED' as const) : ('LIVE' as const)]));
+    },
+
+    /** The entry of a project's starting balance (already running when it was added); null = it has none. */
+    async openingEntry(ws: string, projectId: string) {
+      const rows = await all<{ id: string }>(
+        db,
+        `SELECT g.id FROM entry_groups g JOIN transactions t ON t.group_id = g.id JOIN entries e ON e.transaction_id = t.id
+         WHERE g.workspace_id = ? AND g.kind = 'OPENING' AND g.deleted_at IS NULL AND e.account_id = ?`,
+        ws,
+        projectId,
+      );
+      return rows[0]?.id ?? null;
+    },
+
     /** Whether this account is already a project (a repeat of a create). */
     async has(ws: string, accountId: string) {
       const rows = await all<{ n: number }>(

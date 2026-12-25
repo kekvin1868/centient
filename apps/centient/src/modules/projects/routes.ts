@@ -62,6 +62,7 @@ export const projectsRoutes = new Hono<AppEnv>()
         paidOn: day,
         share,
         paysIntoId: id.optional(),
+        allBack: z.boolean().optional(),
         topUp: z.object({ amount: money, fromAccountId: id }).nullish(),
       }),
     ),

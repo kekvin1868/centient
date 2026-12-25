@@ -50,6 +50,7 @@ export type ProjectOp = { label: string; moves: Record<string, number> } & (
         paidOn: string;
         share: number;
         paysIntoId: string;
+        allBack?: boolean;
         topUp: { amount: number; fromAccountId: string } | null;
       };
     }

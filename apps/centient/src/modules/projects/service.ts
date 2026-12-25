@@ -6,7 +6,15 @@ import type { ServiceDeps } from '../../context';
 import { RETURNS_CATEGORY } from '../../domain/categories';
 import { jakartaToday, realDay } from '../../domain/cycle';
 import { DomainError } from '../../domain/ledger';
-import { bpOf, dayOf, dueOf, expectedOf, lateDays, payoutOf } from '../../domain/rounds';
+import {
+  bpOf,
+  dayOf,
+  dueOf,
+  expectedOf,
+  lateDays,
+  payoutOf,
+  projectTotals,
+} from '../../domain/rounds';
 import type { Command } from '../../lib/schemas';
 import type { RoundRow } from '../../repos/projects';
 import type { AccountsService } from '../accounts/service';
@@ -65,9 +73,10 @@ export function createProjectsService({
     async list() {
       const day = today();
       const month = day.slice(0, 7);
-      const [all, balances] = await Promise.all([
+      const [all, balances, gone] = await Promise.all([
         repos.projects.list(ws),
         repos.entries.balances(ws),
+        repos.projects.earnedByDeleted(ws, month),
       ]);
       const items = all.projects.map(p => {
         const rounds = all.rounds
@@ -114,14 +123,8 @@ export function createProjectsService({
           rounds: rounds.reverse(),
         };
       });
-      const totals = new Map<string, { currency: string; out: number; earnedMonth: number }>();
-      for (const p of items) {
-        const t = totals.get(p.currency) ?? { currency: p.currency, out: 0, earnedMonth: 0 };
-        if (!p.closedOn) t.out += p.balance;
-        t.earnedMonth += p.earnedMonth;
-        totals.set(p.currency, t);
-      }
-      return { today: day, items, totals: [...totals.values()] };
+      // `gone` goes along so the phone can add its waiting changes and total again.
+      return { today: day, items, gone, totals: projectTotals(items, gone) };
     },
 
     /**
@@ -189,7 +192,8 @@ export function createProjectsService({
      * PAID: ends the open round with its share. Money asked back this round (or everything, for a fixed project
      * or a withdraw of it all) comes back too; a top up goes in for the next round. All in one write: the share
      * as income in Returns, each money move a transfer, the round paid and the next one started (or the project
-     * closed). `id` = the share entry's id made by the phone.
+     * closed). `allBack` ends a project that would keep going: everything comes back with this share, on any day.
+     * `id` = the share entry's id made by the phone.
      */
     async paid(
       projectId: string,
@@ -198,6 +202,7 @@ export function createProjectsService({
         paidOn: string;
         share: number;
         paysIntoId?: string;
+        allBack?: boolean;
         topUp?: { amount: number; fromAccountId: string } | null;
       },
     ) {
@@ -215,7 +220,7 @@ export function createProjectsService({
       const out = payoutOf({
         principal: open.principal,
         rateBp: project.rate_bp,
-        mode: project.mode,
+        mode: i.allBack ? 'FIXED' : project.mode,
         share: i.share,
         withdraw: withdrawal?.amount,
         topUp: i.topUp?.amount,
@@ -309,8 +314,9 @@ export function createProjectsService({
     },
 
     /**
-     * A past round typed in for the record: before the project's first round, paid with `share`. Nothing is
-     * logged (your bank balance already holds that money), so only the project's totals see it.
+     * A past round typed in for the record: before the project's first round, paid with `share`, and as long as
+     * its rounds are. Nothing is logged (your bank balance already holds that money), so only the project's totals
+     * see it.
      */
     async addHistory(
       projectId: string,
@@ -318,11 +324,16 @@ export function createProjectsService({
     ) {
       const { project, rounds } = await load(projectId);
       checkDay(i.paidOn, 'The payout day');
-      if (!realDay(i.startsOn) || i.startsOn > i.paidOn)
-        throw new DomainError('VALIDATION', 'The round starts after it was paid');
+      if (!realDay(i.startsOn))
+        throw new DomainError('VALIDATION', 'The start day is not a real date');
       const first = rounds.find(r => !r.history)!;
       if (i.paidOn > first.starts_on)
         throw new DomainError('HISTORY_AFTER', 'A past round ends before the tracked rounds start');
+      if (i.paidOn !== dueOf(i.startsOn, project.round_days))
+        throw new DomainError(
+          'HISTORY_LENGTH',
+          `A round of this project is ${project.round_days} days long`,
+        );
       const principal = i.principal ?? first.principal;
       await repos.batch([
         repos.projects.historyStatement(ws, project.account_id, {
@@ -376,7 +387,8 @@ export function createProjectsService({
 
     /**
      * Deletes a project. What it still holds moves to `toAccountId` as an ordinary transfer today (null = it never
-     * came back, no balance changes); shares already paid stay as income. Money and delete are one write.
+     * came back: no balance changes, and its starting balance leaves the log with it, or it would read as money in).
+     * Shares already paid stay as income. Money and delete are one write.
      */
     async remove(projectId: string, i: { toAccountId: string | null }) {
       const { project } = await load(projectId);
@@ -397,8 +409,10 @@ export function createProjectsService({
               },
             ])
           : null;
+      const opening = !to && held > 0 ? await repos.projects.openingEntry(ws, projectId) : null;
       await repos.batch([
         ...(back?.stmts ?? []),
+        ...(opening ? repos.entries.removeStatements(ws, opening) : []),
         repos.projects.removeStatement(ws, projectId, new Date(now()).toISOString()),
       ]);
       catalog.invalidate();
