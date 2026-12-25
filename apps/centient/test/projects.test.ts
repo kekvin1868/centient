@@ -281,6 +281,37 @@ describe('projects', () => {
     expect((await t.svc().projects.list()).totals).toEqual([]);
   });
 
+  const log = async (t: Awaited<ReturnType<typeof workspace>>) =>
+    (await t.svc().ledger.listEntries({ limit: 50 })).items;
+
+  it('keeps the rows a project made: they cannot be deleted or changed one by one', async () => {
+    const t = await workspace('2026-11-24');
+    const id = await t.make();
+    await t.svc().projects.paid(id, { paidOn: '2026-11-24', share: 250_000 });
+    // Logged by hand, by mistake: not the project's own, so it can still be taken out.
+    const [mine] = await t
+      .svc()
+      .ledger.record([
+        { type: 'TRANSFER', fromAccountId: t.bca, toAccountId: id, amount: 1, date: '2026-11-24' },
+      ]);
+    const rows = (await log(t)).filter(e => e.kind === 'USER');
+    expect(rows.map(e => e.project).sort()).toEqual(['LIVE', 'LIVE', undefined]);
+    for (const e of rows.filter(x => x.project)) {
+      await expect(t.svc().ledger.remove(e.id)).rejects.toThrow('belongs to a project');
+      await expect(t.svc().ledger.edit(e.id, e.command!)).rejects.toThrow('belongs to a project');
+    }
+    await t.svc().ledger.remove(mine);
+
+    // Deleted: the row that gave the money back can't be taken out either, so the money stays back.
+    await t.svc().projects.remove(id, { toAccountId: t.bca });
+    expect(await t.balance(t.bca)).toBe(20_250_000);
+    const after = (await log(t)).filter(e => e.kind === 'USER');
+    expect(after.map(e => e.project)).toEqual(['DELETED', 'DELETED', 'DELETED']);
+    for (const e of after)
+      await expect(t.svc().ledger.remove(e.id)).rejects.toThrow('stays as history');
+    expect(await t.balance(t.bca)).toBe(20_250_000);
+  });
+
   it('migration 0033 finds where older projects got their money', async () => {
     const [before, after] = migrationsSql().split("-- Which account a project's first money");
     const seed = `INSERT INTO workspaces (id, name) VALUES ('w', 'Old');

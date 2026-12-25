@@ -268,4 +268,10 @@ test('new money leaves the account picked, and a delete puts it back there witho
   const row = sheet('Deleted project → Main Account');
   await expect(row.getByText('Project 3 deleted')).toBeVisible();
   await expect(row.getByRole('button', { name: 'Save' })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+  await row.getByRole('button', { name: 'Close' }).tap();
+  // Nor by swiping it: deleting this row would take the money out of Main Account again.
+  await expect(
+    page.getByRole('button', { name: 'Delete Deleted project → Main Account' }),
+  ).toHaveCount(0);
 });
