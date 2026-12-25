@@ -376,7 +376,8 @@ export function createProjectsService({
 
     /**
      * Deletes a project. What it still holds moves to `toAccountId` as an ordinary transfer today (null = it never
-     * came back, no balance changes); shares already paid stay as income. Money and delete are one write.
+     * came back: no balance changes, and its starting balance leaves the log with it, or it would read as money in).
+     * Shares already paid stay as income. Money and delete are one write.
      */
     async remove(projectId: string, i: { toAccountId: string | null }) {
       const { project } = await load(projectId);
@@ -397,8 +398,10 @@ export function createProjectsService({
               },
             ])
           : null;
+      const opening = !to && held > 0 ? await repos.projects.openingEntry(ws, projectId) : null;
       await repos.batch([
         ...(back?.stmts ?? []),
+        ...(opening ? repos.entries.removeStatements(ws, opening) : []),
         repos.projects.removeStatement(ws, projectId, new Date(now()).toISOString()),
       ]);
       catalog.invalidate();

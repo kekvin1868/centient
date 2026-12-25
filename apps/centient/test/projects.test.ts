@@ -312,6 +312,16 @@ describe('projects', () => {
     expect(await t.balance(t.bca)).toBe(20_250_000);
   });
 
+  it('a starting balance cannot be deleted while it runs, and leaves the log when the money goes nowhere', async () => {
+    const t = await workspace('2026-11-24');
+    const id = await t.make({ fromAccountId: null });
+    const opening = (await log(t)).find(e => e.kind === 'OPENING' && e.project)!;
+    await expect(t.svc().ledger.remove(opening.id)).rejects.toThrow('belongs to a project');
+    await t.svc().projects.remove(id, { toAccountId: null });
+    expect((await log(t)).some(e => e.id === opening.id)).toBe(false);
+    expect(await t.balance(t.bca)).toBe(20_000_000);
+  });
+
   it('migration 0033 finds where older projects got their money', async () => {
     const [before, after] = migrationsSql().split("-- Which account a project's first money");
     const seed = `INSERT INTO workspaces (id, name) VALUES ('w', 'Old');

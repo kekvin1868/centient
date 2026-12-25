@@ -129,6 +129,18 @@ export function projectsRepo(db: D1Database) {
       return new Map(rows.map(r => [r.id, r.gone ? ('DELETED' as const) : ('LIVE' as const)]));
     },
 
+    /** The entry of a project's starting balance (already running when it was added); null = it has none. */
+    async openingEntry(ws: string, projectId: string) {
+      const rows = await all<{ id: string }>(
+        db,
+        `SELECT g.id FROM entry_groups g JOIN transactions t ON t.group_id = g.id JOIN entries e ON e.transaction_id = t.id
+         WHERE g.workspace_id = ? AND g.kind = 'OPENING' AND g.deleted_at IS NULL AND e.account_id = ?`,
+        ws,
+        projectId,
+      );
+      return rows[0]?.id ?? null;
+    },
+
     /** Whether this account is already a project (a repeat of a create). */
     async has(ws: string, accountId: string) {
       const rows = await all<{ n: number }>(
