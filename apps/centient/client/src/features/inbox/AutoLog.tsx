@@ -3,8 +3,7 @@
 // - Apps (AppList): add, pick the account, swipe to remove. Adding one with a phone connected shows the one step left:
 //   pick that app in the iPhone automation too.
 // - iPhone: "Last contact" = the phone sent anything (promos too); "Last payment" = the last one caught. Never =
-//   the phone setup is broken; contact but no new payment = a sentence Centient doesn't know.
-// - Not understood: banners with an amount and no known sentence, kept 7 days; Add puts one in the Inbox.
+//   the phone setup is broken; contact but no new payment = words Centient doesn't know (see Skipped).
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { formatMoney } from '../../lib/format';
@@ -18,6 +17,7 @@ import { showToast } from '../../ui/Toast';
 import { AppList } from './AppList';
 import { ConnectSheet } from './ConnectSheet';
 import { AppsPic } from './PhonePics';
+import { Skipped } from './Skipped';
 
 export function AutoLog() {
   const { data: phone } = useQuery(phoneQueries.status());
@@ -91,24 +91,7 @@ export function AutoLog() {
         {phone?.connected && <Row title="Disconnect" danger onClick={() => setLeaving(true)} />}
       </Group>
 
-      {Boolean(banners?.misses.length) && (
-        <Group
-          label="Not understood"
-          foot="Kept 7 days. A payment here? Add it, and share its words so Centient learns them."
-        >
-          {banners!.misses.map(m => (
-            <Row
-              key={m.id}
-              title={`${m.amount ? formatMoney(m.amount, 'IDR') : '?'}${m.app ? ` · ${appName(m.app)}` : ''}`}
-              sub={`${m.text.replace(/\s+/g, ' ')} · ${ago(m.caughtAt)}`}
-              trail={<span className="text-primary">Add</span>}
-              onClick={() =>
-                persist(() => phoneApi.addMiss(m.id)).then(ok => ok && showToast('In the Inbox'))
-              }
-            />
-          ))}
-        </Group>
-      )}
+      <Skipped misses={banners?.misses ?? []} ago={ago} />
 
       {connecting.n > 0 && (
         <ConnectSheet

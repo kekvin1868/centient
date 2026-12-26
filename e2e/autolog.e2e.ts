@@ -1,6 +1,6 @@
 // End to end: auto-log payments. The person's own list of apps (add, type one, pick its account, remove with Undo), a
-// payment from an app they added, Home's tray (new → seen → empty), and where a typed entry that names one goes.
-// Notifications are sent the way the phone's Shortcut does.
+// payment from an app they added, Home's tray (new → seen → empty), and a promo: skipped, cleared to the History by the
+// 3-hourly job, restored to the Inbox with a swipe. Notifications are sent the way the phone's Shortcut does.
 import { expect, test, type Page } from '@playwright/test';
 
 test.describe.configure({ mode: 'serial' });
@@ -72,6 +72,33 @@ test('a payment from it waits in Home’s tray: new, then seen, then added', asy
   await expect(inbox().getByText('Nothing is waiting.')).toBeVisible();
   await inbox().getByRole('button', { name: 'Close' }).tap();
   await expect(button('Inbox, nothing waiting')).toBeVisible();
+});
+
+test('a promo is skipped, cleared to the History, and a swipe restores it', async () => {
+  await send('Diskon Rp50.000 buat kamu, klaim sekarang di GoPay!');
+  await settings();
+  await expect(page.getByRole('button', { name: /Rp50\.000 · GoPay/ })).toBeVisible();
+  await page.request.get('/cdn-cgi/local/scheduled?cron=0+*/3+*+*+*');
+  await settings();
+  const history = page.getByRole('button', { name: /^History/ });
+  await expect(history).toContainText('1');
+  await expect(page.getByRole('button', { name: /Rp50\.000 · GoPay/ })).toHaveCount(0);
+
+  await history.tap();
+  const sheet = page.getByRole('dialog', { name: 'Skipped, last 7 days' });
+  const row = sheet.getByText('Rp50.000 · GoPay', { exact: true });
+  const box = (await row.boundingBox())!;
+  await page.mouse.move(box.x + 100, box.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 60, box.y + 5, { steps: 4 });
+  await page.mouse.move(box.x, box.y + 5, { steps: 4 });
+  await page.mouse.up();
+  await sheet.getByRole('button', { name: 'Restore Rp50.000 · GoPay' }).tap();
+  await expect(sheet.getByText('Nothing here')).toBeVisible();
+  await page.goto('/');
+  await button('Inbox, 1 payment to review, new').tap();
+  // Exactly this one, once the list is fresh: the payment added before is on its way out.
+  await expect(inbox().getByRole('listitem')).toHaveText([/New.*−Rp50\.000/]);
 });
 
 test('the account picked for an app is also where a typed entry goes, at once', async () => {

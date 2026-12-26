@@ -1,5 +1,5 @@
 // Auto-log payments, the phone side: Connect iPhone (a personal key for the "Send to Centient" Shortcut), whether the
-// phone has been heard from, and the banners Centient didn't understand. The Shortcut itself runs on the phone.
+// phone has been heard from, and the notifications it skipped. The Shortcut itself runs on the phone.
 import { queryOptions } from '@tanstack/react-query';
 import { dayLabel } from '../lib/format';
 import { call, client, type Res } from './api';
@@ -17,7 +17,7 @@ export const phoneQueries = {
       queryKey: [...phoneQueries.all(), 'status'],
       queryFn: () => call(client.api.phone.$get()),
     }),
-  /** The last payment caught and the "Not understood" list; refreshed with the Inbox. */
+  /** The last payment caught, and the skipped notifications (`cleared` = in the History); refreshed with the Inbox. */
   banners: () =>
     queryOptions({
       queryKey: ['inbox', 'banners'],
@@ -29,7 +29,7 @@ export const phoneApi = {
   /** A new personal key (the one before stops working), with the gate key and the Shortcut's link. */
   connect: () => call(client.api.phone.connect.$post()),
   disconnect: () => call(client.api.phone.$delete()),
-  /** A banner Centient didn't understand becomes an Inbox card. */
+  /** A skipped notification becomes an Inbox card. */
   addMiss: (id: string) => call(client.api.inbox.misses[':id'].add.$post({ param: { id } })),
 };
 
@@ -59,3 +59,12 @@ export function agoText(iso: string, now: number, today: string) {
   });
   return `${dayLabel(day, today)} ${time}`;
 }
+
+const CLEAR_MS = 3 * 3600_000;
+/** When the Skipped list is cleared next, in Jakarta ("16:00"): the server does it every 3 hours, on the UTC hour. */
+export const nextClear = (now: number) =>
+  new Date((Math.floor(now / CLEAR_MS) + 1) * CLEAR_MS).toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Jakarta',
+  });

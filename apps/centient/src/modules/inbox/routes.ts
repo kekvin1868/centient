@@ -74,7 +74,7 @@ export const inboxRoutes = new Hono<AppEnv>()
     return c.json({ ok: true });
   })
 
-  // The last payment caught, and the banners that were none but name an amount.
+  // The last payment caught, and the banners that were none (the Skipped list and its History).
   .get('/banners', async c => c.json(await c.var.services.inbox.banners()))
 
   .post('/misses/:id/add', async c =>

@@ -61,6 +61,8 @@ export type BannerMiss = {
   text: string;
   /** ISO, UTC (stored as `YYYY-MM-DD HH:MM:SS`, like datetime('now')). */
   caught_at: string;
+  /** When the 3-hourly clear moved it to the History (src/cron.ts); null = still in the list. */
+  cleared_at: string | null;
 };
 /** An app on the Auto-log payments list, and the account its payments go to (null = not picked yet). */
 export type AutoLogApp = { app: string; account_id: string | null };
@@ -241,33 +243,33 @@ export function inboxRepo(db: D1Database) {
         .first<Pick<InboxItem, 'amount' | 'merchant' | 'note' | 'app'> & { caught_at: string }>();
     },
 
-    /**
-     * Keeps a banner no rule could read (it mentions an amount), and forgets the ones older than `before`. The same
-     * banner sent again (its `content_hash`) is kept once. Times as `YYYY-MM-DD HH:MM:SS` UTC.
-     */
-    keepMissStatements(
-      ws: string,
-      m: Omit<BannerMiss, 'id'> & { content_hash: string },
-      before: string,
-    ) {
-      return [
-        db
-          .prepare(
-            `INSERT OR IGNORE INTO banner_misses (id, workspace_id, app, text, content_hash, caught_at)
-            VALUES (?, ?, ?, ?, ?, ?)`,
-          )
-          .bind(uid(), ws, m.app, m.text, m.content_hash, m.caught_at),
-        db
-          .prepare('DELETE FROM banner_misses WHERE workspace_id = ? AND caught_at < ?')
-          .bind(ws, before),
-      ];
+    /** Keeps a banner that is no payment but names an amount; the same one sent again (its `content_hash`) once. */
+    keepMiss(ws: string, m: Omit<BannerMiss, 'id' | 'cleared_at'> & { content_hash: string }) {
+      return db
+        .prepare(
+          `INSERT OR IGNORE INTO banner_misses (id, workspace_id, app, text, content_hash, caught_at)
+          VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(uid(), ws, m.app, m.text, m.content_hash, m.caught_at)
+        .run();
     },
 
-    /** Banners not understood, caught at or after `since`, newest first. */
+    /**
+     * The 3-hourly clear, every workspace at once: the Skipped list goes to its History, and what came before `before`
+     * is gone for good. Times as `YYYY-MM-DD HH:MM:SS` UTC.
+     */
+    clearMisses(now: string, before: string) {
+      return db.batch([
+        db.prepare('UPDATE banner_misses SET cleared_at = ? WHERE cleared_at IS NULL').bind(now),
+        db.prepare('DELETE FROM banner_misses WHERE caught_at < ?').bind(before),
+      ]);
+    },
+
+    /** Skipped banners caught at or after `since`, cleared ones included, newest first. */
     misses(ws: string, since: string) {
       return all<BannerMiss>(
         db,
-        `SELECT id, app, text, ${CAUGHT_AT} FROM banner_misses
+        `SELECT id, app, text, cleared_at, ${CAUGHT_AT} FROM banner_misses
         WHERE workspace_id = ? AND caught_at >= ? ORDER BY rowid DESC`,
         ws,
         since,
@@ -277,7 +279,7 @@ export function inboxRepo(db: D1Database) {
     miss(ws: string, id: string) {
       return db
         .prepare(
-          `SELECT id, app, text, ${CAUGHT_AT} FROM banner_misses WHERE workspace_id = ? AND id = ?`,
+          `SELECT id, app, text, cleared_at, ${CAUGHT_AT} FROM banner_misses WHERE workspace_id = ? AND id = ?`,
         )
         .bind(ws, id)
         .first<BannerMiss>();

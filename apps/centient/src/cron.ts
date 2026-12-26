@@ -1,5 +1,6 @@
-// The Worker's daily job (wrangler.toml `[triggers]`, 08:00 in Jakarta): installment interest posted on the card
-// bills that closed, bill reminders by Web Push, and old tickets forgotten. Like
+// The Worker's timed jobs (wrangler.toml `[triggers]`). Daily, 08:00 in Jakarta: installment interest posted on the card
+// bills that closed, bill reminders by Web Push, and old tickets forgotten. Every 3 hours: the Skipped notifications
+// cleared to their History. Like
 // middleware/init.ts for a request, this is where bindings are read and services are built, once per workspace.
 import type { Env } from './context';
 import { addDays, jakartaToday } from './domain/cycle';
@@ -8,9 +9,11 @@ import { createCatalog } from './lib/catalog';
 import { createRepos, createServices } from './middleware/init';
 import { createInstallmentsService } from './modules/installments/service';
 import { createLedgerService } from './modules/ledger/service';
+import { MISS_DAYS, sqlTime } from './modules/inbox/service';
 import { TICKET_DAYS } from './middleware/ticket';
 import { createSender, vapidOf } from './modules/push/sender';
 import { r2Files } from './repos/files';
+import { inboxRepo } from './repos/inbox';
 import { ticketsRepo } from './repos/tickets';
 
 /**
@@ -80,3 +83,13 @@ export async function postInterest(env: Env, now: number): Promise<number> {
 export function forgetTickets(env: Env, now: number) {
   return ticketsRepo(env.DB).sweep(new Date(now - TICKET_DAYS * 86_400_000).toISOString());
 }
+
+/** The 3-hourly job's own schedule, exactly as wrangler.toml writes it: how `scheduled` tells it from the daily one. */
+export const CLEAR_SKIPPED = '0 */3 * * *';
+
+/**
+ * Empties every person's Skipped list (Settings → Auto-log payments) into its History, and lets go of what came more
+ * than MISS_DAYS ago.
+ */
+export const clearSkipped = (env: Pick<Env, 'DB'>, now: number) =>
+  inboxRepo(env.DB).clearMisses(sqlTime(now), sqlTime(now - MISS_DAYS * 86_400_000));

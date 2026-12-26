@@ -1,6 +1,8 @@
 // Payment notifications (catch-notification slice 0): the sentences are the real ones caught on the owner's
 // iPhone on 2026-11-30 / 2026-12-01 (names masked by the bank itself), then the service against SQLite.
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { CLEAR_SKIPPED, clearSkipped } from '../src/cron';
 import {
   amountIn,
   appKey,
@@ -381,8 +383,8 @@ describe('catching banners', () => {
     );
   });
 
-  it('keeps a week of banners that are no payment but name an amount, and adds one to the Inbox', async () => {
-    const { svc, ovo, later } = await setup();
+  it('keeps a promo with a price: listed, cleared to the History every 3 hours, gone after a week', async () => {
+    const { w, svc, ovo, later } = await setup();
     const promo = {
       text: 'OVO\nDiskon Rp50.000 buat kamu, klaim sekarang!',
       at: '2026-12-01T15:45:00+07:00',
@@ -399,13 +401,24 @@ describe('catching banners', () => {
         text: promo.text,
         caughtAt: '2026-12-01T08:45:00Z',
         amount: 50_000,
+        cleared: false,
       },
     ]);
 
+    const clear = (minutes: number) => clearSkipped({ DB: w.db }, later(minutes));
+    await clear(15);
+    ({ misses } = await svc().inbox.banners());
+    expect(misses).toMatchObject([{ amount: 50_000, cleared: true }]);
+    await svc().inbox.banner({
+      text: 'Voucher Rp10.000 menunggu',
+      at: '2026-12-01T16:05:00+07:00',
+    });
+    expect((await svc().inbox.banners()).misses.map(m => m.cleared)).toEqual([false, true]);
+
+    // Restored: it waits in the Inbox, and is in neither list.
     const { id } = await svc().inbox.addMiss(misses[0].id);
-    expect((await svc().inbox.banners()).misses).toEqual([]);
-    const card = (await svc().inbox.list()).items.find(i => i.id === id)!;
-    expect(card).toMatchObject({
+    expect((await svc().inbox.banners()).misses.map(m => m.amount)).toEqual([10_000]);
+    expect((await svc().inbox.list()).items.find(i => i.id === id)).toMatchObject({
       amount: -50_000,
       accountId: ovo,
       app: 'OVO',
@@ -414,13 +427,13 @@ describe('catching banners', () => {
     });
     await expect(svc().inbox.addMiss(misses[0].id)).rejects.toThrow(/no longer kept/);
 
-    // A week later the list has let go of what it kept.
-    await svc().inbox.banner({
-      text: 'OVO\nCashback Rp5.000 masuk',
-      at: '2026-12-01T16:00:00+07:00',
-    });
-    later(8 * 24 * 60);
-    expect((await svc().inbox.banners()).misses).toEqual([]);
+    await clear(8 * 24 * 60);
+    expect((await w.db.prepare('SELECT * FROM banner_misses').all()).results).toEqual([]);
+  });
+
+  it('the 3-hourly schedule in wrangler.toml is the one the Worker answers to', () => {
+    const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+    expect(toml).toContain(`"${CLEAR_SKIPPED}"`);
   });
 
   it('tells the last payment caught', async () => {

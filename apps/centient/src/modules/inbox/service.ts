@@ -39,11 +39,11 @@ const LEDGER_BATCH = 50;
 const REVIEW_LIMIT = 500;
 // The banners of one top-up land within a minute; ten leaves room for a slow phone.
 const PAIR_MINUTES = 10;
-// How long a banner Centient didn't understand stays in Settings' "Not understood" list.
-const MISS_DAYS = 7;
+/** How long a skipped banner is kept: in the list until the next 3-hourly clear, then in its History (src/cron.ts). */
+export const MISS_DAYS = 7;
 const DAY_MS = 86_400_000;
 /** A moment as SQLite writes datetime('now'): `YYYY-MM-DD HH:MM:SS`, UTC. */
-const sqlTime = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+export const sqlTime = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 /**
  * What "Add all" takes: a payment with nothing missing that looks like no saved entry. A top-up's paired banners
  * wait for Yes / No: added one by one they would count as spending and income.
@@ -290,7 +290,7 @@ export function createInboxService({
      * Brings in one payment from an app's notification (the phone's Shortcut sends the banner's text). The known
      * sentences are read first, each app's in turn when the phone doesn't say which app it was, then the words any
      * app's finished payment uses (domain/banner). Anything else is `ignored`; of those, one that names an amount is
-     * kept a week as "not understood" (it may be a payment in words not known yet), the rest (points, news) leave nothing. The
+     * kept a week as skipped (it may be a payment in words not known yet), the rest (points, news) leave nothing. The
      * account is the one picked for that app in Settings; the card asks when the app can't be told. It waits for
      * review. A top-up's three banners pair into one move: the
      * first says `review`, those that join it `paired` (the phone stays quiet). `at`: when the phone caught it; the
@@ -307,18 +307,12 @@ export function createInboxService({
       const app = known?.app ?? likelyApp(i.text, apps) ?? '';
       if (!b) {
         if (amountIn(i.text) !== null)
-          await repos.batch(
-            repos.inbox.keepMissStatements(
-              ws,
-              {
-                app: app || null,
-                text: i.text,
-                content_hash: `${i.at ?? caught}|${i.text}`,
-                caught_at: sqlTime(caught),
-              },
-              sqlTime(now() - MISS_DAYS * DAY_MS),
-            ),
-          );
+          await repos.inbox.keepMiss(ws, {
+            app: app || null,
+            text: i.text,
+            content_hash: `${i.at ?? caught}|${i.text}`,
+            caught_at: sqlTime(caught),
+          });
         return { status: 'ignored' as const };
       }
       const account = accountOf(c, apps, app);
@@ -370,7 +364,8 @@ export function createInboxService({
 
     /**
      * Settings → Auto-log payments: the last payment caught from a banner (whatever became of it), and the banners
-     * of the last week that mentioned an amount but no known sentence ("Not understood").
+     * of the last week that named an amount but were no payment: still in the Skipped list, or `cleared` to its
+     * History by the 3-hourly job.
      */
     async banners() {
       const [last, misses] = await Promise.all([
@@ -391,14 +386,15 @@ export function createInboxService({
           text: m.text,
           caughtAt: m.caught_at,
           amount: amountIn(m.text),
+          cleared: m.cleared_at !== null,
         })),
       };
     },
 
     /**
-     * "Add to Inbox" on a banner Centient didn't understand: a card with its amount as money out (most such banners
+     * Add on a skipped banner, Restore on one in the History: a card with its amount as money out (most such banners
      * are payments; the card can be edited) on the account picked for its likely app, waiting for review. The banner
-     * leaves the "Not understood" list.
+     * leaves the list.
      */
     async addMiss(missId: string) {
       const m = await repos.inbox.miss(ws, missId);
