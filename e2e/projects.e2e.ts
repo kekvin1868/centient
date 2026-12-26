@@ -135,8 +135,25 @@ test('edit terms: a new % re-prices this round', async () => {
   const own = e.getByRole('textbox', { name: 'Share each round, other' });
   await own.pressSequentially('4.5');
   await expect(own).toHaveValue('4.5');
+  // No signal: it says so, and the sheet keeps what was typed.
+  await page.context().setOffline(true);
   await e.getByRole('button', { name: 'SAVE' }).tap();
+  await expect(page.getByText('Not saved. No connection. Try again in a moment.')).toBeVisible();
+  await expect(own).toHaveValue('4.5');
+  await page.context().setOffline(false);
+  // It says it is saving until the server answers, then that it is saved.
+  let answer = () => {};
+  const held = new Promise<void>(r => (answer = r));
+  await page.route('**/api/projects/*', async r => {
+    await held;
+    await r.continue();
+  });
+  await e.getByRole('button', { name: 'TRY AGAIN' }).tap();
+  await expect(e.getByRole('button', { name: 'SAVING…' })).toBeDisabled();
+  answer();
   await expect(e).toBeHidden();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.unroute('**/api/projects/*');
   // Round 2 holds 2.5jt: 4.5% = 112.500.
   await expect(page.getByRole('main').getByText('4.5% every 14 days')).toBeVisible();
   await expect(page.getByRole('main').getByText('+Rp112.500').first()).toBeVisible();

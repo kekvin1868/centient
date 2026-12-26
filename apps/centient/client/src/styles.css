@@ -687,6 +687,21 @@ body::after {
   transform: none;
 }
 
+/* A sheet's Save button while it saves: the same block fill, along its bottom edge. */
+.saving {
+  position: relative;
+}
+.saving::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 6px;
+  background: var(--ink);
+  transform-origin: left;
+  transform: scaleX(0);
+  animation: wait-load 1.5s steps(9, end) forwards;
+}
+
 /* The saved flash: a green wash over the row with the pixel check in its middle, blinking, then fading out in
    steps (both together). */
 .wait-flash {

@@ -151,13 +151,20 @@ function ProjectPage({ p, look, back }: { p: ShownProject; look: string; back: B
         inset={150}
         picture={<Plant stage={stageOf(p)} size={64} />}
       >
-        <p className="flex items-center gap-2 text-[15px]">
+        <p
+          key={termsWords(p)}
+          className="flex items-center gap-2 text-[15px] [animation:pop_.45s_steps(1)]"
+        >
           {termsWords(p)}
           {p.waiting && <Tag>⏳ Waiting</Tag>}
         </p>
       </Hero>
       <div className={`${look} mx-4 mt-3 flex flex-col gap-3`}>
-        <div className="panel flex flex-col gap-2.5 rounded-md bg-raised p-3">
+        {/* New terms flash the round they changed. */}
+        <div
+          key={`${p.current?.expected}:${p.roundDays}`}
+          className="panel flex flex-col gap-2.5 rounded-md bg-raised p-3 [animation:pop_.45s_steps(1)]"
+        >
           <RoundLine p={p} />
         </div>
         {p.current && p.earned > 0 && (
@@ -203,7 +210,8 @@ function ProjectPage({ p, look, back }: { p: ShownProject; look: string; back: B
         p={p}
         look={look}
         open={sheet === 'edit'}
-        onClose={() => setSheet(null)}
+        // A save can end after this sheet was closed: it must not close the one opened since.
+        onClose={() => setSheet(s => (s === 'edit' ? null : s))}
       />
       <h3 className="section-title mx-4 mt-6">History</h3>
       <ul className="mx-4 flex flex-col">
