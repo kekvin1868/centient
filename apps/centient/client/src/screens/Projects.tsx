@@ -9,7 +9,7 @@ import { EditProjectSheet } from '../features/projects/EditProjectSheet';
 import { HistorySheet } from '../features/projects/HistorySheet';
 import { PaidSheet } from '../features/projects/PaidSheet';
 import { NewProjectSheet } from '../features/projects/NewProjectSheet';
-import { CoinStacks, Plant, stageOf } from '../features/projects/Plant';
+import { Plant, stageOf } from '../features/projects/Plant';
 import { ProjectCard, RoundLine, termsWords } from '../features/projects/ProjectCard';
 import { WithdrawSheet } from '../features/projects/WithdrawSheet';
 import { Page, type Back } from '../layouts/Page';
@@ -29,6 +29,7 @@ import {
   useProjects,
 } from '../models/project';
 import { BigMoney } from '../ui/BigMoney';
+import { CoinStack } from '../ui/CoinStack';
 import { ConfirmSheet } from '../ui/ConfirmSheet';
 import { Key } from '../ui/Key';
 import { Tag } from '../ui/Tag';
@@ -101,7 +102,7 @@ function Monthly({ items, currency }: { items: ShownProject[]; currency: string 
   if (!amount) return null;
   return (
     <div className="flex items-center gap-2.5">
-      <CoinStacks />
+      <CoinStack />
       <p className="flex min-w-0 flex-col">
         <b
           key={amount}
