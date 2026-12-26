@@ -2,8 +2,8 @@
 // (a question, a warning) glitches in and out. The backdrop dims and undims. Escape, the title bar's close button (an
 // old Windows one) or a tap on the dimmed backdrop closes it; focus stays inside while open.
 // Children that close it get `close` (children as a function), so the exit animation always plays.
-import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { useFx } from './tv';
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { OUT_MS, useFx, wait } from './tv';
 import { useLayerKeys } from './useLayers';
 
 type Props = {
@@ -34,6 +34,26 @@ const CloseGlyph = () => (
   </svg>
 );
 
+/**
+ * A dialog over the app that is taken away while still open (a save cleared what it was about, or changed its key)
+ * leaves a picture of itself behind that plays the exit, so it goes the same way as one closed with its ×.
+ */
+function leavePicture(layer: HTMLElement) {
+  const picture = layer.cloneNode(true) as HTMLElement;
+  picture.inert = true;
+  picture.setAttribute('aria-hidden', 'true');
+  picture.classList.add('out');
+  const box = picture.querySelector('.n-sheet')!;
+  box.className = box.className.replace('fx-in-', 'fx-out-');
+  document.body.appendChild(picture);
+  // A copy starts scrolled to the top.
+  const from = layer.querySelectorAll('*');
+  picture.querySelectorAll('*').forEach((el, i) => {
+    if (from[i].scrollTop) el.scrollTop = from[i].scrollTop;
+  });
+  wait(OUT_MS[layer.classList.contains('mid') ? 'glitch' : 'rise']).then(() => picture.remove());
+}
+
 const FOCUSABLE = 'button:not(:disabled), input, [tabindex]:not([tabindex="-1"])';
 
 export function NightSheet({
@@ -49,6 +69,7 @@ export function NightSheet({
   children,
 }: Props) {
   const { leaving, leave, cls } = useFx(place === 'mid' ? 'glitch' : 'rise');
+  const layer = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const closed = useRef(false);
   const done = useRef(onClose);
@@ -59,6 +80,13 @@ export function NightSheet({
     await leave();
     done.current();
   }, [leave]);
+
+  useLayoutEffect(() => {
+    const el = layer.current!;
+    return () => {
+      if (fixed && !closed.current) leavePicture(el);
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) close();
@@ -92,6 +120,7 @@ export function NightSheet({
 
   return (
     <div
+      ref={layer}
       className={`n-modal ${place} ${fixed ? 'fixed' : ''} ${leaving ? 'out' : ''}`}
       onClick={e => {
         if (e.target === e.currentTarget) close();

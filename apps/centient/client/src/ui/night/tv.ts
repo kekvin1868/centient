@@ -19,7 +19,7 @@ export function useLeave(ms: number) {
  *  meaning each, never picked at random: rise = a sheet comes up from the bottom edge and drops back; glitch = a
  *  question or warning in the middle of the screen; tv = the first run's full-screen board. */
 type Fx = 'rise' | 'glitch' | 'tv';
-const OUT_MS: Record<Fx, number> = { rise: 180, glitch: 270, tv: 340 };
+export const OUT_MS: Record<Fx, number> = { rise: 180, glitch: 270, tv: 340 };
 
 /** An element that enters and leaves with one effect: spread `cls` on it, await leave(). */
 export function useFx(fx: Fx) {

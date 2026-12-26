@@ -148,11 +148,19 @@ test('edit terms: a new % re-prices this round', async () => {
     await held;
     await r.continue();
   });
+  // A sheet that a save closes drops back down, like one closed with its × (all sheets: ui/night/NightSheet).
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('.fx-out-rise')) document.body.dataset.dropped = 'yes';
+    }).observe(document.body, { subtree: true, childList: true, attributeFilter: ['class'] });
+  });
   await e.getByRole('button', { name: 'TRY AGAIN' }).tap();
   await expect(e.getByRole('button', { name: 'SAVING…' })).toBeDisabled();
   answer();
   await expect(e).toBeHidden();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(page.locator('body')).toHaveAttribute('data-dropped', 'yes');
+  await expect(page.locator('.n-modal')).toHaveCount(0);
   await page.unroute('**/api/projects/*');
   // Round 2 holds 2.5jt: 4.5% = 112.500.
   await expect(page.getByRole('main').getByText('4.5% every 14 days')).toBeVisible();
