@@ -4,6 +4,7 @@ import { test as base, expect, type Locator, type Page } from '@playwright/test'
 export { expect };
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import { sent } from './sent';
 
 export type Acc = {
   id: string;
@@ -67,8 +68,12 @@ export function cardsApp(page: Page) {
         c => c.name === name,
       )!.id,
     /** The card's bill as the server splits it: on the last bill, and spent since. */
-    bill: async (accountId: string) =>
-      ((await api('get', '/recurring')).cards as CardBill[]).find(c => c.accountId === accountId)!,
+    bill: async (accountId: string) => {
+      await sent(page); // what was just logged counts too
+      return ((await api('get', '/recurring')).cards as CardBill[]).find(
+        c => c.accountId === accountId,
+      )!;
+    },
     /** Skips the first run. */
     onboard: () => api('patch', '/workspace', { onboarded: true }),
     addCard: async (name: string, c: CardSeed) =>

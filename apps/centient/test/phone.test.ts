@@ -59,7 +59,7 @@ describe('connect iPhone', () => {
       body: { status: 'review', summary: 'Rp15.000 · Grab' },
     });
     expect((await call('GET', '/api/phone')).body.heardAt).toEqual(expect.any(String));
-    expect((await call('GET', '/api/inbox/count')).body).toEqual({ waiting: 1 });
+    expect((await call('GET', '/api/inbox/count')).body).toMatchObject({ waiting: 1 });
     expect((await call('GET', '/api/inbox/banners')).body.last).toMatchObject({
       amount: -15_000,
       merchant: 'Grab',
@@ -75,12 +75,24 @@ describe('connect iPhone', () => {
       });
   });
 
+  it('the list of apps over the door: added, checked, removed', async () => {
+    const put = (body: unknown) => call('PUT', '/api/inbox/apps', { body });
+    expect((await put({ app: 'GoPay', accountId: null })).status).toBe(200);
+    expect((await put({ app: '  ', accountId: null })).status).toBe(400);
+    expect((await call('GET', '/api/inbox/apps')).body).toEqual([
+      { app: 'GoPay', accountId: null },
+    ]);
+    await call('POST', '/api/inbox/apps/remove', { body: { app: 'GoPay' } });
+    expect((await call('GET', '/api/inbox/apps')).body).toEqual([]);
+  });
+
   it('a phone key opens nothing but sending a banner', async () => {
     const { key } = (await call('POST', '/api/phone/connect')).body;
     for (const [method, path] of [
       ['GET', '/api/me'],
       ['GET', '/api/inbox'],
       ['GET', '/api/inbox/banner'],
+      ['GET', '/api/inbox/apps'],
       ['POST', '/api/phone/connect'],
       ['DELETE', '/api/phone'],
       ['POST', '/api/lock/reset'],
@@ -110,6 +122,6 @@ describe('connect iPhone', () => {
     await call('POST', '/api/inbox/banner', { key, body: { text: GRAB } });
     expect((await call('GET', '/api/inbox/count')).body.waiting).toBe(before);
     const theirs = await app.request('http://localhost/api/inbox/count', {}, friend);
-    expect(await theirs.json()).toEqual({ waiting: 1 });
+    expect(await theirs.json()).toMatchObject({ waiting: 1 });
   });
 });

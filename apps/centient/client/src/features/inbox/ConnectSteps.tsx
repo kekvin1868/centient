@@ -1,13 +1,13 @@
 // What each step of Connect iPhone says and shows; ./ConnectSheet puts them in order and moves between them.
 import { ArrowSquareOut, Copy, Info } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
-import { BANNER_APPS } from '../../models/inbox';
 import { keyStyle } from '../../ui/Key';
 import { Group } from '../../ui/List';
 import { PixelSign } from '../../ui/PixelSign';
 import { Tag } from '../../ui/Tag';
 import { showToast } from '../../ui/Toast';
-import { AppPickers } from './AppPickers';
+import { AppList } from './AppList';
+import { AppsTable } from './AppsTable';
 import { Shot } from './PhonePics';
 
 /** The one teal button of a step. */
@@ -144,11 +144,11 @@ export function AccountsStep() {
   return (
     <>
       <Aside>
-        Pick the account each app pays from. Centient only listens to the apps you pick.
+        Add the apps you pay with, and the account each one uses. Change them any time in Settings.
       </Aside>
       <div className="-mx-4">
         <Group>
-          <AppPickers />
+          <AppList />
         </Group>
       </div>
     </>
@@ -186,11 +186,6 @@ export function AddStep({ code, link }: { code: string; link: string }) {
   );
 }
 
-/** "myBCA and OVO": the apps whose banners the server can read (readAnyBanner). */
-const READABLE_APPS = new Intl.ListFormat('en', { type: 'conjunction' }).format(
-  BANNER_APPS.map(a => a.label),
-);
-
 export function AutomationStep() {
   return (
     <>
@@ -206,13 +201,13 @@ export function AutomationStep() {
         <Todo n={2} text="Tap +, then Edit. Tap Automation, then Notification.">
           <Shot of="notification" />
         </Todo>
-        <Todo n={3} text="Tap App, pick your bank or e-wallet app. Tap + to add another.">
+        <Todo
+          n={3}
+          text="Tap App, pick your financial apps. Tap + for each one more."
+          note="This is your own list. Change it any time in Settings."
+        >
           <Shot of="app" />
-          {/* Any other app's banner with an amount is kept a week as a miss (keepMiss): AutoLog's list. */}
-          <Aside>
-            Centient reads {READABLE_APPS} only. Payments from other banks show up at the bottom of
-            Centient's Menu&nbsp;→&nbsp;Settings, under Not understood. Tap Add to log one.
-          </Aside>
+          <AppsTable />
         </Todo>
         <Todo n={4} text="Search Run Shortcut and add it. Tap Shortcut, pick Send to Centient.">
           <Shot of="run" />

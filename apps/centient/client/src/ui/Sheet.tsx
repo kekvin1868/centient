@@ -16,9 +16,7 @@ type Props = {
 };
 
 export function Sheet({ open, onClose, onClosed, title, children }: Props) {
-  const { mounted, gen, unmount } = usePresence(open);
-  const asked = useRef(open);
-  asked.current = open;
+  const { mounted, gen, closed } = usePresence(open, onClose);
   // Runs after the dialog's own unmount clean-up, which hands focus back.
   const shown = useRef(mounted);
   useEffect(() => {
@@ -35,10 +33,7 @@ export function Sheet({ open, onClose, onClosed, title, children }: Props) {
       label={title ?? 'Dialog'}
       title={title ?? ''}
       className="app-sheet"
-      onClose={() => {
-        unmount();
-        if (asked.current) onClose();
-      }}
+      onClose={closed}
     >
       <div className="app-sheet-body">{children}</div>
     </NightSheet>,

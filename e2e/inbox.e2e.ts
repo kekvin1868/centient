@@ -1,5 +1,5 @@
 // End to end: import a spreadsheet from the Menu, review it in the Inbox (a duplicate is linked, the rest added
-// in one go, one dismissed), see Home's notice, and undo the import. Skips the first run through the API and
+// in one go, one dismissed), see Home's tray, and undo the import. Skips the first run through the API and
 // resets at the end, so the next file starts from a fresh workspace. The server's clock is real, so dates are
 // relative to today.
 import { expect, test, type Page } from '@playwright/test';
@@ -97,7 +97,7 @@ test('review: link the duplicate, dismiss one, add the rest at once', async () =
   expect(await balance()).toBe(975_000 - 32_000 + 9_500_000);
 });
 
-test('the same file again adds nothing; Home shows no notice', async () => {
+test('the same file again adds nothing; Home shows an empty tray', async () => {
   await page.goto('/');
   await tab('Menu').tap();
   await page.getByRole('option', { name: /Import a spreadsheet/ }).tap();
@@ -110,7 +110,7 @@ test('the same file again adds nothing; Home shows no notice', async () => {
   await expect(page.getByText('0 to review · 4 were imported before')).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Your money' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Inbox' })).toHaveCount(0);
+  await expect(tab('Inbox, nothing waiting')).toBeVisible();
 });
 
 test('undo the import: its entries go, the linked coffee stays', async () => {
@@ -119,11 +119,14 @@ test('undo the import: its entries go, the linked coffee stays', async () => {
   const inbox = sheet('Inbox');
   await inbox.getByRole('button', { name: 'Undo this import' }).tap();
   await page.getByRole('button', { name: 'Undo import' }).tap();
+  // The Inbox stepped aside for the question and comes back, however fast the answer was.
+  await page.waitForTimeout(500);
+  await expect(inbox.getByText('Nothing is waiting.')).toBeVisible();
   await expect(inbox.getByText('Imports', { exact: true })).toHaveCount(0);
   expect(await balance()).toBe(975_000);
 });
 
-test('Home shows a notice while payments wait', async () => {
+test('Home shows how many payments wait', async () => {
   const cat = (await (await page.request.get('/api/catalog')).json()) as {
     accounts: { id: string; name: string }[];
   };
@@ -132,9 +135,7 @@ test('Home shows a notice while payments wait', async () => {
     data: { rows: [{ date: today, amount: -18_000, merchant: 'Parkir', accountId: main.id }] },
   });
   await page.goto('/');
-  const notice = page.getByRole('region', { name: 'Inbox' });
-  await expect(notice).toContainText('1 payment to review');
-  await notice.getByRole('button').tap();
+  await tab('Inbox, 1 payment to review, new').tap();
   await sheet('Inbox').getByRole('button', { name: 'Add Parkir' }).tap();
   await expect(sheet('Inbox').getByText('Nothing is waiting.')).toBeVisible();
   expect(await balance()).toBe(975_000 - 18_000);

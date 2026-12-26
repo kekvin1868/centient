@@ -21,7 +21,7 @@ const row = z.object({
 export const inboxRoutes = new Hono<AppEnv>()
   .get('/', async c => c.json(await c.var.services.inbox.list()))
 
-  .get('/count', async c => c.json({ waiting: await c.var.services.inbox.count() }))
+  .get('/count', async c => c.json(await c.var.services.inbox.count()))
 
   .post('/import', json(z.object({ rows: z.array(row).min(1).max(5000) })), async c =>
     c.json(await c.var.services.inbox.importRows(c.req.valid('json').rows), 201),
@@ -60,7 +60,21 @@ export const inboxRoutes = new Hono<AppEnv>()
     async c => c.json(await c.var.services.inbox.banner(c.req.valid('json')), 201),
   )
 
-  // Settings → Auto-log payments: the last payment caught, and the banners Centient didn't understand.
+  // Settings → Auto-log payments: the person's own list of apps, each with the account its payments go to.
+  .get('/apps', async c => c.json(await c.var.services.inbox.apps()))
+
+  .put('/apps', json(z.object({ app: text(30).min(1), accountId: id.nullable() })), async c => {
+    const { app, accountId } = c.req.valid('json');
+    await c.var.services.inbox.saveApp(app, accountId);
+    return c.json({ ok: true });
+  })
+
+  .post('/apps/remove', json(z.object({ app: text(30).min(1) })), async c => {
+    await c.var.services.inbox.removeApp(c.req.valid('json').app);
+    return c.json({ ok: true });
+  })
+
+  // The last payment caught, and the banners that were none (the Skipped list and its History).
   .get('/banners', async c => c.json(await c.var.services.inbox.banners()))
 
   .post('/misses/:id/add', async c =>

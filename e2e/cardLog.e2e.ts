@@ -103,6 +103,33 @@ test('Pay in shows only when Paid with is a card or pay later', async () => {
   );
   await expect(receipt().getByRole('textbox', { name: 'Each month' })).toHaveCount(0);
   await page.keyboard.press('Escape');
+  await expect(receipt()).toBeHidden();
+});
+
+test('a receipt opened right as the app starts keeps what is typed', async () => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add without typing' }).tap();
+  const what = receipt().getByRole('textbox', { name: 'What was it?' });
+  await what.fill('Kopi');
+  // The app fetches its other parts a moment after it starts; this one is already open by then.
+  await page.waitForTimeout(3_500);
+  await expect(what).toHaveValue('Kopi');
+  await page.keyboard.press('Escape');
+  await expect(receipt()).toBeHidden();
+});
+
+test('tapping on right after closing a receipt never costs the next one', async () => {
+  await tab('Home').tap();
+  await page.getByRole('button', { name: 'Add without typing' }).tap();
+  await expect(receipt()).toBeVisible();
+  // The leaving receipt still catches taps, so this lands once it is gone. It used to open a receipt that the first
+  // one's end then closed.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Add without typing' }).tap();
+  await page.waitForTimeout(500);
+  await expect(receipt()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(receipt()).toBeHidden();
 });
 
 test('12× on the receipt: Each month is the price ÷ 12; typing more shows the interest', async () => {

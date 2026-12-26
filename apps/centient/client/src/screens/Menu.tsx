@@ -31,7 +31,7 @@ export function Menu() {
   const [at, setAt] = useState(0);
   const [importing, setImporting] = useState(false);
   const [inbox, setInbox] = useState(false);
-  const { data: waiting } = useQuery(inboxQueries.count());
+  const waiting = useQuery(inboxQueries.count()).data?.waiting;
 
   const toMenu = { label: 'Menu', onBack: back };
   if (sub === 'insights') return <Insights back={toMenu} />;

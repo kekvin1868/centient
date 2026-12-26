@@ -1125,13 +1125,19 @@ test('a tab: paid back, edited, extra owed, kept until a day, returned (v2 #6)',
   await expect(sheet).toBeHidden();
   expect(await balance('Sri')).toBe(25_000);
   expect(await balance('Dailies')).toBe(dailies + 25_000);
-  // More than the tab owes: the extra stays theirs by default.
+  // More than the tab owes: the extra stays theirs by default. On a slow phone the bills are still the ones from before
+  // the edit when the sheet opens: Save waits for the new ones, or it would put too much on the bill and be refused.
   await tab('Money').tap();
   await pick('Sri');
+  await page.route(/\/api\/accounts\/[^/]+\/bills/, async r => {
+    await new Promise(done => setTimeout(done, 1_500));
+    await r.continue();
+  });
   sheet = await pay('30000');
   await expect(sheet.getByText('Rp5.000 extra')).toBeVisible();
   await sheet.getByRole('button', { name: 'Save' }).tap();
   await expect(sheet).toBeHidden();
+  await page.unrouteAll({ behavior: 'wait' });
   expect(await balance('Sri')).toBe(-5_000);
   await expect(page.getByText('You owe Sri')).toBeVisible();
   // Return part of what I owe.

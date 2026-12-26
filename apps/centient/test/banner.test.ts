@@ -1,7 +1,18 @@
 // Payment notifications (catch-notification slice 0): the sentences are the real ones caught on the owner's
 // iPhone on 2026-11-30 / 2026-12-01 (names masked by the bank itself), then the service against SQLite.
 import { describe, expect, it } from 'vitest';
-import { amountIn, guessApp, pairUp, readAnyBanner, readBanner } from '../src/domain/banner';
+import { readFileSync } from 'node:fs';
+import { CLEAR_SKIPPED, clearSkipped } from '../src/cron';
+import {
+  amountIn,
+  appKey,
+  appOf,
+  pairUp,
+  readAnyBanner,
+  readBanner,
+  readPayment,
+} from '../src/domain/banner';
+import { migrationsSql, testD1 } from './d1shim';
 import { world } from './world';
 
 const BCA_SPENT = 'Financial Diary\nYou spent IDR 1,000.00 at Account Transfer.';
@@ -80,18 +91,66 @@ describe('a banner from either app (one automation sends them all)', () => {
     for (const text of PROMOS) expect(readAnyBanner(text)).toBeNull();
   });
 
-  it('finds the amount in a sentence it does not know, and its likely app', () => {
-    const pln = 'OVO\nPembayaran tagihan PLN Rp150.000 berhasil';
-    expect(amountIn(pln)).toBe(150_000);
-    expect(guessApp(pln)).toBe('OVO');
-    const qris = 'Financial Diary\nQRIS payment of IDR 52,500.00 to KOPI KENANGAN';
-    expect(amountIn(qris)).toBe(52_500);
-    expect(guessApp(qris)).toBe('MYBCA');
-    // "Hingga 100JT" and points name no Rp / IDR amount: nothing to keep.
-    for (const text of PROMOS) {
-      expect(amountIn(text)).toBeNull();
-      expect(guessApp(text)).toBeNull();
-    }
+  it('finds the amount of a promo, however it is written; points and "Hingga 100JT" name none', () => {
+    expect(amountIn('Diskon Rp50.000 buat kamu')).toBe(50_000);
+    expect(amountIn('Diskon Rp50rb buat kamu')).toBe(50_000);
+    expect(amountIn('Limit naik jadi Rp1,5jt')).toBe(1_500_000);
+    expect(amountIn('IDR 52,500.00')).toBe(52_500);
+    expect(amountIn('Rp 1.250.000,00')).toBe(1_250_000);
+    expect(amountIn('Rp50000')).toBe(50_000);
+    for (const text of PROMOS) expect(amountIn(text)).toBeNull();
+  });
+});
+
+// Made-up sentences in the way these apps write (no real ones were caught yet): the reader goes by words, not apps.
+describe('a payment from any other app', () => {
+  it.each([
+    ['Pembayaran Rp25.000 ke KOPI KENANGAN berhasil', -25_000, 'KOPI KENANGAN', null],
+    [
+      'Transaksi QRIS sebesar Rp 52.500,00 di Warung Bu Sri telah berhasil.',
+      -52_500,
+      'Warung Bu Sri',
+      null,
+    ],
+    ['You paid IDR 99,000.00 to Netflix', -99_000, 'Netflix', null],
+    ['Transfer Rp50.000 ke Andi dari rekening utama berhasil', -50_000, 'Andi', null],
+    ['Kamu menerima Rp100.000 dari Budi Santoso.', 100_000, null, 'From Budi Santoso'],
+    ['Transfer masuk Rp1.000.000 dari PT MAJU telah diterima', 1_000_000, null, 'From PT MAJU'],
+    ['Pembayaran Rp25.000 ke KFC berhasil. Sisa saldo Rp1.200.000', -25_000, 'KFC', null],
+    [
+      'Sisa saldo Rp1.200.000 setelah pembayaran Rp25.000 berhasil',
+      -25_000,
+      null,
+      expect.any(String),
+    ],
+    // A receipt that ends by selling something is still a receipt.
+    ['Pembayaran Rp15.000 ke Grab berhasil! Yuk, cek promo lainnya.', -15_000, 'Grab', null],
+  ])('%s', (text, amount, merchant, note) => {
+    const b = readPayment(text)!;
+    expect(b.direction === 'OUT' ? -b.amount : b.amount).toBe(amount);
+    expect(b).toMatchObject({ merchant, note });
+  });
+
+  it.each([
+    ...PROMOS,
+    'Diskon Rp50.000 buat kamu, klaim sekarang!',
+    'Bayar pakai QRIS, cashback hingga Rp20.000',
+    'Tagihan kartu kredit Rp1.500.000 jatuh tempo besok',
+    'Pembayaran Rp25.000 ke KFC gagal',
+    'Menunggu pembayaran Rp25.000',
+    'Kode OTP untuk transaksi Rp25.000: 123456. Telah dikirim',
+    'Pinjaman Rp5.000.000 telah disetujui',
+  ])('is no payment: %s', text => expect(readPayment(text)).toBeNull());
+
+  it('tells the app by its name, else by the only one it can be', () => {
+    const list = ['MYBCA', 'OVO', 'GoPay', 'DANA'];
+    expect(appOf('Pembayaran GoPay Rp25.000 berhasil', list)).toBe('GoPay');
+    expect(appOf('Dana masuk Rp25.000', list)).toBeNull(); // "dana" is money, DANA is an app
+    expect(appOf('Pembayaran Rp25.000 berhasil', list)).toBeNull();
+    expect(appOf('Pembayaran Rp25.000 berhasil', ['MYBCA', 'GoPay'])).toBe('GoPay'); // myBCA writes IDR
+    expect(appOf('QRIS payment of IDR 52,500.00', ['MYBCA', 'OVO'])).toBe('MYBCA');
+    expect(appKey(' my bca ')).toBe('MYBCA');
+    expect(appKey('  Livin  by Mandiri ')).toBe('Livin by Mandiri');
   });
 });
 
@@ -156,8 +215,8 @@ describe('catching banners', () => {
     ).id;
     const ovo = (await svc().accounts.create({ name: 'OVO', kind: 'EWALLET', openingBalance: 0 }))
       .id;
-    await svc().accounts.update(bca, { provider: 'MYBCA' });
-    await svc().accounts.update(ovo, { provider: 'OVO' });
+    await svc().inbox.saveApp('myBCA', bca);
+    await svc().inbox.saveApp('OVO', ovo);
     const later = (minutes: number) => (clock += minutes * 60_000);
     const balance = async (id: string) =>
       (await svc().ledger.balances()).accounts.find(a => a.id === id)!.balance;
@@ -190,18 +249,75 @@ describe('catching banners', () => {
     await expect(svc().inbox.banner(b)).rejects.toThrow(/UNIQUE/);
   });
 
-  it('an app goes to one account: picking another moves it', async () => {
-    const { w, ws, svc, bca } = await setup();
-    const other = (await svc().accounts.create({ name: 'BCA 2', kind: 'BANK' })).id;
-    await svc().accounts.update(other, { provider: 'mybca' });
-    const accounts = (await w.repos.accounts.list(ws)).filter(a => a.provider === 'MYBCA');
-    expect(accounts.map(a => a.id)).toEqual([other]);
-    expect(bca).not.toBe(other);
+  it('the list of apps is the person’s own: add, move to another account, remove', async () => {
+    const { svc, bca, ovo } = await setup();
+    await svc().inbox.saveApp('GoPay', ovo); // two apps may share an account
+    await svc().inbox.saveApp('gopay', bca); // the same app again: moved, not doubled
+    expect(await svc().inbox.apps()).toEqual([
+      { app: 'MYBCA', accountId: bca },
+      { app: 'OVO', accountId: ovo },
+      { app: 'GoPay', accountId: bca },
+    ]);
+    await svc().inbox.removeApp('mybca');
+    expect((await svc().inbox.apps()).map(a => a.app)).toEqual(['OVO', 'GoPay']);
+    // An account deleted since reads as not picked.
+    await svc().accounts.remove(bca);
+    expect((await svc().inbox.apps())[1]).toEqual({ app: 'GoPay', accountId: null });
+    await expect(svc().inbox.saveApp('DANA', 'nope')).rejects.toThrow();
+  });
+
+  it('an app’s account is also where a typed entry that names the app goes', async () => {
+    const { svc, bca, ovo } = await setup();
+    const typed = async (text: string) => (await svc().quickadd.parse(text))[0];
+    await svc().inbox.saveApp('GoPay', bca);
+    expect(await typed('kopi 25rb gopay')).toMatchObject({ accountId: bca, merchant: 'Kopi' });
+    await svc().inbox.saveApp('GoPay', ovo);
+    expect((await typed('kopi 25rb gopay')).accountId).toBe(ovo);
+    // An account of that very name comes first, and an app that is also a shop stays a shop.
+    await svc().inbox.saveApp('OVO', bca);
+    expect((await typed('kopi 25rb ovo')).accountId).toBe(ovo);
+    await svc().inbox.saveApp('Grab', ovo);
+    expect((await typed('grab 18k')).merchant).toBe('Grab');
+  });
+
+  it('what was picked before the list existed is carried over', async () => {
+    const [before, after] = migrationsSql().split('-- The apps a person lets Centient');
+    const db = testD1(`${before}
+      INSERT INTO workspaces (id, name) VALUES ('w', 'W');
+      INSERT INTO accounts (id, workspace_id, name, kind, provider, currency_code) VALUES
+        ('a', 'w', 'Main', 'BANK', 'MYBCA', 'IDR'), ('b', 'w', 'Old', 'BANK', 'GOPAY', 'IDR');
+      -- ${after}`);
+    expect((await db.prepare('SELECT app, account_id FROM auto_log_apps').all()).results).toEqual([
+      { app: 'MYBCA', account_id: 'a' },
+    ]);
+  });
+
+  it('a payment from an app added by the person waits on its account; one it can’t place asks', async () => {
+    const { svc, ovo } = await setup();
+    await svc().inbox.saveApp('GoPay', ovo);
+    const paid = 'Pembayaran GoPay Rp25.000 ke KOPI KENANGAN berhasil';
+    expect(await svc().inbox.banner({ text: paid })).toMatchObject({
+      status: 'review',
+      summary: 'Rp25.000 · KOPI KENANGAN',
+    });
+    await svc().inbox.banner({ text: 'Pembayaran Rp30.000 ke KFC berhasil' }); // OVO or GoPay?
+    const { items } = await svc().inbox.list();
+    expect(items.map(i => [i.app, i.accountId, i.amount, i.merchant])).toEqual([
+      ['GoPay', ovo, -25_000, 'KOPI KENANGAN'],
+      ['', null, -30_000, 'KFC'],
+    ]);
+    // Later arrivals count higher, so the app can tell what is new since the Inbox was last opened.
+    expect(items[1].seq).toBeGreaterThan(items[0].seq);
+    const latest = items[1].seq;
+    expect(await svc().inbox.count()).toEqual({ waiting: 2, newest: latest, latest });
+    // Handled, it no longer waits, but it stays seen: `latest` does not fall back.
+    await svc().inbox.dismiss(items[1].id);
+    expect(await svc().inbox.count()).toEqual({ waiting: 1, newest: items[0].seq, latest });
   });
 
   it('with no account picked the item waits without one', async () => {
     const { svc, bca } = await setup();
-    await svc().accounts.update(bca, { provider: null });
+    await svc().inbox.saveApp('myBCA', null);
     await svc().inbox.banner({ app: 'MYBCA', text: BCA_SPENT });
     expect((await svc().inbox.list()).items[0].accountId).toBeNull();
   });
@@ -218,7 +334,7 @@ describe('catching banners', () => {
     expect(items.map(i => i.pairId)).toEqual([top.id, top.id, top.id].map(String));
     // Three banners, one card: the Inbox counts it once.
     expect(waiting).toBe(1);
-    expect(await svc().inbox.count()).toBe(1);
+    expect((await svc().inbox.count()).waiting).toBe(1);
 
     // Add all leaves a pair alone: one by one it would be spending + income.
     expect(await svc().inbox.addAll()).toBe(0);
@@ -267,14 +383,14 @@ describe('catching banners', () => {
     );
   });
 
-  it('keeps a week of banners it could not read that name an amount, and adds one to the Inbox', async () => {
-    const { svc, ovo, later } = await setup();
-    const pln = {
-      text: 'OVO\nPembayaran tagihan PLN Rp150.000 berhasil',
+  it('keeps a promo with a price: listed, cleared to the History every 3 hours, gone after a week', async () => {
+    const { w, svc, ovo, later } = await setup();
+    const promo = {
+      text: 'OVO\nDiskon Rp50.000 buat kamu, klaim sekarang!',
       at: '2026-12-01T15:45:00+07:00',
     };
-    expect(await svc().inbox.banner(pln)).toEqual({ status: 'ignored' });
-    expect(await svc().inbox.banner(pln)).toEqual({ status: 'ignored' }); // sent again: kept once
+    expect(await svc().inbox.banner(promo)).toEqual({ status: 'ignored' });
+    expect(await svc().inbox.banner(promo)).toEqual({ status: 'ignored' }); // sent again: kept once
     for (const text of PROMOS) await svc().inbox.banner({ text });
     let { misses, last } = await svc().inbox.banners();
     expect(last).toBeNull();
@@ -282,31 +398,42 @@ describe('catching banners', () => {
       {
         id: expect.any(String),
         app: 'OVO',
-        text: pln.text,
+        text: promo.text,
         caughtAt: '2026-12-01T08:45:00Z',
-        amount: 150_000,
+        amount: 50_000,
+        cleared: false,
       },
     ]);
 
+    const clear = (minutes: number) => clearSkipped({ DB: w.db }, later(minutes));
+    await clear(15);
+    ({ misses } = await svc().inbox.banners());
+    expect(misses).toMatchObject([{ amount: 50_000, cleared: true }]);
+    await svc().inbox.banner({
+      text: 'Voucher Rp10.000 menunggu',
+      at: '2026-12-01T16:05:00+07:00',
+    });
+    expect((await svc().inbox.banners()).misses.map(m => m.cleared)).toEqual([false, true]);
+
+    // Restored: it waits in the Inbox, and is in neither list.
     const { id } = await svc().inbox.addMiss(misses[0].id);
-    expect((await svc().inbox.banners()).misses).toEqual([]);
-    const card = (await svc().inbox.list()).items.find(i => i.id === id)!;
-    expect(card).toMatchObject({
-      amount: -150_000,
+    expect((await svc().inbox.banners()).misses.map(m => m.amount)).toEqual([10_000]);
+    expect((await svc().inbox.list()).items.find(i => i.id === id)).toMatchObject({
+      amount: -50_000,
       accountId: ovo,
       app: 'OVO',
       date: '2026-12-01',
-      note: 'OVO Pembayaran tagihan PLN Rp150.000 berhasil',
+      note: 'OVO Diskon Rp50.000 buat kamu, klaim sekarang!',
     });
     await expect(svc().inbox.addMiss(misses[0].id)).rejects.toThrow(/no longer kept/);
 
-    // A week later the list has let go of what it kept.
-    await svc().inbox.banner({
-      text: 'OVO\nCashback Rp5.000 masuk',
-      at: '2026-12-01T16:00:00+07:00',
-    });
-    later(8 * 24 * 60);
-    expect((await svc().inbox.banners()).misses).toEqual([]);
+    await clear(8 * 24 * 60);
+    expect((await w.db.prepare('SELECT * FROM banner_misses').all()).results).toEqual([]);
+  });
+
+  it('the 3-hourly schedule in wrangler.toml is the one the Worker answers to', () => {
+    const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+    expect(toml).toContain(`"${CLEAR_SKIPPED}"`);
   });
 
   it('tells the last payment caught', async () => {

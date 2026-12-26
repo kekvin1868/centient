@@ -1,6 +1,9 @@
-// The Inbox (payments waiting for your OK, from an import or a photo): what the API sends, how it loads and saves. Home reads the count,
-// so this file stays small; turning a spreadsheet into payments is ./import.
+// The Inbox (payments waiting for your OK, from your phone, an import or a photo) and the apps it catches them from: what
+// the API sends, how it loads and saves. Home reads the count, so this file stays small; turning a spreadsheet into
+// payments is ./import.
+import { effect, signal } from '@preact/signals-react';
 import { queryOptions } from '@tanstack/react-query';
+import { load, save } from '../lib/storage';
 import { call, client, type Req, type Res } from './api';
 
 type List = Res<typeof client.api.inbox.$get>;
@@ -12,6 +15,16 @@ type Capture = Req<typeof client.api.inbox.capture.$post>['json'];
 type AddBody = Req<(typeof client.api.inbox)[':id']['add']['$post']>['json'];
 type Patch = Req<(typeof client.api.inbox)[':id']['$patch']>['json'];
 const one = client.api.inbox[':id'];
+/** An app payments are caught from (its `app` as the server keeps it, see `appName`) and where they go. */
+export type AutoLogApp = Res<typeof client.api.inbox.apps.$get>[number];
+
+/**
+ * The latest arrival this device's Inbox has shown (`seq`): anything above it is new.
+ * ponytail: per device, so a payment looked at on the phone is still new on the laptop; keep it on the server if that
+ * ever bothers anyone.
+ */
+export const inboxSeen = signal<number>(load('inboxSeen', 0));
+effect(() => save('inboxSeen', inboxSeen.value));
 
 export const inboxQueries = {
   all: () => ['inbox'] as const,
@@ -19,12 +32,28 @@ export const inboxQueries = {
     queryOptions({
       queryKey: [...inboxQueries.all(), 'list'],
       queryFn: () => call(client.api.inbox.$get()),
+      staleTime: 0,
     }),
-  /** How many wait, for Home (the list itself loads when the Inbox opens). */
+  /**
+   * How many wait and the latest arrival, for Home's tray (the list itself loads when the Inbox opens). Never taken as
+   * fresh: the phone adds payments on its own, right before the app is opened to look at them.
+   */
   count: () =>
     queryOptions({
       queryKey: [...inboxQueries.all(), 'count'],
-      queryFn: async () => (await call(client.api.inbox.count.$get())).waiting,
+      queryFn: async () => {
+        const count = await call(client.api.inbox.count.$get());
+        // An undone import's numbers are given out again: what gets them next was not seen yet.
+        inboxSeen.value = Math.min(inboxSeen.peek(), count.latest);
+        return count;
+      },
+      staleTime: 0,
+    }),
+  /** The apps payments are caught from (Settings → Auto-log payments). */
+  apps: () =>
+    queryOptions({
+      queryKey: [...inboxQueries.all(), 'apps'],
+      queryFn: () => call(client.api.inbox.apps.$get()),
     }),
 };
 
@@ -46,12 +75,38 @@ export const inboxApi = {
   unpair: (id: string) => call(one.unpair.$post({ param: { id } })),
   /** Every waiting payment without a suggested entry becomes an entry. */
   addAll: () => call(client.api.inbox['add-all'].$post({ json: {} })),
+  /** Adds an app to the list, or changes where its payments go. */
+  saveApp: (a: AutoLogApp) => call(client.api.inbox.apps.$put({ json: a })),
+  removeApp: (app: string) => call(client.api.inbox.apps.remove.$post({ json: { app } })),
   undoImport: (id: string) => call(client.api.inbox.imports[':id'].$delete({ param: { id } })),
 };
 
-/** The apps whose payment notifications are caught, as the server names them (MYBCA) and as people write them. */
-export const BANNER_APPS = [
-  { app: 'MYBCA', label: 'myBCA' },
-  { app: 'OVO', label: 'OVO' },
-] as const;
-export const appName = (app: string) => BANNER_APPS.find(a => a.app === app)?.label ?? app;
+/** The two apps the server keeps by a code (its `BANNER_APPS`: it knows their exact sentences); the rest are as typed. */
+const CODES: Record<string, string> = { MYBCA: 'myBCA', OVO: 'OVO' };
+/** An app as people write it; '' = a notification that doesn't say which app it came from. */
+export const appName = (app: string) => CODES[app] ?? (app || 'Phone');
+
+/** Offered as one-tap answers when adding an app; any other can be typed. */
+export const SUGGESTED_APPS = [
+  'myBCA',
+  'OVO',
+  'GoPay',
+  'DANA',
+  'ShopeePay',
+  "Livin'",
+  'BRImo',
+  'wondr',
+  'SeaBank',
+  'Jago',
+  'blu',
+  'BCA mobile',
+];
+
+/** The account an app most likely pays from: one with its name in it, or whose name it holds (myBCA → "BCA"). */
+export function accountFor<T extends { name: string }>(app: string, accounts: T[]): T | undefined {
+  const name = app.toLowerCase();
+  return accounts.find(a => {
+    const account = a.name.toLowerCase();
+    return account.includes(name) || (account.length > 2 && name.includes(account));
+  });
+}

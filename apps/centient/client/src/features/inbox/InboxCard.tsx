@@ -1,7 +1,8 @@
 // One item waiting in the Inbox. A payment shows what it is, the category it will get and the saved entry it
 // looks like (if any): Add (a new entry), Same one (it is that entry; nothing new), Edit (open it in the entry
-// form first) or Dismiss. A photo that could not be read fully can only be edited. A balance check (a photo of
-// a "Saldo" screen) asks which account and sets that account's balance.
+// form first) or Dismiss. A photo that could not be read fully can only be edited. A payment with no account (an app
+// Centient couldn't tell, a photo) asks for it on the card. A balance check (a photo of a "Saldo" screen) asks which
+// account and sets that account's balance.
 import { useRef, useState } from 'react';
 import { dayLabel, formatMoney } from '../../lib/format';
 import { titleCase } from '../../lib/labels';
@@ -14,7 +15,15 @@ import { Callout, CardShell, PickRow } from './CardShell';
 
 const select = 'min-w-0 flex-1 bg-transparent text-right font-semibold text-ink';
 
-export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: InboxItem) => void }) {
+export function InboxCard({
+  item,
+  fresh,
+  onEdit,
+}: {
+  item: InboxItem;
+  fresh?: boolean;
+  onEdit: (i: InboxItem) => void;
+}) {
   const cat = catalog.value;
   const today = me.value?.today ?? '';
   const balance = item.kind === 'BALANCE';
@@ -23,6 +32,8 @@ export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: Inbox
   const named = !balance && !item.merchant && Boolean(item.note);
   const name = balance ? 'Balance check' : (item.merchant ?? item.note ?? 'No name');
   const currency = cat.accounts.find(a => a.id === item.accountId)?.currency_code;
+  // Stays on the card once answered, so a wrong pick can be changed.
+  const [asksAccount] = useState(balance || (!item.accountId && item.amount !== null));
   const complete = item.amount !== null && item.accountId !== null;
   // Adding moves balances, budgets and lists, so everything refreshes; the rest only touches the Inbox.
   const inboxOnly = [inboxQueries.all()];
@@ -77,6 +88,7 @@ export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: Inbox
 
   return (
     <CardShell
+      fresh={fresh}
       tag={tagOf(item)}
       day={dayLabel(item.date, today)}
       name={name}
@@ -88,14 +100,17 @@ export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: Inbox
         )
       }
       gain={!balance && !out}
-      meta={[item.accountId && nameOf(cat.accounts, item.accountId), named ? null : item.note]}
+      meta={[
+        !asksAccount && item.accountId && nameOf(cat.accounts, item.accountId),
+        named ? null : item.note,
+      ]}
       keys={keys}
     >
-      {balance ? (
+      {asksAccount && (
         <PickRow label="Account">
           <select
             className={select}
-            aria-label="Account for this balance"
+            aria-label={balance ? 'Account for this balance' : `Account for ${name}`}
             value={item.accountId ?? ''}
             onChange={e => e.target.value && patch({ accountId: e.target.value })}
           >
@@ -107,30 +122,29 @@ export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: Inbox
             ))}
           </select>
         </PickRow>
-      ) : (
-        item.amount !== null && (
-          <PickRow label="Category">
-            <select
-              className={select}
-              aria-label={`Category for ${name}`}
-              value={categoryId ?? ''}
-              onChange={e => {
-                const id = e.target.value || null;
-                setPicked(id);
-                saving.current = patch({ categoryId: id });
-              }}
-            >
-              <option value="">{out ? 'Other' : 'Other income'}</option>
-              {active(cat.categories)
-                .filter(c => c.kind === (out ? 'EXPENSE' : 'INCOME'))
-                .map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-            </select>
-          </PickRow>
-        )
+      )}
+      {!balance && item.amount !== null && (
+        <PickRow label="Category">
+          <select
+            className={select}
+            aria-label={`Category for ${name}`}
+            value={categoryId ?? ''}
+            onChange={e => {
+              const id = e.target.value || null;
+              setPicked(id);
+              saving.current = patch({ categoryId: id });
+            }}
+          >
+            <option value="">{out ? 'Other' : 'Other income'}</option>
+            {active(cat.categories)
+              .filter(c => c.kind === (out ? 'EXPENSE' : 'INCOME'))
+              .map(c => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+          </select>
+        </PickRow>
       )}
       {item.suggested && (
         <Callout tag={<Tag tone="warn">Match?</Tag>}>
@@ -140,7 +154,9 @@ export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: Inbox
       )}
       {!balance && !complete && (
         <Callout tag={<Tag tone="bad">Missing</Tag>}>
-          {item.amount === null ? 'The amount' : 'The account'}: tap Edit to fill it in.
+          {item.amount === null
+            ? 'The amount: tap Edit to fill it in.'
+            : 'Pick the account it was paid from.'}
         </Callout>
       )}
     </CardShell>
@@ -149,7 +165,7 @@ export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: Inbox
 
 /** Where an item came from, as the tag on its card: the app whose notification it was, or a photo. */
 function tagOf(item: InboxItem) {
-  if (item.app) return <Tag tone="miku">{appName(item.app)}</Tag>;
+  if (item.app !== null) return <Tag tone="miku">{appName(item.app)}</Tag>;
   if (item.kind === 'BALANCE') return <Tag tone="plain">Balance</Tag>;
   if (item.source === 'UPLOAD' || item.source === 'SCREENSHOT')
     return <Tag tone="plain">Photo</Tag>;

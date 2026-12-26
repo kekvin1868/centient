@@ -111,7 +111,8 @@ async function filled(w: ReturnType<typeof world>, email: string) {
   await svc().recurring.hide('gym');
   await svc().inbox.importRows([{ date: '2026-11-10', amount: -5_000, accountId: bca.id }]);
   await svc().phone.connect();
-  await svc().inbox.banner({ text: 'OVO\nPembayaran tagihan PLN Rp150.000 berhasil' }); // not understood: kept
+  await svc().inbox.saveApp('GoPay', bca.id);
+  await svc().inbox.banner({ text: 'Diskon Rp50.000 buat kamu!' }); // no payment: kept as skipped
   await w.repos.lock.addPasskey(userId, { id: `cred-${email}`, public_key: 'AAAA', counter: 0 });
   await w.repos.push.save(userId, {
     endpoint: `https://web.push.apple.com/${email}`,

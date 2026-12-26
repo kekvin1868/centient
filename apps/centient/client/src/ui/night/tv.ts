@@ -1,5 +1,5 @@
 // Timing for the night theme's TV effects. Waits shrink to almost nothing when the user asks for less motion.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { reducedMotion } from '../../lib/motion';
 
 export const wait = (ms: number) =>
@@ -27,19 +27,31 @@ export function useFx(fx: Fx) {
   return { leaving, leave, cls: leaving ? `fx-out-${fx}` : `fx-in-${fx}` };
 }
 
-/** A dialog shown by an `open` flag: mounted while open and through its exit after it turns false. `gen` changes
- *  on every opening, so key the dialog by it to start fresh. Call unmount() when its exit has played. */
-export function usePresence(open: boolean) {
+/**
+ * A dialog shown by an `open` flag: mounted while open and through its exit after it turns false. `gen` changes on
+ * every opening, so key the dialog by it to start fresh. `closed` is the dialog's onClose, called once its exit has
+ * played: it tells the parent, unless the parent closed it itself or has opened it again since (then a new one is up,
+ * and the old one's end must not close it).
+ */
+export function usePresence(open: boolean, onClose: () => void) {
   const [mounted, setMounted] = useState(open);
   const [gen, setGen] = useState(0);
+  const now = useRef({ open, gen, onClose });
+  now.current = { open, gen, onClose };
   const was = useRef(open);
   // Only a real reopening starts fresh; remounting right after the first show would steal a field's focus.
-  useEffect(() => {
+  // Before the browser goes on, so an exit that ends right now already finds the new `gen`.
+  useLayoutEffect(() => {
     if (open && !was.current) {
       setMounted(true);
       setGen(g => g + 1);
     }
     was.current = open;
   }, [open]);
-  return { mounted, gen, unmount: useCallback(() => setMounted(false), []) };
+  const closed = () => {
+    if (now.current.gen !== gen) return;
+    setMounted(false);
+    if (now.current.open) now.current.onClose();
+  };
+  return { mounted, gen, closed };
 }

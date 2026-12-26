@@ -17,12 +17,10 @@ export function MonthClear({
   onClose: () => void;
 }) {
   const open = runs !== null;
-  const { mounted, gen, unmount } = usePresence(open);
+  const { mounted, gen, closed } = usePresence(open, onClose);
   // Kept while the dialog plays its exit.
   const shown = useRef<MonthRun[]>([]);
   if (runs) shown.current = runs;
-  const asked = useRef(open);
-  asked.current = open;
   if (!mounted) return null;
   const late = shown.current.reduce((n, r) => n + r.latePaid, 0);
   return createPortal(
@@ -33,10 +31,7 @@ export function MonthClear({
       place="mid"
       label="Month clear"
       title="BILLS"
-      onClose={() => {
-        unmount();
-        if (asked.current) onClose();
-      }}
+      onClose={closed}
     >
       {close => (
         <>

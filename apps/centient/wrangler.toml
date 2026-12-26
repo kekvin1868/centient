@@ -23,8 +23,10 @@ migrations_dir = "migrations"
 
 # Bill reminders by Web Push go out once a day at 08:00 in Jakarta (01:00 UTC); see src/cron.ts. They need the
 # VAPID secrets (.dev.vars.example says how to make them): `wrangler secret put VAPID_PRIVATE_KEY`, and so on.
+# The second one clears skipped notifications (Settings → Auto-log payments) every 3 hours; cron.ts knows it by this
+# exact text. The free plan has room for 5.
 [triggers]
-crons = ["0 1 * * *"]
+crons = ["0 1 * * *", "0 */3 * * *"]
 
 # Private files (proof of payment). Local dev keeps them in .wrangler/; production needs
 # `npx wrangler r2 bucket create centient-files` once.

@@ -18,10 +18,12 @@ export type InboxItem = {
   category_id: string | null;
   suggested_entry_id: string | null;
   entry_id: string | null;
-  /** The app whose notification brought it in (MYBCA, OVO); null for a photo or a CSV row. */
+  /** The app whose notification brought it in (MYBCA, OVO, "GoPay"; '' = not known which); null for a photo or a CSV row. */
   app: string | null;
   /** The top-up item this banner moves money with (bank out, e-wallet in, fee); null = on its own. */
   pair_id: string | null;
+  /** The order items came in, for telling the ones that arrived since the Inbox was last opened. */
+  seq: number;
 };
 export type NewInboxItem = Pick<
   InboxItem,
@@ -51,19 +53,23 @@ export type WaitingBanner = Pick<
   raw_text: string;
 };
 
-/** A banner no rule could read that mentions an amount: kept a few days in case it was a payment. */
+/** A banner that names an amount but is no payment (a promo with a price): kept a week in case it was one. */
 export type BannerMiss = {
   id: string;
-  /** Guessed from the amount (IDR = myBCA, Rp = OVO); null when neither. */
+  /** Which of the person's apps it most likely came from (domain/banner `appOf`); null when that can't be told. */
   app: string | null;
   text: string;
   /** ISO, UTC (stored as `YYYY-MM-DD HH:MM:SS`, like datetime('now')). */
   caught_at: string;
+  /** When the 3-hourly clear moved it to the History (src/cron.ts); null = still in the list. */
+  cleared_at: string | null;
 };
+/** An app on the Auto-log payments list, and the account its payments go to (null = not picked yet). */
+export type AutoLogApp = { app: string; account_id: string | null };
 const CAUGHT_AT = "strftime('%Y-%m-%dT%H:%M:%SZ', caught_at) AS caught_at";
 
 const COLUMNS =
-  'i.id, i.source, i.kind, i.status, i.import_id, i.amount, i.occurred_at, i.merchant, i.note, i.account_id, i.category_id, i.suggested_entry_id, i.entry_id, i.app, i.pair_id';
+  'i.id, i.source, i.kind, i.status, i.import_id, i.amount, i.occurred_at, i.merchant, i.note, i.account_id, i.category_id, i.suggested_entry_id, i.entry_id, i.app, i.pair_id, i.rowid AS seq';
 // The suggested entry as it is now: gone (deleted since) reads as no suggestion.
 const SUGGESTED = `(SELECT substr(t.occurred_at, 1, 10) || '|' || COALESCE(t.merchant, '') FROM transactions t
   WHERE t.group_id = i.suggested_entry_id AND t.deleted_at IS NULL ORDER BY t.rowid LIMIT 1) AS suggested`;
@@ -120,15 +126,21 @@ export function inboxRepo(db: D1Database) {
       );
     },
 
-    /** Cards waiting: the banners of one top-up (one pair id) are one card. */
+    /**
+     * Cards waiting (the banners of one top-up, one pair id, are one card), the `seq` of the newest one, and `latest`:
+     * the highest `seq` there is, anyone's, handled ones included. An undone import deletes its rows and their numbers
+     * are given out again: a device that has seen past `latest` goes back to it.
+     */
     async count(ws: string) {
       const r = await db
         .prepare(
-          "SELECT COUNT(DISTINCT COALESCE(pair_id, id)) AS n FROM inbox_items WHERE workspace_id = ? AND status = 'REVIEW'",
+          `SELECT COUNT(DISTINCT COALESCE(pair_id, id)) AS waiting, COALESCE(MAX(rowid), 0) AS newest,
+            (SELECT COALESCE(MAX(rowid), 0) FROM inbox_items) AS latest
+          FROM inbox_items WHERE workspace_id = ? AND status = 'REVIEW'`,
         )
         .bind(ws)
-        .first<{ n: number }>();
-      return r?.n ?? 0;
+        .first<{ waiting: number; newest: number; latest: number }>();
+      return r!;
     },
 
     get(ws: string, id: string) {
@@ -231,33 +243,33 @@ export function inboxRepo(db: D1Database) {
         .first<Pick<InboxItem, 'amount' | 'merchant' | 'note' | 'app'> & { caught_at: string }>();
     },
 
-    /**
-     * Keeps a banner no rule could read (it mentions an amount), and forgets the ones older than `before`. The same
-     * banner sent again (its `content_hash`) is kept once. Times as `YYYY-MM-DD HH:MM:SS` UTC.
-     */
-    keepMissStatements(
-      ws: string,
-      m: Omit<BannerMiss, 'id'> & { content_hash: string },
-      before: string,
-    ) {
-      return [
-        db
-          .prepare(
-            `INSERT OR IGNORE INTO banner_misses (id, workspace_id, app, text, content_hash, caught_at)
-            VALUES (?, ?, ?, ?, ?, ?)`,
-          )
-          .bind(uid(), ws, m.app, m.text, m.content_hash, m.caught_at),
-        db
-          .prepare('DELETE FROM banner_misses WHERE workspace_id = ? AND caught_at < ?')
-          .bind(ws, before),
-      ];
+    /** Keeps a banner that is no payment but names an amount; the same one sent again (its `content_hash`) once. */
+    keepMiss(ws: string, m: Omit<BannerMiss, 'id' | 'cleared_at'> & { content_hash: string }) {
+      return db
+        .prepare(
+          `INSERT OR IGNORE INTO banner_misses (id, workspace_id, app, text, content_hash, caught_at)
+          VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(uid(), ws, m.app, m.text, m.content_hash, m.caught_at)
+        .run();
     },
 
-    /** Banners not understood, caught at or after `since`, newest first. */
+    /**
+     * The 3-hourly clear, every workspace at once: the Skipped list goes to its History, and what came before `before`
+     * is gone for good. Times as `YYYY-MM-DD HH:MM:SS` UTC.
+     */
+    clearMisses(now: string, before: string) {
+      return db.batch([
+        db.prepare('UPDATE banner_misses SET cleared_at = ? WHERE cleared_at IS NULL').bind(now),
+        db.prepare('DELETE FROM banner_misses WHERE caught_at < ?').bind(before),
+      ]);
+    },
+
+    /** Skipped banners caught at or after `since`, cleared ones included, newest first. */
     misses(ws: string, since: string) {
       return all<BannerMiss>(
         db,
-        `SELECT id, app, text, ${CAUGHT_AT} FROM banner_misses
+        `SELECT id, app, text, cleared_at, ${CAUGHT_AT} FROM banner_misses
         WHERE workspace_id = ? AND caught_at >= ? ORDER BY rowid DESC`,
         ws,
         since,
@@ -267,7 +279,7 @@ export function inboxRepo(db: D1Database) {
     miss(ws: string, id: string) {
       return db
         .prepare(
-          `SELECT id, app, text, ${CAUGHT_AT} FROM banner_misses WHERE workspace_id = ? AND id = ?`,
+          `SELECT id, app, text, cleared_at, ${CAUGHT_AT} FROM banner_misses WHERE workspace_id = ? AND id = ?`,
         )
         .bind(ws, id)
         .first<BannerMiss>();
@@ -275,6 +287,33 @@ export function inboxRepo(db: D1Database) {
 
     removeMissStatement(ws: string, id: string) {
       return db.prepare('DELETE FROM banner_misses WHERE workspace_id = ? AND id = ?').bind(ws, id);
+    },
+
+    /** The Auto-log payments list, in the order the apps were added. */
+    apps(ws: string) {
+      return all<AutoLogApp>(
+        db,
+        'SELECT app, account_id FROM auto_log_apps WHERE workspace_id = ? ORDER BY rowid',
+        ws,
+      );
+    },
+
+    /** Adds an app, or changes the account of one already there (names match in any capitals). */
+    async saveApp(ws: string, a: AutoLogApp) {
+      await db
+        .prepare(
+          `INSERT INTO auto_log_apps (workspace_id, app, account_id) VALUES (?, ?, ?)
+          ON CONFLICT (workspace_id, app) DO UPDATE SET account_id = excluded.account_id`,
+        )
+        .bind(ws, a.app, a.account_id)
+        .run();
+    },
+
+    async removeApp(ws: string, app: string) {
+      await db
+        .prepare('DELETE FROM auto_log_apps WHERE workspace_id = ? AND app = ?')
+        .bind(ws, app)
+        .run();
     },
   };
 }
