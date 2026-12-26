@@ -1,5 +1,5 @@
 // Quick add use cases: one line of text -> drafts -> saved entries, learning the merchants the user corrects.
-import { parseQuickAdd, type Draft, type QAContext } from '@centient/quickadd';
+import { parseQuickAdd, PROVIDER_ALIASES, type Draft, type QAContext } from '@centient/quickadd';
 import type { ServiceDeps } from '../../context';
 import type { Command } from '../../lib/schemas';
 import { jakartaToday } from '../../domain/cycle';
@@ -14,18 +14,29 @@ export function createQuickaddService({
 }: ServiceDeps & { ledger: LedgerService }) {
   /** Everything the quick-add parser needs, so the client can preview drafts while typing. */
   async function context(): Promise<QAContext> {
-    const [c, aliases, merchantHistory, lastAccountId] = await Promise.all([
+    const [c, aliases, merchantHistory, lastAccountId, apps] = await Promise.all([
       catalog.load(),
       repos.aliases.list(ws),
       repos.entries.merchantHistory(ws),
       repos.entries.lastAccountId(ws),
+      repos.inbox.apps(ws),
     ]);
     const accounts = c.accounts.filter(a => !a.archived_at);
+    // The account picked for an app (Settings → Auto-log payments) is also the one its name means in "kopi 25rb ovo",
+    // unless an account has that name. Only for words that name a bank or e-wallet: "grab 18k" stays a shop.
+    const appWords = apps.flatMap(({ app, account_id }) => {
+      const alias = app.toLowerCase();
+      const means =
+        Object.hasOwn(PROVIDER_ALIASES, alias) &&
+        !accounts.some(a => a.name.toLowerCase() === alias) &&
+        accounts.find(a => a.id === account_id);
+      return means ? [{ alias, kind: 'ACCOUNT' as const, value: means.id }] : [];
+    });
     return {
       today: jakartaToday(now()),
       accounts,
       categories: c.categories.filter(x => !x.archived_at),
-      aliases,
+      aliases: [...aliases, ...appWords],
       merchantHistory,
       // Before any spending exists, default to the first everyday account.
       lastAccountId:

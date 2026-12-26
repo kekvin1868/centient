@@ -75,12 +75,24 @@ describe('connect iPhone', () => {
       });
   });
 
+  it('the list of apps over the door: added, checked, removed', async () => {
+    const put = (body: unknown) => call('PUT', '/api/inbox/apps', { body });
+    expect((await put({ app: 'GoPay', accountId: null })).status).toBe(200);
+    expect((await put({ app: '  ', accountId: null })).status).toBe(400);
+    expect((await call('GET', '/api/inbox/apps')).body).toEqual([
+      { app: 'GoPay', accountId: null },
+    ]);
+    await call('POST', '/api/inbox/apps/remove', { body: { app: 'GoPay' } });
+    expect((await call('GET', '/api/inbox/apps')).body).toEqual([]);
+  });
+
   it('a phone key opens nothing but sending a banner', async () => {
     const { key } = (await call('POST', '/api/phone/connect')).body;
     for (const [method, path] of [
       ['GET', '/api/me'],
       ['GET', '/api/inbox'],
       ['GET', '/api/inbox/banner'],
+      ['GET', '/api/inbox/apps'],
       ['POST', '/api/phone/connect'],
       ['DELETE', '/api/phone'],
       ['POST', '/api/lock/reset'],

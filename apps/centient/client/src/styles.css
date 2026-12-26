@@ -599,6 +599,48 @@ body::after {
   left: 16px;
 }
 
+/* ---- Auto-log (features/inbox) ---------------------------------------------------------------------------- */
+/* An app's letter on a pixel tile; the four budget colours no status uses (pink means overspent). */
+.app-tile {
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 2px solid var(--on-tone);
+  background: var(--slice-1);
+  box-shadow: inset -2px -2px 0 rgb(0 0 0 / 0.18);
+  color: var(--on-tone);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+.app-tile[data-tone='1'] {
+  background: var(--slice-3);
+}
+.app-tile[data-tone='2'] {
+  background: var(--violet);
+}
+.app-tile[data-tone='3'] {
+  background: var(--slice-5);
+}
+/* Connect iPhone's list of apps: a window of its own among Apple's screenshots, titled in Miku's teal. */
+.apps-table {
+  border: 2px solid var(--ink);
+  background: var(--raised);
+  box-shadow: 4px 4px 0 var(--lip);
+}
+.apps-table caption {
+  padding: 6px 12px;
+  border-bottom: 2px solid var(--ink);
+  background: var(--miku);
+  color: var(--on-miku);
+  font-weight: 700;
+}
+.apps-table tbody tr + tr {
+  border-top: 1px solid var(--edge);
+}
+
 /* ---- Waiting entries (models/outbox) --------------------------------------------------------------- */
 /* An entry the server does not have yet: a still, thin dashed box 4px inside its row (so two waiting rows have a
    gap), and a bold word with a pixel sign (EntryList). For the first second nothing shows, so a save that goes

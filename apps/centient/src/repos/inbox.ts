@@ -18,7 +18,7 @@ export type InboxItem = {
   category_id: string | null;
   suggested_entry_id: string | null;
   entry_id: string | null;
-  /** The app whose notification brought it in (MYBCA, OVO); null for a photo or a CSV row. */
+  /** The app whose notification brought it in (MYBCA, OVO, "GoPay"; '' = not known which); null for a photo or a CSV row. */
   app: string | null;
   /** The top-up item this banner moves money with (bank out, e-wallet in, fee); null = on its own. */
   pair_id: string | null;
@@ -51,15 +51,17 @@ export type WaitingBanner = Pick<
   raw_text: string;
 };
 
-/** A banner no rule could read that mentions an amount: kept a few days in case it was a payment. */
+/** A banner that names an amount but is no payment (a promo with a price): kept a week in case it was one. */
 export type BannerMiss = {
   id: string;
-  /** Guessed from the amount (IDR = myBCA, Rp = OVO); null when neither. */
+  /** Which of the person's apps it most likely came from (domain/banner `appOf`); null when that can't be told. */
   app: string | null;
   text: string;
   /** ISO, UTC (stored as `YYYY-MM-DD HH:MM:SS`, like datetime('now')). */
   caught_at: string;
 };
+/** An app on the Auto-log payments list, and the account its payments go to (null = not picked yet). */
+export type AutoLogApp = { app: string; account_id: string | null };
 const CAUGHT_AT = "strftime('%Y-%m-%dT%H:%M:%SZ', caught_at) AS caught_at";
 
 const COLUMNS =
@@ -275,6 +277,33 @@ export function inboxRepo(db: D1Database) {
 
     removeMissStatement(ws: string, id: string) {
       return db.prepare('DELETE FROM banner_misses WHERE workspace_id = ? AND id = ?').bind(ws, id);
+    },
+
+    /** The Auto-log payments list, in the order the apps were added. */
+    apps(ws: string) {
+      return all<AutoLogApp>(
+        db,
+        'SELECT app, account_id FROM auto_log_apps WHERE workspace_id = ? ORDER BY rowid',
+        ws,
+      );
+    },
+
+    /** Adds an app, or changes the account of one already there (names match in any capitals). */
+    async saveApp(ws: string, a: AutoLogApp) {
+      await db
+        .prepare(
+          `INSERT INTO auto_log_apps (workspace_id, app, account_id) VALUES (?, ?, ?)
+          ON CONFLICT (workspace_id, app) DO UPDATE SET account_id = excluded.account_id`,
+        )
+        .bind(ws, a.app, a.account_id)
+        .run();
+    },
+
+    async removeApp(ws: string, app: string) {
+      await db
+        .prepare('DELETE FROM auto_log_apps WHERE workspace_id = ? AND app = ?')
+        .bind(ws, app)
+        .run();
     },
   };
 }

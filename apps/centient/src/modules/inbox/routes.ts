@@ -60,7 +60,21 @@ export const inboxRoutes = new Hono<AppEnv>()
     async c => c.json(await c.var.services.inbox.banner(c.req.valid('json')), 201),
   )
 
-  // Settings → Auto-log payments: the last payment caught, and the banners Centient didn't understand.
+  // Settings → Auto-log payments: the person's own list of apps, each with the account its payments go to.
+  .get('/apps', async c => c.json(await c.var.services.inbox.apps()))
+
+  .put('/apps', json(z.object({ app: text(30).min(1), accountId: id.nullable() })), async c => {
+    const { app, accountId } = c.req.valid('json');
+    await c.var.services.inbox.saveApp(app, accountId);
+    return c.json({ ok: true });
+  })
+
+  .post('/apps/remove', json(z.object({ app: text(30).min(1) })), async c => {
+    await c.var.services.inbox.removeApp(c.req.valid('json').app);
+    return c.json({ ok: true });
+  })
+
+  // The last payment caught, and the banners that were none but name an amount.
   .get('/banners', async c => c.json(await c.var.services.inbox.banners()))
 
   .post('/misses/:id/add', async c =>
