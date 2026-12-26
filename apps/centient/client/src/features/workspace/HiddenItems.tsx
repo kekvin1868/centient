@@ -3,15 +3,14 @@
 // account's Main pocket (server: pockets.remove).
 import { Trash } from '@phosphor-icons/react';
 import { Button, ListItem } from 'konsta/react';
-import * as m from 'motion/react-m';
 import { useState } from 'react';
-import { useSwipe } from '../../lib/motion';
 import { catalog } from '../../lib/state';
 import { patchRow } from '../../models/api';
 import { pocketApi } from '../../models/pocket';
 import { persist } from '../../models/query';
 import { ConfirmSheet } from '../../ui/ConfirmSheet';
 import { Group, Row } from '../../ui/List';
+import { SwipeRow } from '../../ui/SwipeRow';
 
 type Table = 'accounts' | 'envelopes' | 'categories';
 /** `account`: a pocket's account name (only a pocket can be deleted, so only it carries one). */
@@ -63,7 +62,12 @@ export function HiddenItems() {
               trail={<ShowButton table={table} id={row.id} />}
               open={swiped === row.id}
               onSwipe={o => setSwiped(o ? row.id : null)}
-              onDelete={() => setDoomed({ id: row.id, name: row.name, account })}
+              action={{
+                label: `Delete ${row.name}`,
+                icon: Trash,
+                danger: true,
+                run: () => setDoomed({ id: row.id, name: row.name, account }),
+              }}
             />
           ) : (
             <Row
@@ -93,54 +97,6 @@ export function HiddenItems() {
         }}
       />
     </Group>
-  );
-}
-
-const ACTION = 76; // how far a row slides to show its bin
-
-/** A row that slides left to show a delete button, like an entry row (features/entries/EntryList). */
-function SwipeRow({
-  title,
-  sub,
-  trail,
-  open,
-  onSwipe,
-  onDelete,
-}: {
-  title: string;
-  sub: string;
-  trail: React.ReactNode;
-  open: boolean;
-  onSwipe: (open: boolean) => void;
-  onDelete: () => void;
-}) {
-  const { drag } = useSwipe(ACTION, open, onSwipe);
-  return (
-    <li className="swipe-row">
-      <div className="relative overflow-hidden">
-        <div className="absolute inset-y-0 right-0 flex items-center pr-3">
-          <button
-            type="button"
-            onFocus={() => onSwipe(true)}
-            onClick={onDelete}
-            aria-label={`Delete ${title}`}
-            className="grid size-12 place-items-center rounded-2xl bg-pink text-white active:opacity-70"
-          >
-            <Trash size={20} weight="bold" aria-hidden="true" />
-          </button>
-        </div>
-        <m.div
-          {...drag}
-          className="relative flex touch-pan-y items-center justify-between gap-3 bg-ios-light-surface-1 py-2.5 pr-2 pl-4 dark:bg-ios-dark-surface-1"
-        >
-          <span className="min-w-0">
-            <span className="block truncate">{title}</span>
-            <span className="block truncate text-[15px] text-muted">{sub}</span>
-          </span>
-          {trail}
-        </m.div>
-      </div>
-    </li>
   );
 }
 
