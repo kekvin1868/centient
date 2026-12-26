@@ -21,7 +21,9 @@ export function onDemand<P extends object>(
   { ahead = true, waiting = null }: { ahead?: boolean; waiting?: ReactNode } = {},
 ) {
   let part: ComponentType<P> | undefined;
-  const get = () => load().then(p => (part = p));
+  // The first one to land stays: opened early, a part is asked for twice (its own opening, then `loadAhead`), and a
+  // second component in its place would start it over, with everything typed in it gone.
+  const get = () => load().then(p => (part ??= p));
   if (ahead && started) quiet(get);
   else if (ahead) parts.push(get);
   return function OnDemand(props: P) {

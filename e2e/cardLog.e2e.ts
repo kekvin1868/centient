@@ -105,6 +105,18 @@ test('Pay in shows only when Paid with is a card or pay later', async () => {
   await page.keyboard.press('Escape');
 });
 
+test('a receipt opened right as the app starts keeps what is typed', async () => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add without typing' }).tap();
+  const what = receipt().getByRole('textbox', { name: 'What was it?' });
+  await what.fill('Kopi');
+  // The app fetches its other parts a moment after it starts; this one is already open by then.
+  await page.waitForTimeout(3_500);
+  await expect(what).toHaveValue('Kopi');
+  await page.keyboard.press('Escape');
+  await expect(receipt()).toBeHidden();
+});
+
 test('12× on the receipt: Each month is the price ÷ 12; typing more shows the interest', async () => {
   await newReceipt('iPhone', 12_000_000, 'BCA');
   await payIn().getByRole('button', { name: '12×' }).tap();
