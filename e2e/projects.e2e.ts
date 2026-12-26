@@ -1,5 +1,5 @@
 // End to end: projects (slice-earnings). Add a project already running, ask money back, PAID with a top up, take
-// the payout back, a past round for the record, Home's PAYOUTS box, and delete with the money going back. Projects
+// the payout back, a past round for the record, Home's PAYOUTS box per account, and delete with the money going back. Projects
 // stay out of Home's total and the Money hand. Skips the first run through the API and resets at the end. The
 // server's clock is real, so dates are relative to today.
 import { expect, test, type Page } from '@playwright/test';
@@ -198,7 +198,9 @@ test('a past round is history only: totals see it, balances do not', async () =>
   await expect(page.getByRole('button', { name: /Remove round 1/ })).toHaveCount(0);
 });
 
-test("Home's PAYOUTS box shows a late payout and opens Projects", async () => {
+test("Home's PAYOUTS box: the average month of the projects that pay into the account shown", async () => {
+  const cat = await (await page.request.get('/api/catalog')).json();
+  const dailies = cat.accounts.find((a: { name: string }) => a.name === 'Dailies').id;
   const r = await page.request.post('/api/projects', {
     data: {
       name: 'Project 2',
@@ -206,15 +208,31 @@ test("Home's PAYOUTS box shows a late payout and opens Projects", async () => {
       ratePct: 4,
       roundDays: 14,
       mode: 'RECURRING',
-      paysIntoId: main,
+      paysIntoId: dailies,
       startedOn: daysAgo(16),
     },
   });
   expect(r.ok()).toBe(true);
   await page.goto('/');
-  const box = page.getByRole('button', { name: /PAYOUTS/ });
-  await expect(box).toContainText('Project 2');
-  await expect(box).toContainText('LATE 2D');
+  const box = page.getByRole('button', { name: /^Payouts/ });
+  const show = async (account: RegExp) => {
+    await page.getByRole('button', { name: /^Showing .*\. Change account$/ }).tap();
+    const pick = sheet('Pick an account');
+    const one = pick.getByRole('button', { name: account });
+    await one.focus();
+    await one.press('Enter');
+    await expect(pick).toBeHidden();
+  };
+  // All accounts: Project 1 pays into Main Account, Project 2 into Dailies.
+  await expect(box).toContainText('From 2 projects, on average');
+  await show(/^Dailies/);
+  await expect(box).toContainText('Payouts into Dailies');
+  await expect(box).toContainText('~+Rp347.600 a month'); // 160.000 every 14 days
+  await expect(box).toContainText('From 1 project, on average');
+  // Nothing pays into Miscs: no box.
+  await show(/^Miscs/);
+  await expect(box).toHaveCount(0);
+  await show(/^All accounts/);
   await box.tap();
   await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
   await expect(card('Project 2')).toContainText('2 DAYS LATE');

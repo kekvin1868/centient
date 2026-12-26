@@ -1,43 +1,39 @@
-// Home (UI round U6): its own green PAYOUTS box under Coming up, for project payouts due within 7 days or late.
-// Bills' Coming up stays money going out; a tap here opens the Projects tab. Hidden when none.
+// Home: what projects pay in an average month, in its own green box under Coming up (Bills' Coming up stays money
+// going out). It follows Home's account: All accounts = every project, one account = the projects that pay into it.
+// None = no box. A tap opens the Projects tab, which says when each one pays and which are late.
 import { formatMoney } from '../../lib/format';
-import { daysBetween } from '../../models/dates';
-import { dayShort, useProjects } from '../../models/project';
-
-const AHEAD = 7;
+import { everyday, selectedAccount } from '../../lib/state';
+import { monthlyOf, useProjects } from '../../models/project';
+import { CoinStack } from '../../ui/CoinStack';
 
 export function Payouts({ onOpen }: { onOpen: () => void }) {
   const { data } = useProjects();
-  if (!data) return null;
-  const due = data.items
-    .filter(p => p.current && daysBetween(data.today, p.current.dueOn) <= AHEAD)
-    .sort((a, b) => a.current!.dueOn.localeCompare(b.current!.dueOn));
-  if (!due.length) return null;
+  const account = everyday().find(a => a.id === selectedAccount.value);
+  const paying = (data?.items ?? []).filter(
+    p => (!account || p.paysIntoId === account.id) && monthlyOf([p]) > 0,
+  );
+  if (!paying.length) return null;
+  const currencies = [...new Set(paying.map(p => p.currency))];
   return (
     <button
       type="button"
       onClick={onOpen}
-      className="payouts mx-4 mt-3 flex w-[calc(100%-2rem)] flex-col gap-1.5 rounded-md border-2 p-3 text-left active:opacity-70"
+      className="payouts mx-4 mt-3 flex w-[calc(100%-2rem)] items-center gap-3 rounded-md border-2 p-3 text-left active:opacity-70"
     >
-      <span className="text-[14px] tracking-wide">PAYOUTS · {due.length}</span>
-      {due.map(p => {
-        const r = p.current!;
-        return (
-          <span key={p.id} className="flex items-center justify-between gap-2 text-[15px]">
-            <span className="flex items-center gap-2 truncate">
-              {p.name}
-              {r.lateDays > 0 ? (
-                <span className="bg-warn px-1 text-[12px] text-on-tone">LATE {r.lateDays}D</span>
-              ) : (
-                <span className="text-[14px] opacity-75">· {dayShort(r.dueOn)}</span>
-              )}
-            </span>
-            <span className="payouts-amount font-bold tabular-nums">
-              ~+{formatMoney(r.expected, p.currency)}
-            </span>
-          </span>
-        );
-      })}
+      <CoinStack />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-[14px] uppercase tracking-wide">
+          Payouts{account && ` into ${account.name}`}
+        </span>
+        {currencies.map(c => (
+          <b key={c} className="payouts-amount text-[20px] font-bold leading-tight tabular-nums">
+            ~+{formatMoney(monthlyOf(paying.filter(p => p.currency === c)), c)} a month
+          </b>
+        ))}
+        <span className="text-[14px]">
+          From {paying.length} project{paying.length === 1 ? '' : 's'}, on average
+        </span>
+      </span>
     </button>
   );
 }
