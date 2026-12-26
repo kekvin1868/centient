@@ -1,5 +1,5 @@
 // Our own confirm prompt (never the browser's), for destructive actions: a small retro dialog that glitches in.
-import { useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { NightSheet } from './night/NightSheet';
 import { usePresence } from './night/tv';
@@ -23,9 +23,7 @@ export function ConfirmSheet({
   onConfirm,
   onCancel,
 }: Props) {
-  const { mounted, gen, unmount } = usePresence(open);
-  const asked = useRef(open);
-  asked.current = open;
+  const { mounted, gen, closed } = usePresence(open, onCancel);
   if (!mounted) return null;
   return createPortal(
     <NightSheet
@@ -35,10 +33,7 @@ export function ConfirmSheet({
       place="mid"
       label={message}
       title="CONFIRM"
-      onClose={() => {
-        unmount();
-        if (asked.current) onCancel();
-      }}
+      onClose={closed}
     >
       {close => (
         <>

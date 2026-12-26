@@ -1127,6 +1127,10 @@
 }
 .n-modal.out {
   animation: n-undim 0.34s steps(4) forwards;
+}
+/* Leaving, its buttons are dead (no second Save), but the dimmed screen still catches taps: a double-tap on the close
+   button must not press what is under it. */
+.n-modal.out .n-sheet {
   pointer-events: none;
 }
 @keyframes n-undim {

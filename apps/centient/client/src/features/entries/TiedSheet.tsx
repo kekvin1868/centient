@@ -1,6 +1,5 @@
 // Deleting or shrinking a split bill that people already paid back: lists those Paid backs and asks what happened to
 // the money. Never received = they shrink by this bill's part. Return money = you keep it and owe it back (Home strip).
-import { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { formatMoney } from '../../lib/format';
 import { dateText } from '../../ui/Fields';
@@ -20,9 +19,7 @@ type Props = {
 };
 
 export function TiedSheet({ open, title, people, currency, onPick, onCancel }: Props) {
-  const { mounted, gen, unmount } = usePresence(open);
-  const asked = useRef(open);
-  asked.current = open;
+  const { mounted, gen, closed } = usePresence(open, onCancel);
   if (!mounted) return null;
   const paid = people.flatMap(p =>
     p.paybacks.map(b => ({ ...b, name: nameOf(catalog.value.accounts, p.tabId) })),
@@ -35,10 +32,7 @@ export function TiedSheet({ open, title, people, currency, onPick, onCancel }: P
       place="mid"
       label={title}
       title="PAID BACK"
-      onClose={() => {
-        unmount();
-        if (asked.current) onCancel();
-      }}
+      onClose={closed}
     >
       {close => (
         <>

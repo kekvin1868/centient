@@ -4,7 +4,7 @@ import { NightSheet } from './night/NightSheet';
 import { usePresence } from './night/tv';
 
 export function NoticeSheet({ message, onClose }: { message: string | null; onClose: () => void }) {
-  const { mounted, gen, unmount } = usePresence(message !== null);
+  const { mounted, gen, closed } = usePresence(message !== null, onClose);
   if (!mounted) return null;
   return createPortal(
     <NightSheet
@@ -14,10 +14,7 @@ export function NoticeSheet({ message, onClose }: { message: string | null; onCl
       place="mid"
       label={message ?? ''}
       title="WARNING"
-      onClose={() => {
-        unmount();
-        onClose();
-      }}
+      onClose={closed}
     >
       {close => (
         <>

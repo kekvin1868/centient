@@ -117,6 +117,20 @@ test('a receipt opened right as the app starts keeps what is typed', async () =>
   await expect(receipt()).toBeHidden();
 });
 
+test('tapping on right after closing a receipt never costs the next one', async () => {
+  await tab('Home').tap();
+  await page.getByRole('button', { name: 'Add without typing' }).tap();
+  await expect(receipt()).toBeVisible();
+  // The leaving receipt still catches taps, so this lands once it is gone. It used to open a receipt that the first
+  // one's end then closed.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Add without typing' }).tap();
+  await page.waitForTimeout(500);
+  await expect(receipt()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(receipt()).toBeHidden();
+});
+
 test('12× on the receipt: Each month is the price ÷ 12; typing more shows the interest', async () => {
   await newReceipt('iPhone', 12_000_000, 'BCA');
   await payIn().getByRole('button', { name: '12×' }).tap();

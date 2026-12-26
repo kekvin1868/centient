@@ -119,6 +119,9 @@ test('undo the import: its entries go, the linked coffee stays', async () => {
   const inbox = sheet('Inbox');
   await inbox.getByRole('button', { name: 'Undo this import' }).tap();
   await page.getByRole('button', { name: 'Undo import' }).tap();
+  // The Inbox stepped aside for the question and comes back, however fast the answer was.
+  await page.waitForTimeout(500);
+  await expect(inbox.getByText('Nothing is waiting.')).toBeVisible();
   await expect(inbox.getByText('Imports', { exact: true })).toHaveCount(0);
   expect(await balance()).toBe(975_000);
 });
