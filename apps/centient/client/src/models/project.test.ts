@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roundChip, sortProjects, type Project } from './project';
+import { monthlyOf, roundChip, sortProjects, type Project } from './project';
 
 type Cur = Partial<NonNullable<Project['current']>>;
 const project = (o: { id?: string; closedOn?: string; current?: Cur | null } = {}) =>
@@ -33,6 +33,35 @@ describe('project cards', () => {
     ]);
     expect(open.map(p => p.id)).toEqual(['late', 'sooner', 'later']);
     expect(closed.map(p => p.id)).toEqual(['gone']);
+  });
+});
+
+describe('what projects pay in an average month', () => {
+  const running = (principal: number, ratePct: number, o: object = {}) =>
+    ({
+      ratePct,
+      roundDays: 14,
+      mode: 'RECURRING',
+      current: { principal, withdrawal: null },
+      ...o,
+    }) as unknown as Project;
+
+  it("adds every running project's share, whatever its round length", () => {
+    // 250.000 every 14 days and 100.000 every 7: 25.000 a day more or less, × 30,42 days.
+    expect(monthlyOf([running(5_000_000, 5), running(2_000_000, 5, { roundDays: 7 })])).toBe(
+      977_700,
+    );
+    expect(monthlyOf([])).toBe(0);
+  });
+
+  it('leaves out money asked back, projects that pay once, and closed ones', () => {
+    const asked = (amount: number) => ({
+      current: { principal: 5_000_000, withdrawal: { amount } },
+    });
+    expect(monthlyOf([running(5_000_000, 5, asked(2_500_000))])).toBe(271_600);
+    expect(monthlyOf([running(5_000_000, 5, asked(5_000_000))])).toBe(0);
+    expect(monthlyOf([running(5_000_000, 5, { mode: 'FIXED' })])).toBe(0);
+    expect(monthlyOf([running(5_000_000, 5, { current: null })])).toBe(0);
   });
 });
 

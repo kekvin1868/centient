@@ -1,6 +1,6 @@
 // Projects tab (slice-earnings): money in other people's projects that pays a share each round. The list (reworked
-// 2026-12-24): how much is in projects, big, and how it is split; what was earned this month beside the next payout;
-// then a card per project, closed ones folded at the bottom. A card opens its page (U2): its money and round,
+// 2026-12-24): how much is in projects, big, how it is split, and what they pay in an average month; what was earned
+// this month beside the next payout; then a card per project, closed ones folded at the bottom. A card opens its page (U2): its money and round,
 // PAID · WITHDRAW · TOP UP keys, the rounds, newest first, and Delete last.
 import { Block, Button } from 'konsta/react';
 import { useState, type ReactNode } from 'react';
@@ -9,7 +9,7 @@ import { EditProjectSheet } from '../features/projects/EditProjectSheet';
 import { HistorySheet } from '../features/projects/HistorySheet';
 import { PaidSheet } from '../features/projects/PaidSheet';
 import { NewProjectSheet } from '../features/projects/NewProjectSheet';
-import { Plant, stageOf } from '../features/projects/Plant';
+import { CoinStacks, Plant, stageOf } from '../features/projects/Plant';
 import { ProjectCard, RoundLine, termsWords } from '../features/projects/ProjectCard';
 import { WithdrawSheet } from '../features/projects/WithdrawSheet';
 import { Page, type Back } from '../layouts/Page';
@@ -22,6 +22,7 @@ import {
   dayShort,
   isEarly,
   lookAt,
+  monthlyOf,
   projectApi,
   sortProjects,
   type ShownProject,
@@ -91,6 +92,30 @@ function Stat({
       </b>
       <span className="line-clamp-2 text-[14px]">{sub}</span>
     </p>
+  );
+}
+
+/** What the running projects pay in an average month: an estimate, so "~" and a line that says what it assumes. */
+function Monthly({ items, currency }: { items: ShownProject[]; currency: string }) {
+  const amount = monthlyOf(items);
+  if (!amount) return null;
+  return (
+    <div className="flex items-center gap-2.5">
+      <CoinStacks />
+      <p className="flex min-w-0 flex-col">
+        <b
+          key={amount}
+          className="text-[20px] font-bold leading-tight tabular-nums [animation:pop_.45s_steps(1)]"
+        >
+          ~+{formatMoney(amount, currency)} a month
+        </b>
+        <span className="text-[14px]">
+          {items.some(p => p.mode === 'FIXED')
+            ? 'On average. Projects that pay once are left out.'
+            : 'On average, if all pay their share'}
+        </span>
+      </p>
+    </div>
   );
 }
 
@@ -328,7 +353,7 @@ export function Projects() {
             inset={64}
           >
             {mine.length > 1 && <Split items={mine} looks={looks} />}
-            <p className="text-[14px]">Not in your Home total</p>
+            <Monthly items={mine} currency={cur} />
           </Hero>
         </>
       )}

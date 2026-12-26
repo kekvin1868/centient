@@ -161,6 +161,25 @@ export function sortProjects(items: Project[]) {
   return { open, closed: items.filter(p => !p.current) };
 }
 
+/** The average days in a month: 365 / 12. */
+const MONTH_DAYS = 365 / 12;
+
+/**
+ * What the running projects pay in an average month: each one's next full round share, spread over its days. Money
+ * asked back is left out (it leaves at the end of this round), and so is a FIXED project (it pays once, so it has no
+ * monthly pace). Rounded to four digits: it is an estimate.
+ */
+export const monthlyOf = (items: Project[]) =>
+  Number(
+    items
+      .filter(p => p.current && p.mode === 'RECURRING')
+      .reduce((sum, p) => {
+        const stays = Math.max(p.current!.principal - (p.current!.withdrawal?.amount ?? 0), 0);
+        return sum + (expectedOf(stays, bpOf(p.ratePct)) * MONTH_DAYS) / p.roundDays;
+      }, 0)
+      .toPrecision(4),
+  );
+
 /** A project as the screens show it: `waiting` while a change of it is still on the phone (its card shows ⏳). */
 export type ShownProject = Project & {
   waiting?: boolean;
