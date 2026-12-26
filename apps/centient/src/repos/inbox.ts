@@ -22,6 +22,8 @@ export type InboxItem = {
   app: string | null;
   /** The top-up item this banner moves money with (bank out, e-wallet in, fee); null = on its own. */
   pair_id: string | null;
+  /** The order items came in, for telling the ones that arrived since the Inbox was last opened. */
+  seq: number;
 };
 export type NewInboxItem = Pick<
   InboxItem,
@@ -65,7 +67,7 @@ export type AutoLogApp = { app: string; account_id: string | null };
 const CAUGHT_AT = "strftime('%Y-%m-%dT%H:%M:%SZ', caught_at) AS caught_at";
 
 const COLUMNS =
-  'i.id, i.source, i.kind, i.status, i.import_id, i.amount, i.occurred_at, i.merchant, i.note, i.account_id, i.category_id, i.suggested_entry_id, i.entry_id, i.app, i.pair_id';
+  'i.id, i.source, i.kind, i.status, i.import_id, i.amount, i.occurred_at, i.merchant, i.note, i.account_id, i.category_id, i.suggested_entry_id, i.entry_id, i.app, i.pair_id, i.rowid AS seq';
 // The suggested entry as it is now: gone (deleted since) reads as no suggestion.
 const SUGGESTED = `(SELECT substr(t.occurred_at, 1, 10) || '|' || COALESCE(t.merchant, '') FROM transactions t
   WHERE t.group_id = i.suggested_entry_id AND t.deleted_at IS NULL ORDER BY t.rowid LIMIT 1) AS suggested`;
@@ -122,15 +124,21 @@ export function inboxRepo(db: D1Database) {
       );
     },
 
-    /** Cards waiting: the banners of one top-up (one pair id) are one card. */
+    /**
+     * Cards waiting (the banners of one top-up, one pair id, are one card), the `seq` of the newest one, and `latest`:
+     * the highest `seq` there is, anyone's, handled ones included. An undone import deletes its rows and their numbers
+     * are given out again: a device that has seen past `latest` goes back to it.
+     */
     async count(ws: string) {
       const r = await db
         .prepare(
-          "SELECT COUNT(DISTINCT COALESCE(pair_id, id)) AS n FROM inbox_items WHERE workspace_id = ? AND status = 'REVIEW'",
+          `SELECT COUNT(DISTINCT COALESCE(pair_id, id)) AS waiting, COALESCE(MAX(rowid), 0) AS newest,
+            (SELECT COALESCE(MAX(rowid), 0) FROM inbox_items) AS latest
+          FROM inbox_items WHERE workspace_id = ? AND status = 'REVIEW'`,
         )
         .bind(ws)
-        .first<{ n: number }>();
-      return r?.n ?? 0;
+        .first<{ waiting: number; newest: number; latest: number }>();
+      return r!;
     },
 
     get(ws: string, id: string) {

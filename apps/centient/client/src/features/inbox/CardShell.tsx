@@ -1,12 +1,14 @@
 // The layout every Inbox card shares (a payment, a balance check, a top-up's move), and the two pieces inside it:
 // a raised row holding a picker, and a note led by a Tag.
 import type { ReactNode } from 'react';
+import { Tag } from '../../ui/Tag';
 
 /**
  * The look every Inbox card shares (a payment, a balance check, a top-up's move): where it came from and the day
  * on top, the name and the amount large, a short line under them, then what to fill in and the keys.
  */
 export function CardShell({
+  fresh,
   tag,
   day,
   name,
@@ -16,6 +18,8 @@ export function CardShell({
   keys,
   children,
 }: {
+  /** Arrived since the Inbox was last opened. */
+  fresh?: boolean;
   tag: ReactNode;
   day: string;
   name: string;
@@ -29,6 +33,7 @@ export function CardShell({
   return (
     <li className="panel flex flex-col gap-2.5 rounded-2xl bg-white px-4 pb-4 pt-3.5 dark:bg-raised">
       <div className="flex items-center gap-2 text-[14px] text-muted">
+        {fresh && <Tag tone="pink">New</Tag>}
         {tag}
         <span className="ml-auto">{day}</span>
       </div>

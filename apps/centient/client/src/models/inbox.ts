@@ -1,7 +1,9 @@
 // The Inbox (payments waiting for your OK, from your phone, an import or a photo) and the apps it catches them from: what
 // the API sends, how it loads and saves. Home reads the count, so this file stays small; turning a spreadsheet into
 // payments is ./import.
+import { effect, signal } from '@preact/signals-react';
 import { queryOptions } from '@tanstack/react-query';
+import { load, save } from '../lib/storage';
 import { call, client, type Req, type Res } from './api';
 
 type List = Res<typeof client.api.inbox.$get>;
@@ -16,18 +18,36 @@ const one = client.api.inbox[':id'];
 /** An app payments are caught from (its `app` as the server keeps it, see `appName`) and where they go. */
 export type AutoLogApp = Res<typeof client.api.inbox.apps.$get>[number];
 
+/**
+ * The latest arrival this device's Inbox has shown (`seq`): anything above it is new.
+ * ponytail: per device, so a payment looked at on the phone is still new on the laptop; keep it on the server if that
+ * ever bothers anyone.
+ */
+export const inboxSeen = signal<number>(load('inboxSeen', 0));
+effect(() => save('inboxSeen', inboxSeen.value));
+
 export const inboxQueries = {
   all: () => ['inbox'] as const,
   list: () =>
     queryOptions({
       queryKey: [...inboxQueries.all(), 'list'],
       queryFn: () => call(client.api.inbox.$get()),
+      staleTime: 0,
     }),
-  /** How many wait, for Home (the list itself loads when the Inbox opens). */
+  /**
+   * How many wait and the latest arrival, for Home's tray (the list itself loads when the Inbox opens). Never taken as
+   * fresh: the phone adds payments on its own, right before the app is opened to look at them.
+   */
   count: () =>
     queryOptions({
       queryKey: [...inboxQueries.all(), 'count'],
-      queryFn: async () => (await call(client.api.inbox.count.$get())).waiting,
+      queryFn: async () => {
+        const count = await call(client.api.inbox.count.$get());
+        // An undone import's numbers are given out again: what gets them next was not seen yet.
+        inboxSeen.value = Math.min(inboxSeen.peek(), count.latest);
+        return count;
+      },
+      staleTime: 0,
     }),
   /** The apps payments are caught from (Settings → Auto-log payments). */
   apps: () =>

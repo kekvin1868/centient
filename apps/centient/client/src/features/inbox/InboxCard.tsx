@@ -15,7 +15,15 @@ import { Callout, CardShell, PickRow } from './CardShell';
 
 const select = 'min-w-0 flex-1 bg-transparent text-right font-semibold text-ink';
 
-export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: InboxItem) => void }) {
+export function InboxCard({
+  item,
+  fresh,
+  onEdit,
+}: {
+  item: InboxItem;
+  fresh?: boolean;
+  onEdit: (i: InboxItem) => void;
+}) {
   const cat = catalog.value;
   const today = me.value?.today ?? '';
   const balance = item.kind === 'BALANCE';
@@ -80,6 +88,7 @@ export function InboxCard({ item, onEdit }: { item: InboxItem; onEdit: (i: Inbox
 
   return (
     <CardShell
+      fresh={fresh}
       tag={tagOf(item)}
       day={dayLabel(item.date, today)}
       name={name}

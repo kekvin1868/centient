@@ -1,14 +1,22 @@
-// The Inbox (a sheet): payments an import or a photo brought in, waiting for your OK. Review them one by one, or add
-// every one that matches no saved entry at once. The latest imports are listed with Undo.
+// The Inbox (a sheet): payments your phone, an import or a photo brought in, waiting for your OK. Review them one by one,
+// or add every one that matches no saved entry at once. Those that arrived since it was last opened are marked New. The
+// latest imports are listed with Undo.
 import autoAnimate from '@formkit/auto-animate';
 import { useQuery } from '@tanstack/react-query';
 import { Block, Button } from 'konsta/react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { retroList } from '../../lib/motion';
-import { inboxApi, inboxQueries, type InboxImport, type InboxItem } from '../../models/inbox';
+import {
+  inboxApi,
+  inboxQueries,
+  inboxSeen,
+  type InboxImport,
+  type InboxItem,
+} from '../../models/inbox';
 import { persist } from '../../models/query';
 import { ConfirmSheet } from '../../ui/ConfirmSheet';
 import { dateText } from '../../ui/Fields';
+import { InboxIcon } from '../../ui/InboxIcon';
 import { Group, Row } from '../../ui/List';
 import { Sheet } from '../../ui/Sheet';
 import { showToast } from '../../ui/Toast';
@@ -28,6 +36,16 @@ export function InboxSheet({
 }) {
   const { data } = useQuery({ ...inboxQueries.list(), enabled: open });
   const [undoing, setUndoing] = useState<InboxImport | null>(null);
+  // What was seen before this opening: the cards above it are new for as long as the sheet is open. Showing them is what
+  // marks them seen (Home's tray calms down).
+  const before = useRef(0);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current) before.current = inboxSeen.peek();
+  wasOpen.current = open;
+  useEffect(() => {
+    if (open && data) inboxSeen.value = Math.max(inboxSeen.peek(), data.newest);
+  }, [open, data?.newest]);
+  const isNew = (i: InboxItem) => i.seq > before.current;
   // Cards added, moved or dismissed collapse out like the entry list's rows; attached each time the sheet draws the list.
   const list = useCallback((el: HTMLUListElement | null) => {
     if (el) autoAnimate(el, retroList);
@@ -46,11 +64,17 @@ export function InboxSheet({
         {data && (
           <>
             <Block>
-              <p className="text-[15px]">
-                {data.waiting
-                  ? `${data.waiting} waiting for your OK${data.capped ? `, the oldest ${data.items.length} shown` : ''}. Nothing is saved until you add it.`
-                  : 'Nothing is waiting. Imports and photos land here first, for you to check.'}
-              </p>
+              {data.waiting ? (
+                <p className="text-[15px]">
+                  {`${data.waiting} waiting for your OK${data.capped ? `, the oldest ${data.items.length} shown` : ''}. Nothing is saved until you add it.`}
+                </p>
+              ) : (
+                <div className="flex flex-col items-center gap-1.5 py-4 text-center">
+                  <InboxIcon state="empty" size={72} />
+                  <p className="text-[16px] font-bold">Nothing is waiting.</p>
+                  <p className="text-[15px] text-muted">New payments land here for your OK.</p>
+                </div>
+              )}
               {data.addable > 0 && (
                 <Button large rounded className="mt-3" onClick={addAll}>
                   {data.capped
@@ -62,9 +86,18 @@ export function InboxSheet({
             <ul ref={list} className="flex flex-col gap-2 px-4" aria-label="Waiting for review">
               {cardsOf(data.items).map(card =>
                 'move' in card ? (
-                  <MoveCard key={`move:${card.move.topup.id}`} {...card.move} />
+                  <MoveCard
+                    key={`move:${card.move.topup.id}`}
+                    {...card.move}
+                    fresh={isNew(card.move.topup) || isNew(card.move.out)}
+                  />
                 ) : (
-                  <InboxCard key={`inbox:${card.item.id}`} item={card.item} onEdit={onEdit} />
+                  <InboxCard
+                    key={`inbox:${card.item.id}`}
+                    item={card.item}
+                    fresh={isNew(card.item)}
+                    onEdit={onEdit}
+                  />
                 ),
               )}
             </ul>

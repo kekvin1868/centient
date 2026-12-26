@@ -304,6 +304,13 @@ describe('catching banners', () => {
       ['GoPay', ovo, -25_000, 'KOPI KENANGAN'],
       ['', null, -30_000, 'KFC'],
     ]);
+    // Later arrivals count higher, so the app can tell what is new since the Inbox was last opened.
+    expect(items[1].seq).toBeGreaterThan(items[0].seq);
+    const latest = items[1].seq;
+    expect(await svc().inbox.count()).toEqual({ waiting: 2, newest: latest, latest });
+    // Handled, it no longer waits, but it stays seen: `latest` does not fall back.
+    await svc().inbox.dismiss(items[1].id);
+    expect(await svc().inbox.count()).toEqual({ waiting: 1, newest: items[0].seq, latest });
   });
 
   it('with no account picked the item waits without one', async () => {
@@ -325,7 +332,7 @@ describe('catching banners', () => {
     expect(items.map(i => i.pairId)).toEqual([top.id, top.id, top.id].map(String));
     // Three banners, one card: the Inbox counts it once.
     expect(waiting).toBe(1);
-    expect(await svc().inbox.count()).toBe(1);
+    expect((await svc().inbox.count()).waiting).toBe(1);
 
     // Add all leaves a pair alone: one by one it would be spending + income.
     expect(await svc().inbox.addAll()).toBe(0);

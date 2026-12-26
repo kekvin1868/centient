@@ -1,5 +1,6 @@
-// End to end: auto-log payments. The person's own list of apps (add, type one, pick its account, remove with Undo), and
-// where a typed entry that names one goes.
+// End to end: auto-log payments. The person's own list of apps (add, type one, pick its account, remove with Undo), a
+// payment from an app they added, Home's tray (new → seen → empty), and where a typed entry that names one goes.
+// Notifications are sent the way the phone's Shortcut does.
 import { expect, test, type Page } from '@playwright/test';
 
 test.describe.configure({ mode: 'serial' });
@@ -15,6 +16,8 @@ test.afterAll(async () => {
 });
 
 const button = (name: string) => page.getByRole('button', { name, exact: true });
+const inbox = () => page.getByRole('dialog', { name: 'Inbox' });
+const send = (text: string) => page.request.post('/api/inbox/banner', { data: { text } });
 const settings = async () => {
   await page.goto('/');
   await button('Menu').tap();
@@ -44,6 +47,31 @@ test('the list of apps is mine: one tap, or typed, each with its account', async
   await expect(page.getByLabel('Account for Miscs Pay').locator('option:checked')).toHaveText(
     'Miscs',
   );
+});
+
+test('a payment from it waits in Home’s tray: new, then seen, then added', async () => {
+  await send('Pembayaran GoPay Rp25.000 ke KOPI KENANGAN berhasil');
+  await send('Pembayaran Rp30.000 ke KFC berhasil'); // from which app? The card asks.
+  await page.goto('/');
+  await button('Inbox, 2 payments to review, new').tap();
+  const kopi = inbox().getByRole('listitem').filter({ hasText: 'KOPI KENANGAN' });
+  await expect(kopi).toContainText('New');
+  await expect(kopi).toContainText('Dailies');
+  const kfc = inbox().getByRole('listitem').filter({ hasText: 'KFC' });
+  await expect(kfc.getByRole('button', { name: 'Add KFC' })).toHaveCount(0);
+  await kfc.getByLabel('Account for KFC').selectOption({ label: 'Miscs' });
+  await kfc.getByRole('button', { name: 'Add KFC' }).tap();
+  await expect(kfc).toHaveCount(0);
+  await inbox().getByRole('button', { name: 'Close' }).tap();
+
+  // Looked at, not decided: it still waits, but it is no longer new, also after a restart.
+  await page.goto('/');
+  await button('Inbox, 1 payment to review').tap();
+  await expect(kopi).not.toContainText('New');
+  await kopi.getByRole('button', { name: 'Add KOPI KENANGAN' }).tap();
+  await expect(inbox().getByText('Nothing is waiting.')).toBeVisible();
+  await inbox().getByRole('button', { name: 'Close' }).tap();
+  await expect(button('Inbox, nothing waiting')).toBeVisible();
 });
 
 test('the account picked for an app is also where a typed entry goes, at once', async () => {

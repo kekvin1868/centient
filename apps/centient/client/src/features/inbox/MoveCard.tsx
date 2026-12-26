@@ -37,7 +37,7 @@ function moveOf(pairId: string, items: InboxItem[]): Move | null {
   return { topup, out, fee: members.find(i => i !== topup && i !== out) ?? null };
 }
 
-export function MoveCard({ topup, out, fee }: Move) {
+export function MoveCard({ topup, out, fee, fresh }: Move & { fresh?: boolean }) {
   const cat = catalog.value;
   const from = nameOf(cat.accounts, out.accountId) || 'Bank';
   const to = nameOf(cat.accounts, topup.accountId) || 'E-wallet';
@@ -46,6 +46,7 @@ export function MoveCard({ topup, out, fee }: Move) {
 
   return (
     <CardShell
+      fresh={fresh}
       tag={<Tag tone="miku">Top-up</Tag>}
       day={dayLabel(topup.date, me.value?.today ?? '')}
       name={`${from} → ${to}`}

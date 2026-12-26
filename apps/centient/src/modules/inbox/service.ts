@@ -176,6 +176,8 @@ export function createInboxService({
       categoryId: i.category_id,
       app: i.app,
       pairId: i.pair_id,
+      /** Grows with each arrival: above the last one seen = new since the Inbox was opened. */
+      seq: i.seq,
       /** The saved entry this one looks like, if it is still there. */
       suggested: i.suggested ? { entryId: i.suggested_entry_id!, date, merchant } : null,
     };
@@ -500,7 +502,7 @@ export function createInboxService({
       ]);
       const items = rows.slice(0, REVIEW_LIMIT);
       return {
-        waiting,
+        ...waiting,
         capped: rows.length > REVIEW_LIMIT,
         addable: items.filter(addable).length,
         items: items.map(view),

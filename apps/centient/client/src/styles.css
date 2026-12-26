@@ -599,7 +599,31 @@ body::after {
   left: 16px;
 }
 
-/* ---- Auto-log (features/inbox) ---------------------------------------------------------------------------- */
+/* ---- Inbox and auto-log (features/inbox) ------------------------------------------------------------------ */
+/* Home's tray: how many wait, on its corner. Dark = seen before, pink with a hopping letter = new. */
+.inbox-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 20px;
+  padding: 0 4px;
+  border: 2px solid rgb(var(--n-bg-rgb));
+  border-radius: 4px;
+  background: var(--ink);
+  color: rgb(var(--n-bg-rgb));
+  font:
+    700 12px/16px 'Geist Variable',
+    system-ui,
+    sans-serif;
+  text-align: center;
+}
+.inbox-badge.fresh {
+  background: var(--pink);
+  color: #fff;
+}
+.inbox-hop {
+  animation: nudge 0.5s steps(2) 3;
+}
 /* An app's letter on a pixel tile; the four budget colours no status uses (pink means overspent). */
 .app-tile {
   display: grid;

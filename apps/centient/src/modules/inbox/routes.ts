@@ -21,7 +21,7 @@ const row = z.object({
 export const inboxRoutes = new Hono<AppEnv>()
   .get('/', async c => c.json(await c.var.services.inbox.list()))
 
-  .get('/count', async c => c.json({ waiting: await c.var.services.inbox.count() }))
+  .get('/count', async c => c.json(await c.var.services.inbox.count()))
 
   .post('/import', json(z.object({ rows: z.array(row).min(1).max(5000) })), async c =>
     c.json(await c.var.services.inbox.importRows(c.req.valid('json').rows), 201),

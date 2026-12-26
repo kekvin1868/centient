@@ -1,5 +1,5 @@
-// Home: what you can still spend (the HUD), the log box, then what waits under it (so
-// nothing pushes the log box off the screen): payments in the Inbox and bills coming up, and recent activity.
+// Home: the header (the Inbox's tray, which account), what you can still spend (the HUD), the log box, then what waits
+// under it (so nothing pushes the log box off the screen): bills coming up, and recent activity.
 import { useState } from 'react';
 import { AccountChip } from '../features/accounts/AccountChip';
 import { ReturnDue } from '../features/accounts/ReturnDue';
@@ -8,7 +8,7 @@ import type { Entry } from '../features/entries/EntryList';
 import { LogBox } from '../features/entries/LogBox';
 import { NotSent } from '../features/entries/NotSent';
 import { Recent } from '../features/entries/Recent';
-import { InboxNotice } from '../features/inbox/InboxNotice';
+import { InboxButton } from '../features/inbox/InboxButton';
 import { PhotoButton } from '../features/inbox/PhotoButton';
 import { ComingUp } from '../features/recurring/ComingUp';
 import { Page } from '../layouts/Page';
@@ -50,10 +50,11 @@ export function Home({
   const [inbox, setInbox] = useState(false);
   return (
     <Page big>
-      <div className="flex items-center justify-between gap-3 px-4 pt-1">
-        <h1>
-          <Logo height={30} className="text-ink" />
+      <div className="flex items-center gap-2 px-4 pt-1">
+        <h1 className="mr-auto shrink-0">
+          <Logo height={25} className="text-ink" />
         </h1>
+        <InboxButton onOpen={() => setInbox(true)} />
         <AccountChip onOpen={() => setPicking(true)} />
       </div>
       <Headline onGoMoney={onGoMoney} />
@@ -61,7 +62,6 @@ export function Home({
       <LogBox />
       <NotSent onOpen={setOpen} />
       <PhotoButton onCaptured={() => setInbox(true)} />
-      <InboxNotice onOpen={() => setInbox(true)} />
       <ComingUp onOpen={onGoBills} />
       <Payouts onOpen={onGoProjects} />
       <Recent onOpen={setOpen} onSeeAll={() => setAll(true)} />

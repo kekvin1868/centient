@@ -59,7 +59,7 @@ describe('connect iPhone', () => {
       body: { status: 'review', summary: 'Rp15.000 · Grab' },
     });
     expect((await call('GET', '/api/phone')).body.heardAt).toEqual(expect.any(String));
-    expect((await call('GET', '/api/inbox/count')).body).toEqual({ waiting: 1 });
+    expect((await call('GET', '/api/inbox/count')).body).toMatchObject({ waiting: 1 });
     expect((await call('GET', '/api/inbox/banners')).body.last).toMatchObject({
       amount: -15_000,
       merchant: 'Grab',
@@ -122,6 +122,6 @@ describe('connect iPhone', () => {
     await call('POST', '/api/inbox/banner', { key, body: { text: GRAB } });
     expect((await call('GET', '/api/inbox/count')).body.waiting).toBe(before);
     const theirs = await app.request('http://localhost/api/inbox/count', {}, friend);
-    expect(await theirs.json()).toEqual({ waiting: 1 });
+    expect(await theirs.json()).toMatchObject({ waiting: 1 });
   });
 });
