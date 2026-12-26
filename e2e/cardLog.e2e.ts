@@ -103,6 +103,7 @@ test('Pay in shows only when Paid with is a card or pay later', async () => {
   );
   await expect(receipt().getByRole('textbox', { name: 'Each month' })).toHaveCount(0);
   await page.keyboard.press('Escape');
+  await expect(receipt()).toBeHidden();
 });
 
 test('a receipt opened right as the app starts keeps what is typed', async () => {
