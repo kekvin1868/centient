@@ -12,7 +12,12 @@ export const billQueries = {
     queryOptions({
       queryKey: [...billQueries.all(), tabId, except ?? null],
       queryFn: () =>
-        call(client.api.accounts[':id'].bills.$get({ param: { id: tabId }, query: { except } })),
+        call(
+          client.api.accounts[':id'].bills.$get(
+            { param: { id: tabId }, query: { except } },
+            { init: { signal: AbortSignal.timeout(8_000) } }, // Paid back's Save waits for this
+          ),
+        ),
     }),
 };
 

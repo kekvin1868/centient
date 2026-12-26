@@ -51,10 +51,17 @@ export function PaidBackSheet({
   onClose: () => void;
 }) {
   const { data } = useBalances();
-  const { data: served, fetchStatus } = useQuery({
+  const {
+    data: served,
+    fetchStatus,
+    failureCount,
+  } = useQuery({
     ...billQueries.ofTab(tabId, entry?.id),
     enabled: mode === 'PAID',
   });
+  // Right after another Paid back (or an edit of one) the phone's bills are still from before it, and Save would put too
+  // much on them: it waits for the new ones. No signal, or no answer: the bills it has will do.
+  const settling = fetchStatus === 'fetching' && failureCount === 0;
   // Bills as the phone knows them: what waiting Paid backs already cover counts as paid, and a bill with a
   // change of its own still waiting takes no Paid back until that is sent.
   const queued = waitingLinks(entry?.id);
@@ -105,7 +112,7 @@ export function PaidBackSheet({
   const extra = mode === 'PAID' ? extraOf(shown, owed) : 0;
   const tooMuch = mode === 'RETURN' && (shown ?? 0) > full;
   const category = catalog.value.categories.find(c => c.name === 'Other income');
-  const ok = Boolean(shown && account && date && !tooMuch);
+  const ok = Boolean(shown && account && date && !tooMuch && !settling);
   const giftAmount = gift === 'GIFT' && extra > 0 && category ? extra : 0;
   const open = openBars(bills ?? []);
 
