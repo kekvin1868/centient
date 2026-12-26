@@ -206,7 +206,8 @@ describe('projects', () => {
       [1, true],
     ]);
     expect(p.earned).toBe(160_000);
-    expect(p.earnedMonth).toBe(0);
+    // It counts in the month it was paid.
+    expect(p.earnedMonth).toBe(160_000);
     expect(await t.balance(t.bca)).toBe(20_000_000);
     await expect(
       t.svc().projects.addHistory(id, { startsOn: '2026-11-20', paidOn: '2026-11-25', share: 1 }),
@@ -337,7 +338,7 @@ describe('projects', () => {
     expect((await t.project(id)).earned).toBe(650_000);
     const other = await t.make({ name: 'Project 2', fromAccountId: null });
     await t.svc().projects.addHistory(other, past);
-    const total = { currency: 'IDR', earned: 810_000, earnedMonth: 250_000 };
+    const total = { currency: 'IDR', earned: 810_000, earnedMonth: 490_000 };
     expect((await t.svc().projects.list()).totals).toEqual([{ ...total, out: 10_000_000 }]);
 
     await t.svc().projects.remove(id, { toAccountId: t.bca });

@@ -109,7 +109,7 @@ export function createProjectsService({
           closedOn: p.closed_on,
           earned: rounds.reduce((n, r) => n + (r.share ?? 0), 0),
           earnedMonth: rounds
-            .filter(r => !r.history && r.paidOn?.startsWith(month))
+            .filter(r => r.paidOn?.startsWith(month))
             .reduce((n, r) => n + (r.share ?? 0), 0),
           current: open && {
             ...open,
