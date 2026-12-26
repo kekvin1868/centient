@@ -122,6 +122,29 @@ test('the bill lists its lines; interest is logged from the statement with where
   await expect(entry).toBeHidden();
 });
 
+test('Escape closes a dialog from the moment it shows', async () => {
+  // Pressed as the dialog enters the page, which no test or person can time by hand.
+  const pressed = page.evaluate(
+    () =>
+      new Promise<void>(done => {
+        const o = new MutationObserver(() => {
+          if (!document.querySelector('[role=dialog][aria-label=Edit]')) return;
+          o.disconnect();
+          document.body.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+          );
+          done();
+        });
+        o.observe(document.body, { childList: true, subtree: true });
+      }),
+  );
+  await lines()
+    .getByRole('button', { name: /^Interest · on unpaid/ })
+    .tap();
+  await pressed;
+  await expect(page.getByRole('dialog', { name: 'Edit' })).toBeHidden();
+});
+
 test('paying part of the bill shows it paid and leaves the rest; Home shows money after card bills', async () => {
   await billBox().getByRole('button', { name: 'I paid it' }).tap();
   const pay = page.getByRole('dialog', { name: 'Pay Pay Card' });
