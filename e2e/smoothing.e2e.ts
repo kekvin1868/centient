@@ -1068,12 +1068,33 @@ test('each account stays on the pocket it last logged to, on All accounts too', 
   await expect(rent).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
   await expect(rent).toHaveAttribute('aria-pressed', 'true');
+  // Its row in the log says so, without repeating the account Home already shows.
+  const row = page.locator('.entry-row', { hasText: 'Bensin' });
+  await expect(row).toContainText('Rent');
+  await expect(row).not.toContainText('Main Account');
   // All accounts: nothing to pick until a line says which account it goes to; then that account's pockets show, on
-  // the last one used.
+  // the last one used, and the card and the row name both.
   await showAll();
+  await expect(row).toContainText('Main Account · Rent');
   await expect(pockets).toHaveCount(0);
+  // A date makes the card's words longer; they must not push the pocket out of it.
+  await box.fill('kopi 100rb main account kemarin');
+  const where = page.getByRole('button', { name: 'Edit details' }).getByText('Main Account · Rent');
+  await expect
+    .poll(() =>
+      where.evaluate(el => {
+        // The card, clear of the tab bar. (Scrolling to the line itself would scroll it back into a card that cuts it.)
+        el.closest('button')!.scrollIntoView({ block: 'center' });
+        const { left, top, height } = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(left + 4, top + height / 2));
+      }),
+    )
+    .toBe(true);
   await box.fill('parkir 5rb main account');
   await expect(rent).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Edit details' })).toContainText(
+    'Main Account · Rent',
+  );
   await box.press('Enter');
   await expect
     .poll(async () => (await balances()).envelopes.find(e => e.name === 'Rent')!.balance)

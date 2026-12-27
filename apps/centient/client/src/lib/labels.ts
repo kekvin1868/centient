@@ -1,6 +1,7 @@
 // Emoji and plain-word titles for entries. Emoji mark categories; interface icons come from Phosphor.
 import type { EntryView } from '../../../src/repos/entries';
 import type { Command } from '../../../src/lib/schemas';
+import { pocketColor } from './pocketColors';
 import { catalog, nameOf, type Catalog } from './state';
 
 const CATEGORY_EMOJI: Record<string, string> = {
@@ -38,10 +39,36 @@ export function pocketLabel(id: string) {
 
 export const titleCase = (s: string) => s.replace(/\b\p{L}/gu, c => c.toUpperCase());
 
+/** Where money sits: the account, and the pocket when the account has more than its Main. */
+export type Place = {
+  accountId: string;
+  account: string;
+  pocket: { name: string; color: string } | null;
+};
+
+export function placeOf(cat: Catalog, accountId: string, pocketId?: string | null): Place {
+  const main = cat.accounts.find(a => a.id === accountId)?.default_envelope_id ?? null;
+  const pockets = cat.envelopes.filter(e => e.account_id === accountId && !e.archived_at);
+  const id = pocketId ?? main;
+  const e = cat.envelopes.find(x => x.id === id);
+  const named = e && (e.id !== main || pockets.length > 1);
+  return {
+    accountId,
+    account: nameOf(cat.accounts, accountId),
+    pocket: named
+      ? { name: e.name, color: pocketColor(e.color, pockets.indexOf(e), e.id === main) }
+      : null,
+  };
+}
+
 type EntryRow = {
   emoji: string;
   title: string;
+  /** Category, account and split in one line. */
   sub: string;
+  /** For a list that shows `place` on its own line: `sub` without the account. */
+  about?: string;
+  place?: Place;
   amount: number;
   currency: string;
   tone: 'out' | 'in' | 'neutral';
@@ -91,6 +118,9 @@ function baseRow(e: EntryView & { command: Command | null }, cat: Catalog): Entr
           : c.type === 'EXPENSE' && c.pot
             ? `pot of ${c.pot.people}`
             : '';
+      // The pocket the money really moved in: a saved entry's own lines know it even when it left it to the default.
+      const own = new Set(cat.envelopes.filter(x => x.account_id === c.accountId).map(x => x.id));
+      const line = e.transactions.flatMap(t => t.allocations).find(a => own.has(a.envelope_id));
       return {
         emoji: categoryEmoji(category, c.type),
         title: c.merchant
@@ -99,19 +129,30 @@ function baseRow(e: EntryView & { command: Command | null }, cat: Catalog): Entr
         sub: [c.merchant ? category : '', name(cat.accounts, c.accountId), split]
           .filter(Boolean)
           .join(' · '),
+        about: [c.merchant ? category : '', split].filter(Boolean).join(' · '),
+        place: placeOf(cat, c.accountId, line?.envelope_id ?? c.envelopeId),
         amount: c.amount,
         currency: accCur(c.accountId),
         tone: c.type === 'EXPENSE' ? 'out' : 'in',
       };
     }
-    case 'TRANSFER':
+    case 'TRANSFER': {
+      // Named only when it isn't Main: the title already says which accounts.
+      const pocket = (accountId: string, id?: string) =>
+        id && id !== cat.accounts.find(a => a.id === accountId)?.default_envelope_id
+          ? name(cat.envelopes, id)
+          : '';
+      const from = pocket(c.fromAccountId, c.fromEnvelopeId);
+      const to = pocket(c.toAccountId, c.toEnvelopeId);
       return {
         emoji: '🔁',
         title: `${account(c.fromAccountId)} → ${account(c.toAccountId)}`,
         sub: [
-          cat.accounts.some(a => a.id === c.fromAccountId && a.kind === 'IOU')
+          (cat.accounts.some(a => a.id === c.fromAccountId && a.kind === 'IOU')
             ? 'Paid back'
-            : 'Moved',
+            : 'Moved') +
+            (from && ` from ${from}`) +
+            (to && ` into ${to}`),
           c.fee ? 'admin fee' : '',
           c.note ?? '',
         ]
@@ -121,14 +162,18 @@ function baseRow(e: EntryView & { command: Command | null }, cat: Catalog): Entr
         currency: accCur(c.fromAccountId),
         tone: 'neutral',
       };
-    case 'ALLOCATE':
+    }
+    case 'ALLOCATE': {
+      const giver = cat.envelopes.find(x => x.id === c.fromEnvelopeId);
       return {
         emoji: '🫙',
-        title: `${name(cat.envelopes, c.fromEnvelopeId)} → ${name(cat.envelopes, c.toEnvelopeId)}`,
-        sub: 'Moved between pockets',
+        title: `${giver?.name ?? ''} → ${name(cat.envelopes, c.toEnvelopeId)}`,
+        // Every account has a Main, so "Main → Food" alone doesn't say whose.
+        sub: giver ? `Moved in ${account(giver.account_id)}` : 'Moved between pockets',
         amount: c.amount,
-        currency: cat.envelopes.find(x => x.id === c.fromEnvelopeId)?.currency_code ?? 'IDR',
+        currency: giver?.currency_code ?? 'IDR',
         tone: 'neutral',
       };
+    }
   }
 }
