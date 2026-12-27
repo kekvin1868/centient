@@ -4,7 +4,7 @@
 import { useLimitGate } from './limitGate';
 import { parseQuickAdd, resolveSums } from '@centient/quickadd';
 import { ArrowCounterClockwise, KeyReturn, PencilSimple, Question } from '../../ui/icons';
-import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { buzz } from '../../lib/motion';
 import { attempt } from '../../lib/run';
 import {
@@ -20,6 +20,7 @@ import {
 import { showToast } from '../../ui/Toast';
 import { blankForm, chipView, fromDraft, toCommand, type LogItem } from './form';
 import { LogChip } from './LogChip';
+import { LogCursor, LogPlaceholder } from './LogPlaceholder';
 import { PocketPicker } from './PocketPicker';
 import { entryApi } from '../../models/entry';
 import { lazySheet } from '../../ui/onDemand';
@@ -42,6 +43,8 @@ const LogSheet = lazySheet(() =>
 
 export function LogBox() {
   const [text, setText] = useState('');
+  const [focused, setFocused] = useState(false);
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [edits, setEdits] = useState<Record<string, LogItem>>({});
   const [pending, setPending] = useState<LogItem[]>([]);
   const [sheet, setSheet] = useState<LogItem | null>(null);
@@ -52,6 +55,15 @@ export function LogBox() {
   const [sum, setSum] = useState<{ from: string; to: string } | null>(null);
   const undoable = sum?.to === text ? sum : null;
   const input = useRef<HTMLInputElement>(null);
+  // The block cursor follows what you type while the caret is at the end of a line that fits. Anywhere else (moved
+  // into the words, a selection, a long line that scrolls) the phone's own caret shows: ours can't know where it is.
+  const [atEnd, setAtEnd] = useState(true);
+  const track = () => {
+    const el = input.current;
+    if (el?.value)
+      setAtEnd(el.selectionStart === el.value.length && el.scrollWidth <= el.clientWidth);
+  };
+  useLayoutEffect(track); // every time: sums and Undo rewrite the line, and a wider key (×2) narrows the box
   const today = me.value?.today ?? '';
   // Typing stays instant: the cards are worked out from a copy React may let lag a key or two behind.
   const typed = useDeferredValue(text);
@@ -254,7 +266,7 @@ export function LogBox() {
     <section>
       {overLimit}
       <form
-        className="panel mx-4 flex items-center gap-2 rounded-[18px] bg-white py-1.5 pl-4 pr-1.5 dark:bg-raised"
+        className={`panel mx-4 flex items-center gap-2 rounded-[18px] bg-white py-1.5 pl-4 pr-1.5 dark:bg-raised ${focused ? 'outline-2 -outline-offset-1 outline-primary' : ''}`}
         onSubmit={e => {
           e.preventDefault();
           submit();
@@ -263,30 +275,50 @@ export function LogBox() {
         <span className="text-[16px] text-primary" aria-hidden="true">
           ▶
         </span>
-        <input
-          className="min-w-0 flex-1 bg-transparent py-2 text-[17px] font-medium outline-none placeholder:text-muted"
-          value={text}
-          placeholder="What did you spend?"
-          aria-label="What did you spend or receive?"
-          aria-describedby="log-hint"
-          autoComplete="off"
-          enterKeyHint="done"
-          // A sum closed with "=" turns into its result as it is typed (19k/3= -> 6.333).
-          ref={input}
-          onKeyDown={e => {
-            // Cmd+Z / Ctrl+Z. The browser's own undo can't see a line we rewrote, so this one is ours.
-            if (
-              undoable &&
-              (e.metaKey || e.ctrlKey) &&
-              !e.shiftKey &&
-              e.key.toLowerCase() === 'z'
-            ) {
-              e.preventDefault();
-              undoSum();
-            }
-          }}
-          onChange={e => typeLine((e.target as HTMLInputElement).value)}
-        />
+        <span className="relative min-w-0 flex-1 text-[17px] font-medium">
+          {!text ? (
+            <LogPlaceholder focused={focused} />
+          ) : (
+            focused &&
+            atEnd && (
+              <LogCursor turn={text}>
+                <span className="invisible">{text}</span>
+              </LogCursor>
+            )
+          )}
+          <input
+            // The room on the right is the block cursor's: a line that reaches into it hands over to the phone's caret.
+            className={`relative block w-full bg-transparent py-2 pr-3.5 outline-none ${!text || atEnd ? 'caret-transparent' : ''}`}
+            value={text}
+            aria-label="What did you spend or receive?"
+            aria-describedby="log-hint"
+            autoComplete="off"
+            enterKeyHint="done"
+            ref={input}
+            onSelect={track}
+            onFocus={() => {
+              clearTimeout(leaving.current);
+              setFocused(true);
+            }}
+            // A moment later: the example under the box goes away then, and a button tapped below it must not move
+            // from under the finger.
+            onBlur={() => (leaving.current = setTimeout(() => setFocused(false), 200))}
+            onKeyDown={e => {
+              // Cmd+Z / Ctrl+Z. The browser's own undo can't see a line we rewrote, so this one is ours.
+              if (
+                undoable &&
+                (e.metaKey || e.ctrlKey) &&
+                !e.shiftKey &&
+                e.key.toLowerCase() === 'z'
+              ) {
+                e.preventDefault();
+                undoSum();
+              }
+            }}
+            // A sum closed with "=" turns into its result as it is typed (19k/3= -> 6.333).
+            onChange={e => typeLine((e.target as HTMLInputElement).value)}
+          />
+        </span>
         {undoable && (
           <button
             type="button"
@@ -317,14 +349,20 @@ export function LogBox() {
           />
         </div>
       ))}
-      <p id="log-hint" className="mx-5 mt-2.5 text-[14px] text-muted">
+      <p
+        id="log-hint"
+        // Left alone, the box shows the example itself; once tapped it is empty, and the example is here.
+        className={
+          focused || items.length || undoable ? 'mx-5 mt-2.5 text-[14px] text-muted' : 'sr-only'
+        }
+      >
         {undoable
           ? `Worked out from ${undoable.from}`
           : ready.length
             ? 'Enter logs every ready card · flick one up to log just it'
             : items.length
               ? 'Answer the card below, then press Enter'
-              : 'Type it like a text: kopi 25rb gopay, grab 18k'}
+              : 'Try: kopi 25rb gopay, grab 18k'}
       </p>
       <div className="mx-4 mt-3">
         {items.map((i, n) => (

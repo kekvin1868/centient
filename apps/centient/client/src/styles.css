@@ -1349,14 +1349,24 @@ body::after {
     opacity: 0;
   }
 }
-.typewriter-caret {
+/* A terminal's block cursor, drawn because Safari has no caret-shape: after a receipt's title (ui/Typewriter), and in
+   the log box (features/entries/LogPlaceholder), where it is as tall as the line. */
+.block-cursor {
   display: inline-block;
+  flex: none;
   width: 0.55em;
   height: 0.8em;
   margin-left: 1px;
   vertical-align: -0.08em;
   background: var(--paper-ink);
   animation: blink 1s steps(1) infinite;
+}
+.log-ask .block-cursor {
+  position: relative;
+  top: 0.08em; /* level with the letters, which sit low in their line */
+  width: 0.6em;
+  height: 1.3em;
+  background: var(--k-color-primary);
 }
 /* A small control with a full 44px for the finger: an invisible area around it takes the tap. */
 .hit,

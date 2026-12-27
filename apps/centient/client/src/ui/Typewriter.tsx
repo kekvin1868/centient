@@ -62,7 +62,7 @@ export function Typewriter({
           ) : (
             <span className="font-medium text-[var(--paper-faint)]">{placeholder}</span>
           )}
-          {focused && atEnd && <span className="typewriter-caret" />}
+          {focused && atEnd && <span className="block-cursor" />}
         </span>
       </span>
     </label>
