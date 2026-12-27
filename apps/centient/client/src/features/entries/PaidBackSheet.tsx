@@ -36,7 +36,7 @@ import { Sheet } from '../../ui/Sheet';
 import { showToast } from '../../ui/Toast';
 import { useSumInput } from '../../ui/useSumInput';
 import type { Entry } from './EntryList';
-import { PocketStamps } from './PocketStamps';
+import { PocketPicker } from './PocketPicker';
 
 export function PaidBackSheet({
   tabId,
@@ -235,7 +235,7 @@ export function PaidBackSheet({
       </Group>
       {pockets.length > 1 && (
         <div className="mx-4 mb-4">
-          <PocketStamps
+          <PocketPicker
             label="Pocket"
             pockets={pockets}
             mainId={account?.default_envelope_id ?? null}

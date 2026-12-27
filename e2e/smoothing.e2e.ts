@@ -1050,12 +1050,12 @@ test('Home: total balance on All accounts, budget cards under it (v2 round 2, B1
   await expect(card).toHaveCount(0);
 });
 
-test('pocket stamps under the log box stay on the last pocket logged to (v2 #2)', async () => {
+test('each account stays on the pocket it last logged to, on All accounts too', async () => {
   await tab('Money').tap();
   await pick('Main Account');
   await tab('Home').tap();
-  const stamps = page.getByRole('group', { name: 'Log to pocket' });
-  const rent = stamps.getByRole('button', { name: 'RENT' });
+  const pockets = page.getByRole('group', { name: 'Pocket in Main Account' });
+  const rent = pockets.getByRole('button', { name: /^Rent/ });
   await rent.tap();
   const before = (await balances()).envelopes.find(e => e.name === 'Rent')!.balance;
   const box = page.getByRole('textbox', { name: 'What did you spend or receive?' });
@@ -1068,9 +1068,17 @@ test('pocket stamps under the log box stay on the last pocket logged to (v2 #2)'
   await expect(rent).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
   await expect(rent).toHaveAttribute('aria-pressed', 'true');
-  // Another account clears it.
+  // All accounts: nothing to pick until a line says which account it goes to; then that account's pockets show, on
+  // the last one used.
   await showAll();
-  await expect(stamps).toHaveCount(0);
+  await expect(pockets).toHaveCount(0);
+  await box.fill('parkir 5rb main account');
+  await expect(rent).toHaveAttribute('aria-pressed', 'true');
+  await box.press('Enter');
+  await expect
+    .poll(async () => (await balances()).envelopes.find(e => e.name === 'Rent')!.balance)
+    .toBe(before - 15_000);
+  await expect(pockets).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'Pick an account' })).toBeHidden();
   const chip = page.getByRole('button', { name: /^Showing .*\. Change account$/ });
   await chip.tap();
@@ -1080,7 +1088,7 @@ test('pocket stamps under the log box stay on the last pocket logged to (v2 #2)'
   await main.focus();
   await main.press('Enter');
   await expect(page.getByRole('button', { name: /^Showing Main Account/ })).toBeVisible();
-  await expect(rent).toHaveAttribute('aria-pressed', 'false');
+  await expect(rent).toHaveAttribute('aria-pressed', 'true'); // still, after a look at all accounts
 });
 
 test('a tab: paid back, edited, extra owed, kept until a day, returned (v2 #6)', async () => {

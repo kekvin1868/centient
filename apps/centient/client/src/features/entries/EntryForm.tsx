@@ -1,11 +1,11 @@
 // The full entry form, as a receipt: Spent / Received / Moved, used by chips, Edit, and "+ Add manually".
 // The title (where / from whom) is typed like a typewriter; every other detail is a receipt line you tap to
-// change; the pocket is picked up front as stamps (Main pressed by default); the amount is the TOTAL.
+// change; the pocket is picked up front as cards (the account's last used one to start); the amount is the TOTAL.
 import { Minus, Plus, X } from '@phosphor-icons/react';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { amountInput, plainAmount, showAmount } from '../../lib/amount';
 import { formatMoney } from '../../lib/format';
-import { active, catalog, everyday, me } from '../../lib/state';
+import { active, catalog, everyday, me, startPocket } from '../../lib/state';
 import { isCard } from '../../../../src/domain/recurring';
 import { PayIn } from './PayIn';
 import { OverLimitLine, shortOf, type Before } from './OverLimit';
@@ -19,7 +19,7 @@ import { Typewriter } from '../../ui/Typewriter';
 import type { EntryType, Form } from './form';
 import { splitView, withPeople, type Mode } from './shares';
 import { withMyPotShare, withPot } from './form';
-import { PocketStamps } from './PocketStamps';
+import { PocketPicker } from './PocketPicker';
 import { BOOKKEEPING_CATEGORIES } from '../../../../src/domain/categories';
 
 const TYPES: { value: EntryType; label: string }[] = [
@@ -215,7 +215,9 @@ export function EntryForm({
                   label={form.type === 'EXPENSE' ? 'Paid with' : 'Into'}
                   value={form.accountId}
                   options={accounts}
-                  onChange={accountId => setAccount({ accountId, envelopeId: null })}
+                  onChange={accountId =>
+                    setAccount({ accountId, envelopeId: startPocket(accountId) })
+                  }
                 />
               }
             />
@@ -284,7 +286,7 @@ export function EntryForm({
               {form.type === 'EXPENSE' ? 'From pocket' : 'Into pocket'}
             </span>
             <div className="mt-2">
-              <PocketStamps
+              <PocketPicker
                 label={form.type === 'EXPENSE' ? 'From pocket' : 'Into pocket'}
                 pockets={pockets}
                 mainId={account?.default_envelope_id ?? null}

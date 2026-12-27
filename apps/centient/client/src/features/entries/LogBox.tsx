@@ -7,11 +7,20 @@ import { ArrowCounterClockwise, KeyReturn, PencilSimple, Question } from '../../
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { buzz } from '../../lib/motion';
 import { attempt } from '../../lib/run';
-import { active, catalog, me, qctx, selectedAccount, selectedPocket } from '../../lib/state';
+import {
+  active,
+  catalog,
+  lastPockets,
+  me,
+  qctx,
+  selectedAccount,
+  setStartPocket,
+  startPocket,
+} from '../../lib/state';
 import { showToast } from '../../ui/Toast';
 import { blankForm, chipView, fromDraft, toCommand, type LogItem } from './form';
 import { LogChip } from './LogChip';
-import { PocketStamps } from './PocketStamps';
+import { PocketPicker } from './PocketPicker';
 import { entryApi } from '../../models/entry';
 import { lazySheet } from '../../ui/onDemand';
 
@@ -61,19 +70,25 @@ export function LogBox() {
     return parseQuickAdd(line, ctx).map((d, i) => {
       const key = `${i}:${d.text}`;
       const item = edits[key] ?? fromDraft(d, key, null);
-      // The stamp under the box applies to lines on Home's account; one naming another account ignores it.
-      return !edits[key] && d.type !== 'TRANSFER' && home && item.form.accountId === home.id
-        ? { ...item, form: { ...item.form, envelopeId: selectedPocket.value } }
+      // Each line starts on the pocket its own account last logged to (the one picked under the box).
+      return !edits[key] && d.type !== 'TRANSFER'
+        ? { ...item, form: { ...item.form, envelopeId: startPocket(item.form.accountId) } }
         : item;
     });
   };
   const live = useMemo(
     () => cardsFor(typed),
-    [typed, edits, qctx.value, selectedAccount.value, selectedPocket.value, catalog.value],
+    [typed, edits, qctx.value, selectedAccount.value, lastPockets.value, catalog.value],
   );
   const items = [...live, ...pending];
-  const homeAccount = catalog.value.accounts.find(a => a.id === selectedAccount.value);
-  const stamps = active(catalog.value.envelopes).filter(e => e.account_id === homeAccount?.id);
+  // Whose pockets show: the accounts the lines go to, so a line naming another account (or any line on All accounts)
+  // brings its own; with nothing typed, the account Home is on.
+  const going = items.filter(i => i.form.type !== 'TRANSFER').map(i => i.form.accountId);
+  const pickers = [...new Set(items.length ? going : [selectedAccount.value])].flatMap(id => {
+    const account = catalog.value.accounts.find(a => a.id === id);
+    const pockets = active(catalog.value.envelopes).filter(e => e.account_id === id);
+    return account && pockets.length > 1 ? [{ account, pockets }] : [];
+  });
   const ready = items.filter(i => chipView(i).state === 'ready');
 
   const undoSum = () => {
@@ -105,10 +120,19 @@ export function LogBox() {
       );
   };
 
-  /** The stamp stays on the pocket last logged to. */
-  const remember = (item?: LogItem) => {
-    if (item && item.form.type !== 'TRANSFER' && item.form.accountId === selectedAccount.value)
-      selectedPocket.value = item.form.envelopeId;
+  /** The account stays on the pocket last logged to. */
+  const remember = ({ form }: LogItem) => {
+    if (form.type !== 'TRANSFER' && form.accountId) setStartPocket(form.accountId, form.envelopeId);
+  };
+  /** A pocket tapped under the box: for the next line, and for this account's cards already edited or waiting. */
+  const pickPocket = (accountId: string, envelopeId: string | null) => {
+    const move = (i: LogItem) =>
+      i.form.accountId === accountId && i.form.type !== 'TRANSFER'
+        ? { ...i, form: { ...i.form, envelopeId } }
+        : i;
+    setStartPocket(accountId, envelopeId);
+    setEdits(Object.fromEntries(Object.entries(edits).map(([k, i]) => [k, move(i)])));
+    setPending(pending.map(move));
   };
 
   /** A card as what is saved: its entry (with what quick add learns from it) and any entry that covers a gap. */
@@ -144,7 +168,7 @@ export function LogBox() {
     const ok = await attempt(() => entryApi.logAll(ready.flatMap(saves)));
     setSaving(false);
     if (!ok) return;
-    remember(ready.at(-1));
+    ready.forEach(remember);
     buzz(20);
     // Cards still waiting for an answer stay, detached from the cleared box.
     setPending(
@@ -157,7 +181,6 @@ export function LogBox() {
     showToast(ready.length === 1 ? 'Logged' : `Logged ${ready.length} entries`);
   };
 
-  /** Logs one card (flicked up, or saved from its sheet). */
   /** A flicked card: logs it, or springs back while OVER THE LIMIT asks (it logs from there). */
   const logOne = (item: LogItem) =>
     new Promise<boolean>(done => {
@@ -165,6 +188,7 @@ export function LogBox() {
         asked => asked && done(false),
       );
     });
+  /** Logs one card (flicked up, or saved from its sheet). */
   const logChecked = async (item: LogItem) => {
     if (!(await attempt(() => entryApi.logAll(saves(item))))) return false;
     remember(item);
@@ -174,14 +198,15 @@ export function LogBox() {
     showToast('Logged');
     return true;
   };
-  const manual = () =>
+  const manual = () => {
+    const accountId = selectedAccount.value ?? qctx.value?.lastAccountId ?? null;
     setSheet({
       key: `m${Date.now()}`,
       text: '',
       form: {
         ...blankForm(today),
-        accountId: selectedAccount.value ?? qctx.value?.lastAccountId ?? null,
-        envelopeId: selectedPocket.value,
+        accountId,
+        envelopeId: startPocket(accountId),
       },
       candidates: [],
       askAmount: false,
@@ -189,6 +214,7 @@ export function LogBox() {
       rawMerchant: '',
       suggestedMerchant: '',
     });
+  };
 
   // The key on the right says what Enter will do: log (cyan, with a count), or, with nothing typed, open the full
   // form. While a card still asks something it is `?`: the logging guide (Enter still says to answer the card).
@@ -276,6 +302,21 @@ export function LogBox() {
         )}
         {key}
       </form>
+      {pickers.map(({ account, pockets }) => (
+        <div key={account.id} className="mt-3">
+          <p className="mx-5 mb-1.5 text-[14px] text-muted" aria-hidden="true">
+            Pocket in {account.name}
+          </p>
+          <PocketPicker
+            label={`Pocket in ${account.name}`}
+            pockets={pockets}
+            mainId={account.default_envelope_id}
+            value={startPocket(account.id)}
+            scroll
+            onChange={p => pickPocket(account.id, p)}
+          />
+        </div>
+      ))}
       <p id="log-hint" className="mx-5 mt-2.5 text-[14px] text-muted">
         {undoable
           ? `Worked out from ${undoable.from}`
@@ -285,17 +326,6 @@ export function LogBox() {
               ? 'Answer the card below, then press Enter'
               : 'Type it like a text: kopi 25rb gopay, grab 18k'}
       </p>
-      {stamps.length > 1 && (
-        <div className="mx-5 mt-2.5">
-          <PocketStamps
-            label="Log to pocket"
-            pockets={stamps}
-            mainId={homeAccount?.default_envelope_id ?? null}
-            value={selectedPocket.value}
-            onChange={p => (selectedPocket.value = p)}
-          />
-        </div>
-      )}
       <div className="mx-4 mt-3">
         {items.map((i, n) => (
           <LogChip

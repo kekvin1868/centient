@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { formatMoney } from '../../lib/format';
 import { categoryEmoji, titleCase } from '../../lib/labels';
 import { reducedMotion, useDragGuard } from '../../lib/motion';
-import { catalog, everyday, nameOf } from '../../lib/state';
+import { catalog, everyday, nameOf, startPocket } from '../../lib/state';
 import { AmountField } from '../../ui/AmountField';
 import { Chip } from './Chip';
 import { chipView, type Form, type LogItem } from './form';
@@ -137,7 +137,7 @@ export function LogChip({
                 rounded
                 inline
                 tonal
-                onClick={() => set({}, { accountId: a.id })}
+                onClick={() => set({}, { accountId: a.id, envelopeId: startPocket(a.id) })}
               >
                 {a.name}
               </Button>
