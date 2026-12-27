@@ -1349,14 +1349,24 @@ body::after {
     opacity: 0;
   }
 }
-.typewriter-caret {
+/* A terminal's block cursor, drawn because Safari has no caret-shape: after a receipt's title (ui/Typewriter), and in
+   the log box (features/entries/LogPlaceholder), where it is as tall as the line. */
+.block-cursor {
   display: inline-block;
+  flex: none;
   width: 0.55em;
   height: 0.8em;
   margin-left: 1px;
   vertical-align: -0.08em;
   background: var(--paper-ink);
   animation: blink 1s steps(1) infinite;
+}
+.log-ask .block-cursor {
+  position: relative;
+  top: 0.08em; /* level with the letters, which sit low in their line */
+  width: 0.6em;
+  height: 1.3em;
+  background: var(--k-color-primary);
 }
 /* A small control with a full 44px for the finger: an invisible area around it takes the tap. */
 .hit,
@@ -1394,6 +1404,55 @@ body::after {
 @keyframes thunk {
   0% {
     transform: scale(1.2);
+  }
+}
+
+/* A pocket to pick (features/entries/PocketPicker): its color down the left edge, the picked one solid ink. The words
+   are always ink on the surface or the surface on ink, so every pocket color reads the same. */
+.pocket-pick {
+  --pick-ink: var(--ink);
+  --pick-face: var(--raised);
+  position: relative;
+  min-width: 88px;
+  min-height: 52px;
+  overflow: hidden;
+  padding: 7px 12px 7px 20px;
+  border: 2px solid color-mix(in oklab, var(--pick-ink) 70%, transparent);
+  border-radius: 10px;
+  background: var(--pick-face);
+  color: var(--pick-ink);
+  text-align: left;
+}
+.receipt .pocket-pick {
+  --pick-ink: var(--paper-ink);
+  --pick-face: var(--paper);
+}
+.pocket-pick::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 10px;
+  border-right: 2px solid color-mix(in oklab, var(--pick-ink) 70%, transparent);
+  background: var(--pocket);
+}
+.pocket-pick[aria-pressed='true'] {
+  border-color: var(--pick-ink);
+  background: var(--pick-ink);
+  color: var(--pick-face);
+  animation: pocket-in 0.22s ease-out;
+}
+/* One row that scrolls sideways, edge to edge, so a card cut off at the side says there are more. */
+.pocket-row {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 20px;
+  scrollbar-width: none;
+}
+@keyframes pocket-in {
+  0% {
+    transform: scale(1.06);
   }
 }
 

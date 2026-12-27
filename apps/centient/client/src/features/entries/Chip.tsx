@@ -12,6 +12,8 @@ type Props = {
   amount?: ReactNode;
   question?: string;
   hint?: ReactNode;
+  /** Under the sub line, never cut by it: where the money sits. */
+  place?: ReactNode;
   /** Under the sub line: a plan's "12× · Rp1.000.000/mo" and its pips. */
   plan?: ReactNode;
   children?: ReactNode;
@@ -34,6 +36,7 @@ export function Chip({
   emoji,
   title,
   sub,
+  place,
   amount,
   question,
   hint,
@@ -62,6 +65,7 @@ export function Chip({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[17px] font-bold leading-tight">{title}</span>
           {sub && <span className="line-clamp-2 text-sm leading-snug text-muted">{sub}</span>}
+          {place && <span className="block text-sm leading-snug text-muted">{place}</span>}
           {plan}
         </span>
         <span className="flex flex-col items-end gap-1">

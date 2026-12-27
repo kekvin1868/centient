@@ -4,14 +4,24 @@
 import { useLimitGate } from './limitGate';
 import { parseQuickAdd, resolveSums } from '@centient/quickadd';
 import { ArrowCounterClockwise, KeyReturn, PencilSimple, Question } from '../../ui/icons';
-import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { buzz } from '../../lib/motion';
 import { attempt } from '../../lib/run';
-import { active, catalog, me, qctx, selectedAccount, selectedPocket } from '../../lib/state';
+import {
+  active,
+  catalog,
+  lastPockets,
+  me,
+  qctx,
+  selectedAccount,
+  setStartPocket,
+  startPocket,
+} from '../../lib/state';
 import { showToast } from '../../ui/Toast';
 import { blankForm, chipView, fromDraft, toCommand, type LogItem } from './form';
 import { LogChip } from './LogChip';
-import { PocketStamps } from './PocketStamps';
+import { LogCursor, LogPlaceholder } from './LogPlaceholder';
+import { PocketPicker } from './PocketPicker';
 import { entryApi } from '../../models/entry';
 import { lazySheet } from '../../ui/onDemand';
 
@@ -33,6 +43,8 @@ const LogSheet = lazySheet(() =>
 
 export function LogBox() {
   const [text, setText] = useState('');
+  const [focused, setFocused] = useState(false);
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [edits, setEdits] = useState<Record<string, LogItem>>({});
   const [pending, setPending] = useState<LogItem[]>([]);
   const [sheet, setSheet] = useState<LogItem | null>(null);
@@ -43,6 +55,15 @@ export function LogBox() {
   const [sum, setSum] = useState<{ from: string; to: string } | null>(null);
   const undoable = sum?.to === text ? sum : null;
   const input = useRef<HTMLInputElement>(null);
+  // The block cursor follows what you type while the caret is at the end of a line that fits. Anywhere else (moved
+  // into the words, a selection, a long line that scrolls) the phone's own caret shows: ours can't know where it is.
+  const [atEnd, setAtEnd] = useState(true);
+  const track = () => {
+    const el = input.current;
+    if (el?.value)
+      setAtEnd(el.selectionStart === el.value.length && el.scrollWidth <= el.clientWidth);
+  };
+  useLayoutEffect(track); // every time: sums and Undo rewrite the line, and a wider key (×2) narrows the box
   const today = me.value?.today ?? '';
   // Typing stays instant: the cards are worked out from a copy React may let lag a key or two behind.
   const typed = useDeferredValue(text);
@@ -61,19 +82,25 @@ export function LogBox() {
     return parseQuickAdd(line, ctx).map((d, i) => {
       const key = `${i}:${d.text}`;
       const item = edits[key] ?? fromDraft(d, key, null);
-      // The stamp under the box applies to lines on Home's account; one naming another account ignores it.
-      return !edits[key] && d.type !== 'TRANSFER' && home && item.form.accountId === home.id
-        ? { ...item, form: { ...item.form, envelopeId: selectedPocket.value } }
+      // Each line starts on the pocket its own account last logged to (the one picked under the box).
+      return !edits[key] && d.type !== 'TRANSFER'
+        ? { ...item, form: { ...item.form, envelopeId: startPocket(item.form.accountId) } }
         : item;
     });
   };
   const live = useMemo(
     () => cardsFor(typed),
-    [typed, edits, qctx.value, selectedAccount.value, selectedPocket.value, catalog.value],
+    [typed, edits, qctx.value, selectedAccount.value, lastPockets.value, catalog.value],
   );
   const items = [...live, ...pending];
-  const homeAccount = catalog.value.accounts.find(a => a.id === selectedAccount.value);
-  const stamps = active(catalog.value.envelopes).filter(e => e.account_id === homeAccount?.id);
+  // Whose pockets show: the accounts the lines go to, so a line naming another account (or any line on All accounts)
+  // brings its own; with nothing typed, the account Home is on.
+  const going = items.filter(i => i.form.type !== 'TRANSFER').map(i => i.form.accountId);
+  const pickers = [...new Set(items.length ? going : [selectedAccount.value])].flatMap(id => {
+    const account = catalog.value.accounts.find(a => a.id === id);
+    const pockets = active(catalog.value.envelopes).filter(e => e.account_id === id);
+    return account && pockets.length > 1 ? [{ account, pockets }] : [];
+  });
   const ready = items.filter(i => chipView(i).state === 'ready');
 
   const undoSum = () => {
@@ -105,10 +132,19 @@ export function LogBox() {
       );
   };
 
-  /** The stamp stays on the pocket last logged to. */
-  const remember = (item?: LogItem) => {
-    if (item && item.form.type !== 'TRANSFER' && item.form.accountId === selectedAccount.value)
-      selectedPocket.value = item.form.envelopeId;
+  /** The account stays on the pocket last logged to. */
+  const remember = ({ form }: LogItem) => {
+    if (form.type !== 'TRANSFER' && form.accountId) setStartPocket(form.accountId, form.envelopeId);
+  };
+  /** A pocket tapped under the box: for the next line, and for this account's cards already edited or waiting. */
+  const pickPocket = (accountId: string, envelopeId: string | null) => {
+    const move = (i: LogItem) =>
+      i.form.accountId === accountId && i.form.type !== 'TRANSFER'
+        ? { ...i, form: { ...i.form, envelopeId } }
+        : i;
+    setStartPocket(accountId, envelopeId);
+    setEdits(Object.fromEntries(Object.entries(edits).map(([k, i]) => [k, move(i)])));
+    setPending(pending.map(move));
   };
 
   /** A card as what is saved: its entry (with what quick add learns from it) and any entry that covers a gap. */
@@ -144,7 +180,7 @@ export function LogBox() {
     const ok = await attempt(() => entryApi.logAll(ready.flatMap(saves)));
     setSaving(false);
     if (!ok) return;
-    remember(ready.at(-1));
+    ready.forEach(remember);
     buzz(20);
     // Cards still waiting for an answer stay, detached from the cleared box.
     setPending(
@@ -157,7 +193,6 @@ export function LogBox() {
     showToast(ready.length === 1 ? 'Logged' : `Logged ${ready.length} entries`);
   };
 
-  /** Logs one card (flicked up, or saved from its sheet). */
   /** A flicked card: logs it, or springs back while OVER THE LIMIT asks (it logs from there). */
   const logOne = (item: LogItem) =>
     new Promise<boolean>(done => {
@@ -165,6 +200,7 @@ export function LogBox() {
         asked => asked && done(false),
       );
     });
+  /** Logs one card (flicked up, or saved from its sheet). */
   const logChecked = async (item: LogItem) => {
     if (!(await attempt(() => entryApi.logAll(saves(item))))) return false;
     remember(item);
@@ -174,14 +210,15 @@ export function LogBox() {
     showToast('Logged');
     return true;
   };
-  const manual = () =>
+  const manual = () => {
+    const accountId = selectedAccount.value ?? qctx.value?.lastAccountId ?? null;
     setSheet({
       key: `m${Date.now()}`,
       text: '',
       form: {
         ...blankForm(today),
-        accountId: selectedAccount.value ?? qctx.value?.lastAccountId ?? null,
-        envelopeId: selectedPocket.value,
+        accountId,
+        envelopeId: startPocket(accountId),
       },
       candidates: [],
       askAmount: false,
@@ -189,6 +226,7 @@ export function LogBox() {
       rawMerchant: '',
       suggestedMerchant: '',
     });
+  };
 
   // The key on the right says what Enter will do: log (cyan, with a count), or, with nothing typed, open the full
   // form. While a card still asks something it is `?`: the logging guide (Enter still says to answer the card).
@@ -228,7 +266,7 @@ export function LogBox() {
     <section>
       {overLimit}
       <form
-        className="panel mx-4 flex items-center gap-2 rounded-[18px] bg-white py-1.5 pl-4 pr-1.5 dark:bg-raised"
+        className={`panel mx-4 flex items-center gap-2 rounded-[18px] bg-white py-1.5 pl-4 pr-1.5 dark:bg-raised ${focused ? 'outline-2 -outline-offset-1 outline-primary' : ''}`}
         onSubmit={e => {
           e.preventDefault();
           submit();
@@ -237,30 +275,50 @@ export function LogBox() {
         <span className="text-[16px] text-primary" aria-hidden="true">
           ▶
         </span>
-        <input
-          className="min-w-0 flex-1 bg-transparent py-2 text-[17px] font-medium outline-none placeholder:text-muted"
-          value={text}
-          placeholder="What did you spend?"
-          aria-label="What did you spend or receive?"
-          aria-describedby="log-hint"
-          autoComplete="off"
-          enterKeyHint="done"
-          // A sum closed with "=" turns into its result as it is typed (19k/3= -> 6.333).
-          ref={input}
-          onKeyDown={e => {
-            // Cmd+Z / Ctrl+Z. The browser's own undo can't see a line we rewrote, so this one is ours.
-            if (
-              undoable &&
-              (e.metaKey || e.ctrlKey) &&
-              !e.shiftKey &&
-              e.key.toLowerCase() === 'z'
-            ) {
-              e.preventDefault();
-              undoSum();
-            }
-          }}
-          onChange={e => typeLine((e.target as HTMLInputElement).value)}
-        />
+        <span className="relative min-w-0 flex-1 text-[17px] font-medium">
+          {!text ? (
+            <LogPlaceholder focused={focused} />
+          ) : (
+            focused &&
+            atEnd && (
+              <LogCursor turn={text}>
+                <span className="invisible">{text}</span>
+              </LogCursor>
+            )
+          )}
+          <input
+            // The room on the right is the block cursor's: a line that reaches into it hands over to the phone's caret.
+            className={`relative block w-full bg-transparent py-2 pr-3.5 outline-none ${!text || atEnd ? 'caret-transparent' : ''}`}
+            value={text}
+            aria-label="What did you spend or receive?"
+            aria-describedby="log-hint"
+            autoComplete="off"
+            enterKeyHint="done"
+            ref={input}
+            onSelect={track}
+            onFocus={() => {
+              clearTimeout(leaving.current);
+              setFocused(true);
+            }}
+            // A moment later: the example under the box goes away then, and a button tapped below it must not move
+            // from under the finger.
+            onBlur={() => (leaving.current = setTimeout(() => setFocused(false), 200))}
+            onKeyDown={e => {
+              // Cmd+Z / Ctrl+Z. The browser's own undo can't see a line we rewrote, so this one is ours.
+              if (
+                undoable &&
+                (e.metaKey || e.ctrlKey) &&
+                !e.shiftKey &&
+                e.key.toLowerCase() === 'z'
+              ) {
+                e.preventDefault();
+                undoSum();
+              }
+            }}
+            // A sum closed with "=" turns into its result as it is typed (19k/3= -> 6.333).
+            onChange={e => typeLine((e.target as HTMLInputElement).value)}
+          />
+        </span>
         {undoable && (
           <button
             type="button"
@@ -276,26 +334,36 @@ export function LogBox() {
         )}
         {key}
       </form>
-      <p id="log-hint" className="mx-5 mt-2.5 text-[14px] text-muted">
+      {pickers.map(({ account, pockets }) => (
+        <div key={account.id} className="mt-3">
+          <p className="mx-5 mb-1.5 text-[14px] text-muted" aria-hidden="true">
+            Pocket in {account.name}
+          </p>
+          <PocketPicker
+            label={`Pocket in ${account.name}`}
+            pockets={pockets}
+            mainId={account.default_envelope_id}
+            value={startPocket(account.id)}
+            scroll
+            onChange={p => pickPocket(account.id, p)}
+          />
+        </div>
+      ))}
+      <p
+        id="log-hint"
+        // Left alone, the box shows the example itself; once tapped it is empty, and the example is here.
+        className={
+          focused || items.length || undoable ? 'mx-5 mt-2.5 text-[14px] text-muted' : 'sr-only'
+        }
+      >
         {undoable
           ? `Worked out from ${undoable.from}`
           : ready.length
             ? 'Enter logs every ready card · flick one up to log just it'
             : items.length
               ? 'Answer the card below, then press Enter'
-              : 'Type it like a text: kopi 25rb gopay, grab 18k'}
+              : 'Try: kopi 25rb gopay, grab 18k'}
       </p>
-      {stamps.length > 1 && (
-        <div className="mx-5 mt-2.5">
-          <PocketStamps
-            label="Log to pocket"
-            pockets={stamps}
-            mainId={homeAccount?.default_envelope_id ?? null}
-            value={selectedPocket.value}
-            onChange={p => (selectedPocket.value = p)}
-          />
-        </div>
-      )}
       <div className="mx-4 mt-3">
         {items.map((i, n) => (
           <LogChip

@@ -21,6 +21,7 @@ import { syncedIds } from '../../models/outbox';
 import { PixelSign, type Sign } from '../../ui/PixelSign';
 import { KeyChip } from '../../ui/KeyChip';
 import { BillPeople } from './BillPeople';
+import { PlaceLine } from './PlaceLine';
 import { deleteWithUndo } from './deleteWithUndo';
 import { lazySheet } from '../../ui/onDemand';
 import { Group } from '../../ui/List';
@@ -77,11 +78,14 @@ export function EntryList({
   entries,
   onOpen,
   empty = 'Nothing here yet.',
+  account,
   keepPaybacks,
 }: {
   entries: Entry[];
   onOpen: (e: Entry) => void;
   empty?: string;
+  /** The one account this list shows: its rows name only the pocket. */
+  account?: string | null;
   /** A person's own Activity: their Paid backs keep their rows (to open or delete them). */
   keepPaybacks?: boolean;
 }) {
@@ -122,6 +126,7 @@ export function EntryList({
                 <EntryRow
                   key={e.id}
                   entry={e}
+                  account={account}
                   open={openId === e.id}
                   onSwipe={o => setOpenId(o ? e.id : null)}
                   onOpen={() => onOpen(e)}
@@ -171,6 +176,7 @@ export function EntryList({
 
 function EntryRow({
   entry: e,
+  account,
   open,
   onSwipe,
   onOpen,
@@ -178,6 +184,7 @@ function EntryRow({
   onIcon,
 }: {
   entry: Entry;
+  account?: string | null;
   open: boolean;
   onSwipe: (open: boolean) => void;
   onOpen: () => void;
@@ -263,9 +270,12 @@ function EntryRow({
           >
             <span className="min-w-0 flex-1">
               <span className="line-clamp-2 break-words text-[17px] leading-snug">{r.title}</span>
-              {r.sub && (
-                <span className="line-clamp-2 text-[15px] leading-snug text-muted">{r.sub}</span>
-              )}
+              <span className="block text-[15px] leading-snug text-muted">
+                <span className="line-clamp-2">{r.about ?? r.sub}</span>
+                {r.place && (
+                  <PlaceLine place={r.place} hideAccount={r.place.accountId === account} />
+                )}
+              </span>
               {returned && (
                 <span className="mt-1 block">
                   <KeyChip state="RETURNED" />

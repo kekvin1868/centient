@@ -46,6 +46,7 @@ export function AllActivity({
       </Group>
       <EntryList
         entries={items}
+        account={account}
         onOpen={e => {
           onClose();
           onOpen(e);

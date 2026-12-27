@@ -7,11 +7,12 @@ import { animate, useMotionValue, useTransform } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useState } from 'react';
 import { formatMoney } from '../../lib/format';
-import { categoryEmoji, titleCase } from '../../lib/labels';
+import { categoryEmoji, placeOf, titleCase } from '../../lib/labels';
 import { reducedMotion, useDragGuard } from '../../lib/motion';
-import { catalog, everyday, nameOf } from '../../lib/state';
+import { catalog, everyday, nameOf, startPocket } from '../../lib/state';
 import { AmountField } from '../../ui/AmountField';
 import { Chip } from './Chip';
+import { PlaceLine } from './PlaceLine';
 import { chipView, type Form, type LogItem } from './form';
 import { onDemand } from '../../ui/onDemand';
 
@@ -48,7 +49,6 @@ export function LogChip({
       ? v.missing
       : [
           f.type === 'TRANSFER' ? 'Moved' : f.merchant ? category : '',
-          f.type !== 'TRANSFER' ? nameOf(cat.accounts, f.accountId) : '',
           f.split ? `split with ${f.split}` : '',
           f.fee ? `admin fee ${formatMoney(f.fee)}` : '',
           f.date !== today ? f.date : '',
@@ -88,6 +88,11 @@ export function LogChip({
         emoji={categoryEmoji(category, f.type)}
         title={title}
         sub={sub}
+        place={
+          v.state !== 'incomplete' &&
+          f.type !== 'TRANSFER' &&
+          f.accountId && <PlaceLine place={placeOf(cat, f.accountId, f.envelopeId)} />
+        }
         amount={f.amount ? formatMoney(f.amount, currency) : undefined}
         question={v.state === 'ask' ? v.question : undefined}
         onOpen={() => {
@@ -137,7 +142,7 @@ export function LogChip({
                 rounded
                 inline
                 tonal
-                onClick={() => set({}, { accountId: a.id })}
+                onClick={() => set({}, { accountId: a.id, envelopeId: startPocket(a.id) })}
               >
                 {a.name}
               </Button>

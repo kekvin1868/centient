@@ -1050,12 +1050,12 @@ test('Home: total balance on All accounts, budget cards under it (v2 round 2, B1
   await expect(card).toHaveCount(0);
 });
 
-test('pocket stamps under the log box stay on the last pocket logged to (v2 #2)', async () => {
+test('each account stays on the pocket it last logged to, on All accounts too', async () => {
   await tab('Money').tap();
   await pick('Main Account');
   await tab('Home').tap();
-  const stamps = page.getByRole('group', { name: 'Log to pocket' });
-  const rent = stamps.getByRole('button', { name: 'RENT' });
+  const pockets = page.getByRole('group', { name: 'Pocket in Main Account' });
+  const rent = pockets.getByRole('button', { name: /^Rent/ });
   await rent.tap();
   const before = (await balances()).envelopes.find(e => e.name === 'Rent')!.balance;
   const box = page.getByRole('textbox', { name: 'What did you spend or receive?' });
@@ -1068,9 +1068,38 @@ test('pocket stamps under the log box stay on the last pocket logged to (v2 #2)'
   await expect(rent).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
   await expect(rent).toHaveAttribute('aria-pressed', 'true');
-  // Another account clears it.
+  // Its row in the log says so, without repeating the account Home already shows.
+  const row = page.locator('.entry-row', { hasText: 'Bensin' });
+  await expect(row).toContainText('Rent');
+  await expect(row).not.toContainText('Main Account');
+  // All accounts: nothing to pick until a line says which account it goes to; then that account's pockets show, on
+  // the last one used, and the card and the row name both.
   await showAll();
-  await expect(stamps).toHaveCount(0);
+  await expect(row).toContainText('Main Account · Rent');
+  await expect(pockets).toHaveCount(0);
+  // A date makes the card's words longer; they must not push the pocket out of it.
+  await box.fill('kopi 100rb main account kemarin');
+  const where = page.getByRole('button', { name: 'Edit details' }).getByText('Main Account · Rent');
+  await expect
+    .poll(() =>
+      where.evaluate(el => {
+        // The card, clear of the tab bar. (Scrolling to the line itself would scroll it back into a card that cuts it.)
+        el.closest('button')!.scrollIntoView({ block: 'center' });
+        const { left, top, height } = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(left + 4, top + height / 2));
+      }),
+    )
+    .toBe(true);
+  await box.fill('parkir 5rb main account');
+  await expect(rent).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Edit details' })).toContainText(
+    'Main Account · Rent',
+  );
+  await box.press('Enter');
+  await expect
+    .poll(async () => (await balances()).envelopes.find(e => e.name === 'Rent')!.balance)
+    .toBe(before - 15_000);
+  await expect(pockets).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'Pick an account' })).toBeHidden();
   const chip = page.getByRole('button', { name: /^Showing .*\. Change account$/ });
   await chip.tap();
@@ -1080,7 +1109,40 @@ test('pocket stamps under the log box stay on the last pocket logged to (v2 #2)'
   await main.focus();
   await main.press('Enter');
   await expect(page.getByRole('button', { name: /^Showing Main Account/ })).toBeVisible();
-  await expect(rent).toHaveAttribute('aria-pressed', 'false');
+  await expect(rent).toHaveAttribute('aria-pressed', 'true'); // still, after a look at all accounts
+});
+
+test('a tap empties the log box, its cursor follows the typing, and the question comes back', async () => {
+  await tab('Home').tap();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const box = page.getByRole('textbox', { name: 'What did you spend or receive?' });
+  const inBox = page.locator('.log-ask');
+  const cursor = page.locator('.log-ask .block-cursor');
+  const example = page.getByText('Try: kopi 25rb gopay, grab 18k');
+  await box.focus();
+  await expect(inBox).toHaveText('');
+  await expect(cursor).toHaveCount(1);
+  await expect(example).toBeInViewport(); // the help is outside the box now
+  await box.pressSequentially('kopi');
+  await expect(inBox).toHaveText('kopi'); // the cursor's own copy, unseen, to stand after it
+  await box.press('ArrowLeft');
+  await expect(cursor).toHaveCount(0); // inside the words the phone's own caret shows
+  // Up to the box's edge it is whole or not there at all (then the phone's caret shows).
+  const line = 'makan siang bareng teman kantor';
+  for (let n = 12; n <= line.length; n++) {
+    await box.fill(line.slice(0, n));
+    const cut = await inBox.evaluateAll(all =>
+      all.map(
+        o => o.lastElementChild!.getBoundingClientRect().right - o.getBoundingClientRect().right,
+      ),
+    );
+    expect(Math.max(0, ...cut), line.slice(0, n)).toBeLessThan(1);
+  }
+  await expect(cursor).toHaveCount(0);
+  await box.fill('');
+  await box.blur();
+  await expect(inBox).toHaveText('What did you spend?');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
 test('a tab: paid back, edited, extra owed, kept until a day, returned (v2 #6)', async () => {

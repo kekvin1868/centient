@@ -15,6 +15,7 @@ export function Recent({ onOpen, onSeeAll }: { onOpen: (e: Entry) => void; onSee
     <>
       <EntryList
         entries={shown}
+        account={selectedAccount.value}
         keepPaybacks={catalog.value.accounts.some(
           a => a.id === selectedAccount.value && a.kind === 'IOU',
         )}
