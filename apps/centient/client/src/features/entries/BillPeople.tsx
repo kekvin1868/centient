@@ -55,10 +55,12 @@ export function BillPeople({
           <span aria-hidden="true" className="text-muted">
             └
           </span>
-          <span className="min-w-0 flex-1 truncate">
-            Me <span className="text-muted">· {me.where}</span>
+          <span className="min-w-0 flex-1">
+            <span className="line-clamp-2 break-words leading-tight">
+              Me <span className="text-muted">· {me.where}</span>
+            </span>
+            <HpBar value={me.amount} max={me.amount} />
           </span>
-          <HpBar value={me.amount} max={me.amount} />
           <KeyChip state="SPENT" extra={formatMoney(me.amount, currency)} />
         </div>
       )}
@@ -70,8 +72,11 @@ export function BillPeople({
             <span aria-hidden="true" className="text-muted">
               └
             </span>
-            <span className="min-w-0 flex-1 truncate">{name}</span>
-            <HpBar value={p.paid} max={p.share} />
+            {/* The bar sits under the name: beside it, a big amount left one letter of the name. */}
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 break-words leading-tight">{name}</span>
+              <HpBar value={p.paid} max={p.share} />
+            </span>
             {left > 0 ? (
               <KeyChip state="OWES" extra={formatMoney(left, currency)} />
             ) : (
