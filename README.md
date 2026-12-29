@@ -130,6 +130,7 @@ npm run build -w apps/centient   # production build into apps/centient/dist/
 - `npm run dev` runs everything in one process: Cloudflare's Vite plugin runs the Worker in workerd next to the React app, so `/api/*` and the UI share one origin.
 - Locally you are signed in as `DEV_EMAIL` from `.dev.vars`. That bypass only works on localhost, private LAN addresses and `DEV_HOSTS`; in production every request needs a valid Cloudflare Access JWT.
 - Fresh local data: delete `apps/centient/.wrangler/` and run `npm run dev` again.
+- After a UI change, `node scripts/readme-shots.mjs` retakes every screenshot here with made-up data (needs `cwebp`).
 
 Try auto-log without an iPhone, with `npm run dev` running:
 
