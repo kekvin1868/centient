@@ -1,6 +1,113 @@
 <h1 align="center"><img src="apps/centient/client/public/icons/og-image-1200x630.png" alt="Centient" width="480"></h1>
 
-Centient: a private balance tracker on Cloudflare Workers + D1, with a React web app you can install to your phone's Home Screen.
+Centient is a private money tracker you install on your phone's Home Screen. It shows what you have, what is left to spend, and what is coming up.
+
+**Connect your iPhone first.** That is what turns Centient from a notebook you have to fill in into a tracker that fills itself in: you pay with your bank or e-wallet app, and the payment is already waiting in Centient.
+
+## Connect your iPhone: the key to Centient
+
+<p align="center">
+  <img src="docs/screenshots/auto-log.webp" width="250" alt="Settings with myBCA and OVO each set to an account, and an iPhone connected just now">
+  <img src="docs/screenshots/inbox.webp" width="250" alt="The Inbox with a myBCA and an OVO payment waiting, each with Add, Edit and Dismiss">
+  <img src="docs/screenshots/top-up.webp" width="250" alt="A top-up from BCA to OVO shown as one card: a move, not spending">
+</p>
+
+```
+You pay  ──►  the app shows      ──►  your iPhone passes  ──►  it waits in your  ──►  you tap Add
+              its notification        it to Centient            Centient Inbox
+```
+
+Every number in Centient comes from your entries. A payment you forget to type makes your balance, your budgets and your Insights wrong. The connection closes that gap.
+
+### What it unlocks
+
+|                     | Without the connection                    | Connected                                                                                              |
+| ------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Logging**         | You remember and type every payment       | The amount, the shop and the account are filled in. You pick a category and tap **Add**                |
+| **Money coming in** | You type it                               | Money received in myBCA arrives too                                                                    |
+| **Top-ups**         | A transfer and a fee to type              | One card, "BCA → OVO". **Yes, a move** saves the transfer and its fee, and it never counts as spending |
+| **Double entries**  | You check for yourself                    | A payment that looks already logged is marked **Match?**, and **Same one** adds nothing                |
+| **Balances**        | Only as right as your memory              | Keep up with your bank and e-wallet                                                                    |
+| **Budgets**         | "Left to spend" misses what you forgot    | Counts each payment once you add it                                                                    |
+| **Insights**        | Gaps where you forgot                     | A full picture of where it went                                                                        |
+| **No signal**       | You can still type entries; they wait too | Caught payments wait on the iPhone and are sent with the next one                                      |
+
+You stay in charge: nothing is saved until you tap **Add**. Promos are skipped.
+
+### Set it up
+
+You need an iPhone with iOS 27, and the apps you pay with, with their notifications on. In Centient, open **Menu → Settings → Auto-log payments → Connect iPhone**.
+
+|                                           1. PAY                                            |                                          2. ADD                                           |                                            3. AUTO                                            |
+| :-----------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------: |
+| <img src="docs/screenshots/connect-1.webp" width="250" alt="Step 1: where do payments go?"> |  <img src="docs/screenshots/connect-2.webp" width="250" alt="Step 2: add the shortcut">   | <img src="docs/screenshots/connect-3.webp" width="250" alt="Step 3: run it on every payment"> |
+|                  Add the apps you pay with, and the account each one uses.                  | Tap **Add to Shortcuts**. It copies your setup code; paste it when Shortcuts asks for it. |     Make the automation that runs **Send to Centient** after every payment notification.      |
+
+Step 3 shows a picture of every screen. Don't skip picking **Body** at the end: without it, Centient gets no words and no payment arrives.
+
+**Check that it works:** make a small payment, then look at Settings. _Last contact_ says when your iPhone last sent anything; _Last payment_ is the last payment caught.
+
+| You see                                | What to do                                                                                                                               |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| "Not ready yet"                        | The person who runs this Centient has not finished [their part](#turn-on-connect-iphone)                                                 |
+| Last contact: Never                    | Redo step 3, and check that **Body** is picked                                                                                           |
+| Last contact moves, but no new payment | Look under **Skipped** in Settings and tap **Add**. Every 3 hours it empties into **History**, kept 7 days: swipe one left to restore it |
+| "Couldn't reach Centient"              | Tap **Connect again → Same iPhone** and paste the new code. Opening it always stops the old code                                         |
+
+### What it can't do yet
+
+- It knows the exact sentences of **myBCA** and **OVO** only. Any other app is read by the words it uses, tried so far with made-up notifications, so check the card before you tap **Add**.
+- It works on **iPhone** only. On Android, or with no connection, log by typing, from a photo, or from a spreadsheet (below).
+
+### What your iPhone can see and send
+
+Your iPhone sends only the notification's words, only from the apps you pick, only to your own Centient. Its key can drop payments in your Inbox and nothing else: it can't read or change your data. **Disconnect** in Settings stops it at once.
+
+## Everything else in the app
+
+### Home: what you can still spend
+
+<p align="center">
+  <img src="docs/screenshots/home.webp" width="250" alt="Home: your money, what is left on the credit card, and budgets">
+  <img src="docs/screenshots/quick-add.webp" width="250" alt="Typing kopi 25rb, parkir 5rb makes two entries ready to log">
+</p>
+
+Your money, budgets left, bills coming up and recent entries, with the log box in the middle. For what no notification tells you about, such as cash:
+
+- **Type it:** `kopi 25rb, parkir 5rb` makes two entries. It reads everyday shorthand, Hokkien money words, transfers, dates and foreign currencies. Tap `?` for the full guide.
+- **Take a photo** of a receipt or payment screen. It is read on your phone and waits in the Inbox.
+- **Import a spreadsheet (CSV)** from the Menu. Rows wait in the Inbox, and a whole import can be undone.
+- **Split a bill** with named people, and see who still owes you.
+
+### Money, Bills and Projects
+
+<p align="center">
+  <img src="docs/screenshots/money.webp" width="250" alt="Money: the total and accounts as cards">
+  <img src="docs/screenshots/bills.webp" width="250" alt="Bills: what is left to pay this month and a calendar">
+  <img src="docs/screenshots/projects.webp" width="250" alt="Projects: money in projects and the next payout">
+</p>
+
+- **Money:** bank, e-wallet, cash, exchange, credit card and pay later accounts. Split an account into pockets, save toward goals, and set budgets per month or for a few days. Cards show their limit, their bill and installments.
+- **Bills:** subscriptions and other repeating bills on a calendar, paid in one tap with Undo. A payment that matches a bill marks it paid, so adding one from your Inbox can tick it off too.
+- **Projects:** money you put in someone's project that pays you a share each round, with payouts, withdrawals and past rounds. Kept out of your Home total.
+
+### Menu
+
+<p align="center">
+  <img src="docs/screenshots/menu.webp" width="250" alt="Menu: Insights, Inbox, Import a spreadsheet, Accounts and pockets, Security and Data, Settings">
+  <img src="docs/screenshots/insights.webp" width="250" alt="Insights: spending, income, savings rate and where it went">
+</p>
+
+- **Insights:** spending, income and savings rate per month or year, trends, top merchants, and a PDF or CSV to take out.
+- **Inbox:** every payment waiting for your OK, whether from your iPhone, a photo or a spreadsheet.
+- **Security & Data:** lock the app with Face ID, download everything (CSV or backup), start over, or delete it all. A backup can't be loaded back in yet.
+- **Settings:** categories, hidden items, the day your month starts, bill reminders, and **Auto-log payments**.
+
+**With no signal**, an installed Centient still opens, and entries you add, change or delete wait on the phone until you are back online. Everything else needs a connection.
+
+The words the app uses (entry, pocket, cycle, tab…) are explained in [GLOSSARY.md](GLOSSARY.md).
+
+---
 
 ## For developers
 
