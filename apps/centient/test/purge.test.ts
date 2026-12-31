@@ -170,8 +170,6 @@ describe('delete account', () => {
     // The fixture really touches every table a person's data can be in: none is left as it was.
     const untouched = Object.keys(full).filter(t => full[t] === kept[t] && full[t] === shared[t]);
     expect(untouched.filter(t => !['currencies', 'prices', 'd1_migrations'].includes(t))).toEqual([
-      'envelope_categories',
-      'statement_imports',
       'budget_alerts',
     ]);
     expect(files.size).toBe(filesKept + 1);
