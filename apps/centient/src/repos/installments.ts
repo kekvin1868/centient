@@ -334,6 +334,22 @@ export function installmentsRepo(db: D1Database) {
       ];
     },
 
+    /** The live plans on which the person of this tab still has a share to pay. */
+    async owedBy(ws: string, tabId: string) {
+      const rows = await all<{ name: string }>(
+        db,
+        `SELECT p.name FROM installment_plans p JOIN installment_parties x ON x.plan_id = p.id
+        WHERE p.workspace_id = ? AND p.deleted_at IS NULL AND ${LIVE_PURCHASE} AND x.iou_account_id = ?
+          AND p.installments > (
+            SELECT COUNT(*) FROM installment_payments y LEFT JOIN entry_groups g ON g.id = y.entry_id
+            WHERE y.plan_id = p.id AND y.party_seq = x.seq AND (y.entry_id IS NULL OR g.deleted_at IS NULL))
+        ORDER BY p.created_at`,
+        ws,
+        tabId,
+      );
+      return rows.map(r => r.name);
+    },
+
     /** The statement that deletes a plan (soft), for a caller that batches it. */
     planDelete(ws: string, id: string) {
       return db

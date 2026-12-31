@@ -1,11 +1,97 @@
-// Deleting: what migration 0036 cleans up after accounts deleted before it.
+// Deleting an account: when it is refused, and what migration 0036 cleans up after accounts deleted before it.
 import { describe, expect, it } from 'vitest';
 import { migrationsSql, testD1 } from './d1shim';
 import { world } from './world';
 
 const NOW = Date.parse('2026-11-13T03:00:00Z');
 
-describe('what a deleted account left behind', () => {
+describe('what else a deleted account touches', () => {
+  async function workspace() {
+    const w = world({ now: () => NOW });
+    const { workspaceId: ws } = await w.repos.workspaces.ensure('touches@test');
+    const svc = () => w.svc(ws);
+    const bank = async (name: string, o: object = {}) =>
+      (await svc().accounts.create({ name, kind: 'BANK', openingBalance: 5_000_000, ...o })).id;
+    const named = async (name: string) =>
+      (await w.repos.accounts.list(ws)).find(a => a.name === name)!.id;
+    const food = (await w.repos.categories.list(ws)).find(c => c.name === 'Food & Drink')!.id;
+    const balance = async (id: string) =>
+      (await svc().ledger.balances()).accounts.find(a => a.id === id)!.balance;
+    return { w, ws, svc, bank, named, food, balance };
+  }
+
+  it('is refused while a project uses it, and says what to do', async () => {
+    const t = await workspace();
+    const [bca, mandiri] = [await t.bank('BCA'), await t.bank('Mandiri')];
+    const make = (name: string, o: object = {}) =>
+      t.svc().projects.create({
+        name,
+        amount: 1_000_000,
+        fromAccountId: bca,
+        ratePct: 5,
+        roundDays: 14,
+        mode: 'RECURRING',
+        paysIntoId: mandiri,
+        startedOn: '2026-10-30',
+        ...o,
+      });
+    const lele = await make('Lele');
+    await expect(t.svc().accounts.remove(lele)).rejects.toThrow('Delete a project on the Projects');
+    await expect(t.svc().accounts.remove(bca)).rejects.toThrow(
+      'Lele uses BCA. Hide BCA instead, or delete the project first.',
+    );
+    const kopi = await make('Kopi', { fromAccountId: null });
+    await expect(t.svc().accounts.remove(mandiri)).rejects.toThrow(
+      'Lele and Kopi use Mandiri. Hide Mandiri instead, or delete the projects first.',
+    );
+    // One payout that landed somewhere else counts, and so does a closed project: Take back opens it again.
+    const jago = await t.bank('Jago');
+    await t.svc().projects.paid(kopi, {
+      paidOn: '2026-11-13',
+      share: 50_000,
+      paysIntoId: jago,
+      allBack: true,
+    });
+    await expect(t.svc().accounts.remove(jago)).rejects.toThrow('Kopi uses Jago.');
+    await t.svc().accounts.update(jago, { archived: true });
+    await expect(t.svc().accounts.remove(jago)).rejects.toThrow(
+      'Kopi uses Jago. Delete the project first.',
+    );
+    await t.svc().projects.remove(kopi, { toAccountId: null });
+    await t.svc().accounts.remove(jago);
+    // Nothing was touched by the refusals.
+    expect(await t.balance(lele)).toBe(1_000_000);
+    expect(await t.balance(bca)).toBe(4_000_000);
+  });
+
+  it("is refused for a friend's tab with installments to pay, until the last one is paid", async () => {
+    const t = await workspace();
+    const card = await t.bank('Card', {
+      kind: 'CREDIT_CARD',
+      creditLimit: 20_000_000,
+      statementDay: 20,
+      dueDay: 5,
+      openingBalance: -1_500_000,
+    });
+    const plan = await t.svc().installments.create({
+      accountId: card,
+      name: 'Phone',
+      amountPerInstallment: 500_000,
+      installments: 3,
+      paidCount: 1,
+      myShare: 250_000,
+      others: [{ name: 'Budi', share: 250_000 }],
+      alreadyInBalance: true,
+    });
+    const budi = await t.named('Budi');
+    await t.svc().installments.markPaid(plan.id, 2, 1, {});
+    await expect(t.svc().accounts.remove(budi)).rejects.toThrow(
+      'Budi still has installments to pay on Phone. Hide Budi instead, or delete the plan first.',
+    );
+    await t.svc().installments.markPaid(plan.id, 3, 1, {});
+    await t.svc().accounts.remove(budi);
+  });
+
   it('migration 0036 cleans up after accounts deleted before', async () => {
     const [before, after] = migrationsSql().split(
       '-- Deleting an account now takes everything that hangs on it',

@@ -15,6 +15,7 @@ import type { Account } from '../../repos/accounts';
 
 export type AccountsService = ReturnType<typeof createAccountsService>;
 
+const AND = new Intl.ListFormat('en-GB');
 const cardSetupError = () =>
   new DomainError('CARD_SETUP', 'A card or pay later needs its limit, closing day and pay-by day');
 
@@ -202,7 +203,32 @@ export function createAccountsService({ ws, now, repos, catalog }: ServiceDeps) 
       catalog.invalidate();
     },
 
+    /**
+     * Deletes an account with everything that hangs on it (repos/accounts `remove`). Refused while a project or a
+     * friend's installments still need it: their rounds and shares live on, and would count money that is gone.
+     */
     async remove(id: string): Promise<void> {
+      const a = (await catalog.load()).account(id).row;
+      if (a.kind === 'PROJECT')
+        throw new DomainError('PROJECT_ACCOUNT', 'Delete a project on the Projects tab');
+      const [projects, plans] = await Promise.all([
+        repos.projects.using(ws, id),
+        repos.installments.owedBy(ws, id),
+      ]);
+      const refuse = (why: string, what: string) => {
+        const first = a.archived_at ? 'Delete' : `Hide ${a.name} instead, or delete`;
+        throw new DomainError('ACCOUNT_IN_USE', `${why} ${first} ${what} first.`);
+      };
+      if (projects.length)
+        refuse(
+          `${AND.format(projects)} ${projects.length > 1 ? 'use' : 'uses'} ${a.name}.`,
+          projects.length > 1 ? 'the projects' : 'the project',
+        );
+      if (plans.length)
+        refuse(
+          `${a.name} still has installments to pay on ${AND.format(plans)}.`,
+          plans.length > 1 ? 'the plans' : 'the plan',
+        );
       if (!(await repos.accounts.remove(ws, id, stamp())))
         throw new DomainError('NOT_FOUND', 'Account not found');
       catalog.invalidate();
