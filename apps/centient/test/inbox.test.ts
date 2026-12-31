@@ -509,13 +509,11 @@ describe('money in from a project', () => {
   it('a payout that has its card is found again from another source, never from the same one', async () => {
     const t = await running();
     await t.svc().inbox.saveApp('MYBCA', t.bca);
-    const notify = async () => {
-      const text = 'You received IDR 2,100,000.00 from BUDI at Account Transfer category.';
-      await t.svc().inbox.banner({ app: 'MYBCA', text });
-      return (await t.cards())[0];
-    };
+    const text = 'You received IDR 2,100,000.00 from BUDI at Account Transfer category.';
+    await t.svc().inbox.banner({ app: 'MYBCA', text });
+    const [note] = await t.cards();
     const last = await t.make('Tuna', 2_000_000, { mode: 'FIXED' });
-    await t.svc().inbox.paid((await notify()).id, [t.pay(last, 100_000)]);
+    await t.svc().inbox.paid(note.id, [t.pay(last, 100_000)]);
     for (const id of t.ids) await t.svc().projects.remove(id, { toAccountId: null });
     const paid = await t.balance();
 
