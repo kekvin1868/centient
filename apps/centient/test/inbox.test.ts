@@ -500,10 +500,36 @@ describe('money in from a project', () => {
     await t.svc().inbox.link(card.id);
     expect(await t.cards()).toEqual([]);
     expect(await t.balance()).toBe(5_600_000);
-    // That money is spoken for: the same amount again is new money.
+    // That money is spoken for: the same amount again from the same source is new money.
     const [again] = await t.arrive(t.row('2026-11-12', 600_000, 'Budi'));
     expect(again.payouts).toBeNull();
     await expect(t.svc().inbox.link(again.id)).rejects.toThrow('Nothing to link');
+  });
+
+  it('a payout that has its card is found again from another source, never from the same one', async () => {
+    const t = await running();
+    await t.svc().inbox.saveApp('MYBCA', t.bca);
+    const notify = async () => {
+      const text = 'You received IDR 2,100,000.00 from BUDI at Account Transfer category.';
+      await t.svc().inbox.banner({ app: 'MYBCA', text });
+      return (await t.cards())[0];
+    };
+    const last = await t.make('Tuna', 2_000_000, { mode: 'FIXED' });
+    await t.svc().inbox.paid((await notify()).id, [t.pay(last, 100_000)]);
+    for (const id of t.ids) await t.svc().projects.remove(id, { toAccountId: null });
+    const paid = await t.balance();
+
+    // Nothing runs any more, so only the match keeps the bank's spreadsheet from adding that money twice.
+    const [row] = await t.arrive(t.row('2026-11-13', 2_100_000, 'TRSF BUDI'));
+    expect(row).toMatchObject({
+      payable: false,
+      payouts: { date: '2026-11-12', projects: ['Tuna'] },
+    });
+    expect(await t.svc().inbox.addAll()).toBe(0);
+    await t.svc().inbox.link(row.id);
+    expect(await t.balance()).toBe(paid);
+    // The spreadsheet has it now: the same amount in it once more is other money.
+    expect((await t.arrive(t.row('2026-11-13', 2_100_000, 'TRSF ANI')))[0].payouts).toBeNull();
   });
 
   it('a share with money back is compared whole, and equal payouts go to one card each', async () => {
