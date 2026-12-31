@@ -1,9 +1,174 @@
-// Deleting an account: when it is refused, and what migration 0036 cleans up after accounts deleted before it.
+// A delete is complete: nothing live is left pointing at what was deleted. A deleted account, pocket or category keeps
+// its row (flagged), so the database's foreign keys never object to a forgotten link; this test does. It reads the
+// links from the schema itself, so a new column that points at one of them fails here until its delete handles it.
 import { describe, expect, it } from 'vitest';
 import { migrationsSql, testD1 } from './d1shim';
+import { filled, NOW } from './filled';
 import { world } from './world';
 
-const NOW = Date.parse('2026-11-13T03:00:00Z');
+type Link = { child: string; col: string; parent: string };
+const name = (l: Link) => `${l.child}.${l.col}`;
+
+/** Links that may keep pointing at a deleted row, each with why nothing shows it. */
+const MAY_POINT: Record<string, string> = {
+  'entries.transaction_id': 'a line is part of its transaction',
+  'allocations.transaction_id': 'a line is part of its transaction',
+  'projects.account_id': 'a project is its account: deleted as one',
+  'account_name_history.account_id': 'old names, read only next to a live account',
+  'card_statements.account_id': "what a card's statement said, read only with a live card",
+  'transactions.group_id': 'deleted together with their entry (repos/entries removeStatements)',
+  'inbox_items.entry_id': 'only on a card already handled',
+  'inbox_items.suggested_entry_id': 'the suggestion is looked up live: gone reads as none',
+  'bill_payments.entry_id': 'read through a join that skips deleted entries',
+  'installment_payments.entry_id': 'a share whose entry is deleted reads as unpaid',
+  'installment_plans.purchase_entry_id':
+    'a plan whose purchase is deleted is gone with it (LIVE_PURCHASE)',
+  'plan_interest.entry_id': 'read through a join that skips deleted entries',
+  'card_interest.entry_id': 'read through a join that skips deleted entries',
+  'installment_parties.plan_id': 'read only with a live plan',
+  'installment_payments.plan_id': 'read only with a live plan',
+  'plan_interest.plan_id': 'read only with a live plan',
+  'card_interest.plan_id': 'the interest was charged, whatever became of the plan',
+  'budget_limits.budget_id': 'read only with a live budget',
+  'budget_alerts.budget_id': 'no code yet',
+};
+
+/** Which rows count as live, where that is more than an empty `deleted_at`. */
+const LIVE: Record<string, string> = {
+  entries: 'c.transaction_id IN (SELECT id FROM transactions WHERE deleted_at IS NULL)',
+  allocations: 'c.transaction_id IN (SELECT id FROM transactions WHERE deleted_at IS NULL)',
+  installment_parties: 'c.plan_id IN (SELECT id FROM installment_plans WHERE deleted_at IS NULL)',
+  projects: 'c.account_id IN (SELECT id FROM accounts WHERE deleted_at IS NULL)',
+  inbox_items: "c.status = 'REVIEW'",
+  recurring: 'c.archived_at IS NULL',
+};
+
+async function schema(db: D1Database) {
+  const rows = async <T>(sql: string) => (await db.prepare(sql).all<T>()).results;
+  const flagged = (
+    await rows<{ name: string }>(
+      `SELECT m.name FROM sqlite_master m, pragma_table_info(m.name) c
+       WHERE m.type = 'table' AND c.name = 'deleted_at' AND m.name <> 'workspaces'`,
+    )
+  ).map(t => t.name);
+  const links = (
+    await rows<Link>(
+      `SELECT m.name AS child, f."from" AS col, f."table" AS parent
+       FROM sqlite_master m, pragma_foreign_key_list(m.name) f WHERE m.type = 'table'`,
+    )
+  ).filter(l => flagged.includes(l.parent));
+  const live = (l: Link) =>
+    LIVE[l.child] ?? (flagged.includes(l.child) ? 'c.deleted_at IS NULL' : '1');
+  const count = async (l: Link, where: string) =>
+    (
+      await rows<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM ${l.child} c JOIN ${l.parent} p ON p.id = c.${l.col}
+       WHERE ${live(l)} AND ${where}`,
+      )
+    )[0].n;
+  return {
+    links,
+    /** Links with a live row that points at this account, pocket or category, or at a pocket of this account. */
+    async pointing(id: string) {
+      const out: string[] = [];
+      for (const l of links)
+        if (
+          await count(
+            l,
+            `(p.id = '${id}'${l.parent === 'envelopes' ? ` OR p.account_id = '${id}'` : ''})`,
+          )
+        )
+          out.push(name(l));
+      return out;
+    },
+    /** Links with a live row that points at something deleted. A deleted project's entries stay as history. */
+    async loose() {
+      const out: string[] = [];
+      for (const l of links) {
+        const history =
+          l.parent === 'accounts' ? ' AND p.id NOT IN (SELECT account_id FROM projects)' : '';
+        if (!MAY_POINT[name(l)] && (await count(l, `p.deleted_at IS NOT NULL${history}`)))
+          out.push(name(l));
+      }
+      return out;
+    },
+  };
+}
+
+describe('a delete is complete', () => {
+  it('leaves nothing live pointing at a deleted account, pocket or category', async () => {
+    // The proof of payment's file: kept nowhere, no test here reads it.
+    const store = { put: async () => {}, get: async () => null, delete: async () => {} };
+    const w = world({ now: () => NOW, store });
+    const me = await filled(w, 'deletes@test');
+    const db = await schema(w.db);
+    const { svc } = me;
+    const seen = new Set<string>();
+    const removes = async (id: string, run: () => Promise<unknown>) => {
+      for (const l of await db.pointing(id)) seen.add(l);
+      await run();
+      expect(await db.loose()).toEqual([]);
+    };
+    const refuses = async (id: string) => {
+      for (const l of await db.pointing(id)) seen.add(l);
+      await expect(svc().accounts.remove(id)).rejects.toMatchObject({ code: 'ACCOUNT_IN_USE' });
+    };
+
+    // What the shared fixture doesn't have: a bill out of a pocket, a card with a category, a project paid for by BCA.
+    const fun = await me.cat('Fun');
+    await svc().recurring.create({
+      name: 'Gym',
+      accountId: me.bca,
+      envelopeId: me.pocket,
+      categoryId: fun,
+      amount: 200_000,
+      everyMonths: 1,
+      nextDue: '2026-11-25',
+    });
+    await svc().budgets.set({ categoryId: fun, limit: 300_000 });
+    const [waiting] = (await svc().inbox.list()).items;
+    await svc().inbox.update(waiting.id, { categoryId: fun });
+    const funded = await svc().projects.create({
+      name: 'Project 2',
+      amount: 500_000,
+      fromAccountId: me.bca,
+      ratePct: 5,
+      roundDays: 14,
+      mode: 'RECURRING',
+      paysIntoId: me.bca,
+      startedOn: '2026-11-10',
+    });
+
+    const other = await me.cat('Shopping');
+    await removes(fun, () => svc().categories.remove(fun, other));
+    // The filled pocket goes with BCA below; an empty one can go by itself.
+    const spare = await svc().pockets.create({
+      accountId: me.bca,
+      name: 'Spare',
+      kind: 'SPENDING',
+    });
+    await svc().budgets.set({ envelopeId: spare.id, limit: 100_000 });
+    await svc().pockets.update(spare.id, { archived: true });
+    await removes(spare.id, () => svc().pockets.remove(spare.id));
+
+    await refuses(me.bca);
+    await svc().projects.remove(me.project, { toAccountId: null });
+    await refuses(me.bca);
+    await svc().projects.remove(funded, { toAccountId: me.bca });
+    await removes(me.bca, () => svc().accounts.remove(me.bca));
+
+    const budi = (await w.repos.accounts.list(me.ws)).find(a => a.name === 'Budi')!.id;
+    await refuses(budi);
+    await removes(me.card, () => svc().accounts.remove(me.card));
+    await removes(budi, () => svc().accounts.remove(budi));
+
+    // Every link was there to be cut. A new one shows up here: make it in the test, or say above why it may stay.
+    const never = db.links.map(name).filter(l => !seen.has(l) && !MAY_POINT[l]);
+    expect(never).toEqual([]);
+    // And no reason outlives its link.
+    expect(Object.keys(MAY_POINT).filter(k => !db.links.some(l => name(l) === k))).toEqual([]);
+  });
+});
 
 describe('what else a deleted account touches', () => {
   async function workspace() {
@@ -90,6 +255,79 @@ describe('what else a deleted account touches', () => {
     );
     await t.svc().installments.markPaid(plan.id, 3, 1, {});
     await t.svc().accounts.remove(budi);
+  });
+
+  it('takes its budgets, and leaves the other half of a top-up as a payment of its own', async () => {
+    const t = await workspace();
+    const [bca, ovo] = [await t.bank('BCA'), await t.bank('OVO', { kind: 'EWALLET' })];
+    const pocket = await t
+      .svc()
+      .pockets.create({ accountId: bca, name: 'Jajan', kind: 'SPENDING' });
+    await t.svc().budgets.set({ envelopeId: pocket.id, limit: 1_000_000 });
+    await t.svc().budgets.set({ categoryId: t.food, limit: 1_000_000 });
+    await t.svc().inbox.saveApp('myBCA', bca);
+    await t.svc().inbox.saveApp('OVO', ovo);
+    await t.svc().inbox.banner({ text: 'You spent IDR 10,000.00 at Account Transfer.' });
+    await t
+      .svc()
+      .inbox.banner({ text: 'Top up sebesar Rp10.000 melalui Bank BCA, telah berhasil' });
+    expect((await t.svc().inbox.list()).items.map(i => i.pairId !== null)).toEqual([true, true]);
+    await t.svc().accounts.remove(bca);
+    expect((await t.svc().budgets.status()).budgets.map(b => b.envelopeId)).toEqual([null]);
+    const { items, addable } = await t.svc().inbox.list();
+    expect(items).toMatchObject([{ app: 'OVO', pairId: null }]);
+    expect(addable).toBe(1);
+  });
+
+  /** Andi pays back two bills at once: one paid from BCA, one from Mandiri. */
+  async function paidBack() {
+    const t = await workspace();
+    const [bca, mandiri] = [await t.bank('BCA'), await t.bank('Mandiri')];
+    const bill = (accountId: string) => ({
+      type: 'EXPENSE' as const,
+      accountId,
+      categoryId: t.food,
+      amount: 90_000,
+      date: '2026-11-11',
+      split: { people: 2, parties: [{ name: 'Andi', share: 45_000 }] },
+    });
+    const [one] = await t.svc().ledger.record([bill(bca)]);
+    const [two] = await t.svc().ledger.record([bill(mandiri)]);
+    const andi = await t.named('Andi');
+    const bills = [one, two].map(entryId => ({ entryId, amount: 45_000 }));
+    const [payback] = await t.svc().ledger.record([
+      {
+        type: 'TRANSFER',
+        fromAccountId: andi,
+        toAccountId: mandiri,
+        amount: 90_000,
+        date: '2026-11-12',
+        bills,
+      },
+    ]);
+    const saved = async () => (await t.w.repos.entries.get(t.ws, payback))!;
+    return { ...t, bca, mandiri, andi, bills, payback, saved };
+  }
+
+  it("cuts a Paid back's link to a bill that went, and the Paid back can still be edited", async () => {
+    const t = await paidBack();
+    await t.svc().accounts.remove(t.bca);
+    const { command, version } = await t.saved();
+    expect(command).toMatchObject({ amount: 90_000, bills: [t.bills[1]] });
+    expect(version).toBe(2);
+    // The money did arrive: Andi has paid for a bill that is gone, so you owe it.
+    expect(await t.balance(t.andi)).toBe(-45_000);
+    await t.svc().ledger.edit(t.payback, { ...(command as object), note: 'cash' } as never);
+    // The last link takes the whole list with it (an empty one is refused).
+    const alone = await paidBack();
+    await alone.svc().accounts.remove(alone.bca);
+    await alone.w.db
+      .prepare("UPDATE entry_groups SET deleted_at = 'x' WHERE id = ?")
+      .bind(alone.bills[1].entryId)
+      .run();
+    await alone.w.repos.entries.unlinkBills(alone.ws).run();
+    expect(await alone.saved()).toMatchObject({ version: 3 });
+    expect((await alone.saved()).command).not.toHaveProperty('bills');
   });
 
   it('migration 0036 cleans up after accounts deleted before', async () => {
