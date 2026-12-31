@@ -1,6 +1,6 @@
 // The Inbox (a sheet): payments your phone, an import or a photo brought in, waiting for your OK. Review them one by one,
-// or add every one with nothing to check (no match, not from a project) at once. Those that arrived since it was last opened are marked New. The
-// latest imports are listed with Undo.
+// or add every one with nothing to check (no match, not from a project) at once. Those that arrived since it was last
+// opened are marked New. The latest imports are listed with Undo.
 import autoAnimate from '@formkit/auto-animate';
 import { useQuery } from '@tanstack/react-query';
 import { Block, Button } from 'konsta/react';
