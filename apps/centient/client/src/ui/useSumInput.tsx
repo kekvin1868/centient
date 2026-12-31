@@ -1,11 +1,21 @@
 // Amount inputs that take sums ("25.000 x 4"). The phone's number pad has no operators, so while the field is
 // focused on a touch screen a row of them shows under it; they type at the caret and never take focus, so the keyboard stays up.
-// A sum keeps its text as typed with "= Rp 100.000" under it, and becomes the grouped result on blur.
+// A sum keeps its text as typed with "= Rp 100.000" under it, and becomes the grouped result on blur. A long one shrinks
+// until all of it shows: the field takes its size times `--fit`, which is set on the box around it (its "Rp" shrinks too).
 import { DECIMALS } from '@centient/money';
-import { useEffect, useRef, useState, type ChangeEvent, type RefObject } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type RefObject,
+} from 'react';
 import { amountInput, showAmount } from '../lib/amount';
 import { formatMoney } from '../lib/format';
 
+/** An iPhone zooms in on a field whose text is smaller than this (px). */
+const SMALLEST = 16;
 const KEYS = ['+', '−', '×', '÷', '(', ')', '⌫'];
 // Touch screens only: a keyboard has the operators already.
 const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -28,6 +38,18 @@ export function useSumInput(
     if (amountInput(text, currency).minor !== value) setText(showAmount(value, currency));
   }, [value, currency]);
   useEffect(() => () => clearTimeout(leaving.current), []);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const box = el?.parentElement;
+    if (!box) return;
+    // With Reduce Motion on, styles.css gives every change 1 ms: measured right away, it would still be the last size.
+    box.style.transitionProperty = el.style.transitionProperty = 'none';
+    box.style.removeProperty('--fit');
+    if (el.scrollWidth <= el.clientWidth) return;
+    const least = SMALLEST / parseFloat(getComputedStyle(el).fontSize);
+    const fit = Math.max(least, (0.98 * el.clientWidth) / el.scrollWidth);
+    box.style.setProperty('--fit', String(Math.min(1, fit)));
+  }, [text, currency]);
   // Refused before it lands, so nothing flickers and the caret stays. Our own keys don't raise beforeinput.
   useEffect(() => {
     const el = ref.current;

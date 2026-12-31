@@ -4,6 +4,7 @@
 // API and resets at the end. The server's clock is real, so dates are relative to today.
 import { expect, test, type Page } from '@playwright/test';
 import { sent } from './sent';
+import { showsWholeSums } from './whole';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -196,6 +197,14 @@ test('the math keys leave the amount open for the next number', async () => {
   await page.keyboard.type('5000');
   await expect(share).toHaveValue(`${typed}+5000`);
   await paid.getByRole('button', { name: 'Close' }).tap();
+});
+
+test('a long sum shows whole in the PAID dialog', async () => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Projects', exact: true }).tap();
+  await page.getByRole('button', { name: /^Kopi/ }).tap();
+  await page.getByRole('button', { name: /^PAID/ }).tap();
+  await showsWholeSums(sheet(/^Paid/).getByRole('textbox', { name: 'Share received' }));
 });
 
 test('the Inbox shows no old card while it checks for changes; without an answer it does', async () => {
