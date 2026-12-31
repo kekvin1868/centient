@@ -292,6 +292,34 @@ test('an account a project uses is not deleted but hidden, and PAID then goes so
   await page.request.patch(`/api/accounts/${main}`, { data: { archived: false } });
 });
 
+test('dollars typed by hand ask it too, before an amount is in', async () => {
+  const { id } = await post('/accounts', { name: 'Dollars', kind: 'BANK', currency: 'USD' });
+  await post('/projects', {
+    name: 'Tuna',
+    amount: 50_000,
+    ratePct: 4,
+    fromAccountId: null,
+    roundDays: 14,
+    mode: 'RECURRING',
+    paysIntoId: id,
+    startedOn: daysAgo(10),
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add without typing' }).tap();
+  const form = sheet('New entry');
+  await form.getByRole('radio', { name: 'Received' }).tap();
+  await form.getByRole('combobox', { name: 'Into' }).selectOption(id);
+  await form.getByRole('radio', { name: 'From a project' }).tap();
+  await form.getByRole('checkbox', { name: /Tuna/ }).tap();
+  await form.getByRole('button', { name: 'Next' }).tap();
+  const paid = sheet(/Tuna/);
+  await expect(paid.getByRole('combobox', { name: 'Into' })).toHaveValue(id);
+  await paid.getByRole('button', { name: 'PAID', exact: true }).tap();
+  await expect(paid).toBeHidden();
+  await sent(page);
+  expect((await project('Tuna')).earned).toBe(2_000);
+});
+
 test('nothing runs: no question, on the card or in the form', async () => {
   const { items } = (await get('/projects')) as { items: { id: string }[] };
   for (const { id } of items)
