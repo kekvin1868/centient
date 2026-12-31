@@ -14,7 +14,7 @@ import { Key } from '../../ui/Key';
 import { Tag } from '../../ui/Tag';
 import { Callout, CardShell, PickRow } from './CardShell';
 
-const and = new Intl.ListFormat('en');
+const and = new Intl.ListFormat('en-GB');
 /** "on 12 Nov", "today". */
 const onDay = (day: string, today: string) => {
   const label = dayLabel(day, today);
