@@ -75,7 +75,7 @@ export function EditAccountSheet({
             : `Delete ${a.name} and its ${page.nextCursor ? `${n}+` : n} entr${n === 1 ? 'y' : 'ies'}? Balances and Pockets update to match.`,
       });
     });
-  const hide = () => patch({ archived: true }, 'Hidden. Find it under Hidden to show it again.');
+  const hide = () => patch({ archived: true }, 'Hidden. Show it again in Settings.');
   const remove = async () => {
     if (deleting.current) return;
     deleting.current = true;

@@ -192,7 +192,7 @@ test('an account a project uses is not deleted but hidden, and PAID then goes so
   await expect(refused).toBeVisible();
   expect(await balance()).toBe(1_300_000);
   await refused.getByRole('button', { name: 'Hide Main Account' }).tap();
-  await expect(page.getByText('Hidden. Find it under Hidden')).toBeVisible();
+  await expect(page.getByText('Hidden. Show it again in Settings.')).toBeVisible();
 
   await page.goto('/');
   await page.getByRole('button', { name: 'Projects', exact: true }).tap();
