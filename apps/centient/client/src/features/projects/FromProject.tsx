@@ -190,7 +190,12 @@ function ShareRow({
   const cash = (n: number) => short(n, p.currency);
   const when = payoutTag(p.current!, on);
   const share = out.share ?? 0;
-  const { input, below } = useSumInput(out.share, p.currency, v => onChange({ share: v }), true);
+  const { input, below, least } = useSumInput(
+    out.share,
+    p.currency,
+    v => onChange({ share: v }),
+    true,
+  );
   return (
     <li className={`${look} panel flex flex-col gap-2 rounded-md bg-raised px-3 pb-2 pt-3`}>
       <b className="flex items-start gap-2 text-[17px] font-bold leading-tight">
@@ -200,15 +205,19 @@ function ShareRow({
         />
         <span className="min-w-0 break-words">{p.name}</span>
       </b>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Tag tone={when.tone}>{when.text}</Tag>
-        <label className="flex h-12 min-w-0 max-w-[150px] flex-1 items-center gap-1 rounded-sm border-2 border-ink bg-ios-light-surface px-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary dark:bg-ios-dark-surface">
+        <label
+          // Wider for a long sum, then on its own line.
+          style={{ flexBasis: Math.max(150, least + 48), maxWidth: Math.max(150, least + 48) }}
+          className="ml-auto flex h-12 min-w-0 items-center gap-1 rounded-sm border-2 border-ink bg-ios-light-surface px-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary dark:bg-ios-dark-surface"
+        >
           <span className="text-[14px] text-muted">{p.currency === 'IDR' ? 'Rp' : p.currency}</span>
           <input
             {...input}
             aria-label={`Share from ${p.name}`}
             placeholder="0"
-            className="num w-full min-w-0 bg-transparent text-right text-[19px] font-bold outline-none"
+            className="num w-full min-w-0 bg-transparent text-right text-[calc(19px*var(--fit,1))] font-bold outline-none"
           />
         </label>
       </div>
@@ -314,7 +323,7 @@ function PaidMany({
   const cash = (n: number) => short(n, currency);
   const accounts = payAccounts(currency);
   const [on, setOn] = useState(money.on);
-  const [into, setInto] = useState(money.accountId ?? paysInto(list[0].p));
+  const [into, setInto] = useState(paysInto(list[0].p, money.accountId));
   const [open, setOpen] = useState<string | null>(null);
   const intoName = accounts.find(a => a.id === into)?.name ?? 'your account';
   const arrived = money.amount;

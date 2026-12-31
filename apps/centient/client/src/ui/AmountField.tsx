@@ -29,7 +29,7 @@ export function AmountField({
       }
       input={
         <span className="block py-1">
-          <span className="money-big flex items-baseline gap-1 text-[40px]">
+          <span className="money-big flex items-baseline gap-1 text-[calc(40px*var(--fit,1))]">
             {currency === 'IDR' && <span className="text-[0.55em] text-muted">Rp</span>}
             <input
               className="num w-full bg-transparent outline-none placeholder:opacity-30"

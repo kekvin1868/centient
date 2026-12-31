@@ -6,8 +6,8 @@ import { EntryForm } from './EntryForm';
 import { toCommand, type Form, type LogItem } from './form';
 import { useLimitGate } from './limitGate';
 
-/** What a screen adds to a Received entry: a question under the type switch, and what one of its answers shows instead. */
-export type IncomeChoice = { choice: ReactNode; instead?: { body: ReactNode; foot: ReactNode } };
+/** What a screen adds to a Received entry: a question under the type switch, and what an answer shows instead. */
+type IncomeChoice = { choice: ReactNode; instead?: { body: ReactNode; foot: ReactNode } };
 
 export function LogSheet({
   item,

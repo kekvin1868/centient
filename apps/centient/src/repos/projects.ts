@@ -34,6 +34,8 @@ export type PayoutRow = {
   account_id: string;
   amount: number;
   day: string;
+  /** Where the Inbox card that has it came from (`inbox_items.source`); null = marked PAID by hand, no card yet. */
+  card_source: string | null;
 };
 export type WithdrawalRow = {
   id: string;
@@ -121,17 +123,18 @@ export function projectsRepo(db: D1Database) {
     },
 
     /**
-     * Payouts paid between two days that no Inbox card has claimed: what each brought into an account of yours (its
-     * top up went the other way and is left out). What money coming in is compared with to spot a double.
+     * Payouts paid between two days: what each brought into an account of yours (its top up went the other way and is
+     * left out). What money coming in is compared with to spot a double.
      */
     payouts(ws: string, from: string, to: string) {
       return all<PayoutRow>(
         db,
         `SELECT r.id AS round_id, replace(a.name, ' (deleted ' || a.id || ')', '') AS project, e.account_id,
-                SUM(e.amount) AS amount, r.paid_on AS day
+                SUM(e.amount) AS amount, r.paid_on AS day, i.source AS card_source
          FROM project_rounds r JOIN accounts a ON a.id = r.project_id JOIN json_each(r.entry_ids) j
            JOIN transactions t ON t.group_id = j.value JOIN entries e ON e.transaction_id = t.id
-         WHERE r.workspace_id = ? AND r.inbox_id IS NULL AND r.paid_on BETWEEN ? AND ?
+           LEFT JOIN inbox_items i ON i.id = r.inbox_id
+         WHERE r.workspace_id = ? AND r.paid_on BETWEEN ? AND ?
            AND t.deleted_at IS NULL AND e.amount > 0 AND e.account_id <> r.project_id
          GROUP BY r.id, e.account_id ORDER BY r.paid_on, a.rowid`,
         ws,

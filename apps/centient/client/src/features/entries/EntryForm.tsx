@@ -731,13 +731,14 @@ function Total({
   currency: string;
   onChange: (minor: number | null) => void;
 }) {
-  const { input, below, text } = useSumInput(value, currency, onChange);
+  const { input, below, text, least } = useSumInput(value, currency, onChange);
   return (
     <div>
-      <label className="flex items-baseline justify-between gap-3">
+      <label className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="text-[14px] font-extrabold tracking-[0.2em]">{label}</span>
         <span
-          className={`flex min-w-0 items-baseline justify-end gap-1.5 font-extrabold tracking-[-0.02em] ${small ? 'text-[18px]' : 'text-[30px]'}`}
+          style={{ flexBasis: least + 30 }}
+          className={`flex min-w-0 grow items-baseline justify-end gap-1.5 font-extrabold tracking-[-0.02em] ${small ? 'text-[calc(18px*var(--fit,1))]' : 'text-[calc(30px*var(--fit,1))]'}`}
         >
           <span className="text-[0.6em]">{currency === 'IDR' ? 'Rp' : currency}</span>
           <input

@@ -1,9 +1,9 @@
 // One item waiting in the Inbox. A payment shows what it is, the category it will get and the saved entry it
 // looks like (if any): Add (a new entry), Same one (it is that entry; nothing new), Edit (open it in the entry
 // form first) or Dismiss. Money a running project could have paid asks which it is: "Normal income" (Add) or "From a
-// project" (the screen opens the projects to tick). A photo that could not be read fully can only be edited. A payment with no account (an app
-// Centient couldn't tell, a photo) asks for it on the card. A balance check (a photo of a "Saldo" screen) asks which
-// account and sets that account's balance.
+// project" (the screen opens the projects to tick). A photo that could not be read fully can only be edited. A payment
+// with no account (an app Centient couldn't tell, a photo) asks for it on the card. A balance check (a photo of a
+// "Saldo" screen) asks which account and sets that account's balance.
 import { useRef, useState } from 'react';
 import { dayLabel, formatMoney } from '../../lib/format';
 import { titleCase } from '../../lib/labels';
@@ -14,7 +14,7 @@ import { Key } from '../../ui/Key';
 import { Tag } from '../../ui/Tag';
 import { Callout, CardShell, PickRow } from './CardShell';
 
-const and = new Intl.ListFormat('en');
+const and = new Intl.ListFormat('en-GB');
 /** "on 12 Nov", "today". */
 const onDay = (day: string, today: string) => {
   const label = dayLabel(day, today);

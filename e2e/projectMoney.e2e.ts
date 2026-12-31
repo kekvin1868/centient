@@ -4,6 +4,7 @@
 // API and resets at the end. The server's clock is real, so dates are relative to today.
 import { expect, test, type Page } from '@playwright/test';
 import { sent } from './sent';
+import { showsWholeSums } from './whole';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -94,6 +95,7 @@ test('one transfer for three projects: PAID waits until the shares add up', asyn
 
   // Typed shares survive going back for the third.
   let paid = sheet('Paid · 2 projects');
+  await showsWholeSums(paid.getByRole('textbox', { name: 'Share from Sewa' }));
   await paid.getByRole('textbox', { name: 'Share from Sewa' }).fill('260000');
   await paid.getByRole('button', { name: 'Change projects' }).tap();
   await rows.nth(2).tap();
@@ -175,6 +177,106 @@ test('typed by hand: Received asks where it is from; its card later is the same 
   expect(await balance()).toBe(1_300_000);
 });
 
+test('the math keys leave the amount open for the next number', async () => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Projects', exact: true }).tap();
+  await page.getByRole('button', { name: /^Kopi/ }).tap();
+  await page.getByRole('button', { name: /^PAID/ }).tap();
+  const paid = sheet(/^Paid/);
+  const share = paid.getByRole('textbox', { name: 'Share received' });
+  await share.tap();
+  const typed = await share.inputValue();
+  await share.evaluate((el: HTMLInputElement) => el.setSelectionRange(99, 99));
+  const plus = paid.getByRole('button', { name: '+', exact: true });
+  // An iPhone sends this after the press was already stopped; left alone it moves the focus out of the field.
+  expect(
+    await plus.evaluate(el =>
+      el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })),
+    ),
+  ).toBe(false);
+  await plus.tap();
+  await page.keyboard.type('5000');
+  await expect(share).toHaveValue(`${typed}+5000`);
+  await paid.getByRole('button', { name: 'Close' }).tap();
+});
+
+test('a long sum shows whole in the PAID dialog, a new project and a new entry', async () => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Projects', exact: true }).tap();
+  await page.getByRole('button', { name: /New project/ }).tap();
+  const form = sheet('New project');
+  await form.getByRole('button', { name: /ALREADY RUNNING/ }).tap();
+  await showsWholeSums(form.getByRole('textbox', { name: 'Money in it now' }));
+  await form.getByRole('button', { name: 'Close' }).tap();
+  await page.getByRole('button', { name: /^Kopi/ }).tap();
+  await page.getByRole('button', { name: /^PAID/ }).tap();
+  await showsWholeSums(sheet(/^Paid/).getByRole('textbox', { name: 'Share received' }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add without typing' }).tap();
+  await showsWholeSums(sheet('New entry').getByRole('textbox', { name: 'Amount' }));
+});
+
+test('the Inbox shows no old card while it checks for changes; without an answer it does', async () => {
+  await arrive(250_000, 'From FAJAR', today);
+  const inbox = await openInbox();
+  const normal = inbox.getByRole('button', { name: 'Add From FAJAR as normal income' });
+  const same = inbox.getByRole('button', { name: 'From FAJAR is the entry already logged' });
+  const loading = inbox.getByText('Loading…');
+  const reopen = async () => {
+    await page.getByRole('button', { name: /^Inbox/ }).tap();
+    await expect(inbox).toBeVisible();
+  };
+  const close = async () => {
+    await inbox.getByRole('button', { name: 'Close' }).tap();
+    await expect(inbox).toBeHidden();
+  };
+  await expect(normal).toBeVisible();
+  await expect(same).toHaveCount(0);
+  await close();
+
+  // PAID by hand: the card just seen is now "Same one".
+  await page.getByRole('button', { name: 'Projects', exact: true }).tap();
+  await page.getByRole('button', { name: /^Sewa/ }).tap();
+  await page.getByRole('button', { name: /^PAID/ }).tap();
+  await sheet(/^Paid/).getByRole('button', { name: 'PAID', exact: true }).tap();
+  await expect(sheet(/^Paid/)).toBeHidden();
+  await sent(page);
+  await page.getByRole('button', { name: 'Home', exact: true }).tap();
+
+  await page.context().setOffline(true);
+  await reopen();
+  await expect(normal).toBeVisible();
+  await close();
+
+  // A signal so weak that no answer comes: the old card is back after a few seconds.
+  await page.route('**/api/inbox', () => {});
+  await page.context().setOffline(false);
+  await reopen();
+  await expect(loading).toBeVisible();
+  await expect(normal).toHaveCount(0);
+  await expect(normal).toBeVisible({ timeout: 6000 });
+  await expect(loading).toHaveCount(0);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.goto('/'); // drops the request nothing answered
+
+  await page.route('**/api/inbox', async route => {
+    await new Promise(r => setTimeout(r, 1500));
+    await route.continue();
+  });
+  await reopen();
+  await expect(loading).toBeVisible();
+  await expect(normal).toHaveCount(0);
+  await expect(same).toBeVisible();
+  await expect(loading).toHaveCount(0);
+  await close();
+  // Just checked: there at once.
+  await reopen();
+  await expect(same).toBeVisible({ timeout: 1000 });
+  await same.tap();
+  await expect(inbox.getByText('Nothing is waiting.')).toBeVisible();
+  await page.unrouteAll({ behavior: 'wait' });
+});
+
 test('an account a project uses is not deleted but hidden, and PAID then goes somewhere you can see', async () => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Menu', exact: true }).tap();
@@ -190,7 +292,7 @@ test('an account a project uses is not deleted but hidden, and PAID then goes so
     'Lele, Kopi and Sewa use Main Account. Hide Main Account instead, or delete the projects first.',
   );
   await expect(refused).toBeVisible();
-  expect(await balance()).toBe(1_300_000);
+  expect(await balance()).toBe(1_550_000);
   await refused.getByRole('button', { name: 'Hide Main Account' }).tap();
   await expect(page.getByText('Hidden. Show it again in Settings.')).toBeVisible();
 
@@ -201,7 +303,75 @@ test('an account a project uses is not deleted but hidden, and PAID then goes so
   const into = sheet(/^Paid early/).getByRole('combobox', { name: 'Into' });
   await expect(into).not.toHaveValue(main);
   await expect(into).not.toHaveValue('');
+  // The project's page and Home's payouts name the same account PAID does.
+  const instead = (await into.locator('option:checked').textContent())!;
+  await sheet(/^Paid early/)
+    .getByRole('button', { name: 'Close' })
+    .tap();
+  await expect(
+    page.getByText(`Pays into ${instead} while Main Account is hidden. Top up inside PAID.`),
+  ).toBeVisible();
+  // Its terms still name the hidden account, and saving something else leaves it.
+  await page.getByRole('button', { name: /^Edit terms/ }).tap();
+  const edit = sheet('Edit project');
+  await expect(edit.getByRole('combobox', { name: 'Pays into' })).toHaveValue(main);
+  await expect(edit.getByText('Main Account (hidden)').first()).toBeVisible();
+  await edit.getByRole('radio', { name: '3%' }).tap();
+  await edit.getByRole('button', { name: 'SAVE' }).tap();
+  await expect(edit).toBeHidden();
+  await expect(page.getByText(`Pays into ${instead} while Main Account is hidden.`)).toBeVisible();
+  await page.getByRole('button', { name: 'Home', exact: true }).tap();
+  await page.getByRole('button', { name: /^Showing .*\. Change account$/ }).tap();
+  const one = sheet('Pick an account').getByRole('button', { name: new RegExp(`^${instead}`) });
+  await one.focus();
+  await one.press('Enter');
+  await expect(page.getByRole('button', { name: /^Payouts/ })).toContainText('From 3 projects');
   await page.request.patch(`/api/accounts/${main}`, { data: { archived: false } });
+});
+
+test('dollars typed by hand ask it too, before an amount is in', async () => {
+  const { id } = await post('/accounts', { name: 'Dollars', kind: 'BANK', currency: 'USD' });
+  await post('/projects', {
+    name: 'Tuna',
+    amount: 50_000,
+    ratePct: 4,
+    fromAccountId: null,
+    roundDays: 14,
+    mode: 'RECURRING',
+    paysIntoId: id,
+    startedOn: daysAgo(10),
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add without typing' }).tap();
+  const form = sheet('New entry');
+  await form.getByRole('radio', { name: 'Received' }).tap();
+  await form.getByRole('combobox', { name: 'Into' }).selectOption(id);
+  await form.getByRole('radio', { name: 'From a project' }).tap();
+  await form.getByRole('checkbox', { name: /Tuna/ }).tap();
+  await form.getByRole('button', { name: 'Next' }).tap();
+  const paid = sheet(/Tuna/);
+  await expect(paid.getByRole('combobox', { name: 'Into' })).toHaveValue(id);
+  await paid.getByRole('button', { name: 'PAID', exact: true }).tap();
+  await expect(paid).toBeHidden();
+  await sent(page);
+  expect((await project('Tuna')).earned).toBe(2_000);
+});
+
+test('a card for an account hidden since then is paid into one you can see', async () => {
+  const { id } = await post('/accounts', { name: 'Spare', kind: 'BANK' });
+  await post('/inbox/import', {
+    rows: [{ accountId: id, date: today, amount: 200_000, currency: 'IDR', note: 'From GITA' }],
+  });
+  await page.request.patch(`/api/accounts/${id}`, { data: { archived: true } });
+  const inbox = await openInbox();
+  await inbox.getByRole('button', { name: 'From GITA is from a project' }).tap();
+  const pick = sheet('From which project?');
+  await pick.getByRole('checkbox', { name: /Lele/ }).tap();
+  await pick.getByRole('button', { name: 'Next' }).tap();
+  const paid = sheet(/^Paid/);
+  await expect(paid.getByRole('combobox', { name: 'Into' })).toHaveValue(main);
+  await paid.getByRole('button', { name: 'PAID', exact: true }).tap();
+  await expect(inbox.getByText('Nothing is waiting.')).toBeVisible();
 });
 
 test('nothing runs: no question, on the card or in the form', async () => {

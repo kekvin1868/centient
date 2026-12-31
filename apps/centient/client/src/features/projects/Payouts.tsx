@@ -3,14 +3,14 @@
 // None = no box. A tap opens the Projects tab, which says when each one pays and which are late.
 import { formatMoney } from '../../lib/format';
 import { everyday, selectedAccount } from '../../lib/state';
-import { monthlyOf, useProjects } from '../../models/project';
+import { monthlyOf, paysInto, useProjects } from '../../models/project';
 import { CoinStack } from '../../ui/CoinStack';
 
 export function Payouts({ onOpen }: { onOpen: () => void }) {
   const { data } = useProjects();
   const account = everyday().find(a => a.id === selectedAccount.value);
   const paying = (data?.items ?? []).filter(
-    p => (!account || p.paysIntoId === account.id) && monthlyOf([p]) > 0,
+    p => (!account || paysInto(p) === account.id) && monthlyOf([p]) > 0,
   );
   if (!paying.length) return null;
   const currencies = [...new Set(paying.map(p => p.currency))];

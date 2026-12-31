@@ -107,7 +107,8 @@ export function createInboxService({
       const round = all.rounds.find(r => r.project_id === p.account_id && !r.paid_on);
       return round && !p.closed_on ? [{ currency: p.currency_code, from: round.starts_on }] : [];
     });
-    // A payout is offered to one card only, like a saved entry.
+    // A payout is offered to one card only, like a saved entry. One that has its card is offered again only to a card
+    // from another source: a notification and a spreadsheet tell of the same money, two notifications of two payments.
     const taken = new Set<string>();
     return items.map(i => {
       if (i.kind !== 'TRANSACTION' || i.pair_id || i.amount === null || i.amount <= 0)
@@ -117,7 +118,7 @@ export function createInboxService({
         : payoutTwins(
             { accountId: i.account_id, amount: i.amount, date: i.occurred_at },
             logged
-              .filter(p => !taken.has(p.round_id))
+              .filter(p => !taken.has(p.round_id) && p.card_source !== i.source)
               .map(p => ({ ...p, accountId: p.account_id })),
           );
       for (const p of payouts) taken.add(p.round_id);

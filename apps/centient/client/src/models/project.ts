@@ -127,10 +127,17 @@ export const payAccounts = (currency?: string) =>
       (!currency || a.currency_code === currency),
   );
 
-/** Where a project's next payout goes: the account it pays into, or your first one while that is hidden. */
-export const paysInto = (p: Pick<Project, 'currency' | 'paysIntoId'>) => {
+/**
+ * Where a project's next payout goes: the account its money arrived in, if known, or the one it pays into. A hidden
+ * account can't be paid into: then the next of these, or your first account.
+ */
+export const paysInto = (
+  p: Pick<Project, 'currency' | 'paysIntoId'>,
+  arrivedIn: string | null = null,
+) => {
   const accounts = payAccounts(p.currency);
-  return (accounts.find(a => a.id === p.paysIntoId) ?? accounts[0])?.id ?? p.paysIntoId;
+  const shown = (id: string | null) => accounts.find(a => a.id === id);
+  return (shown(arrivedIn) ?? shown(p.paysIntoId) ?? accounts[0])?.id ?? p.paysIntoId;
 };
 
 /** A day as the cards print it: "3 DEC". */

@@ -5,7 +5,13 @@ import { useState } from 'react';
 import type { LogFormProps } from '../features/entries/LogBox';
 import type { Form } from '../features/entries/form';
 import { LogSheet } from '../features/entries/LogSheet';
-import { PayTicked, PickFoot, PickList, usePicked } from '../features/projects/FromProject';
+import {
+  PayTicked,
+  PickFoot,
+  PickList,
+  usePicked,
+  type Running,
+} from '../features/projects/FromProject';
 import { paidToast, type Money, type PaidRow } from '../features/projects/payout';
 import { catalog } from '../lib/state';
 import { payAccounts, projectQueue, runningOn, useProjects } from '../models/project';
@@ -21,7 +27,7 @@ export function LogForm({ open, item, onClose, onSave, onPaid }: LogFormProps) {
   const { data } = useProjects();
   const picked = usePicked();
   const [from, setFrom] = useState<(typeof FROM)[number]['value']>('income');
-  const [paying, setPaying] = useState<Money | null>(null);
+  const [paying, setPaying] = useState<{ list: Running[]; money: Money } | null>(null);
 
   /** The projects a Received entry could be from: none when its account is a card, or nothing runs. */
   const listFor = (accountId: string | null, on: string) => {
@@ -56,9 +62,12 @@ export function LogForm({ open, item, onClose, onSave, onPaid }: LogFormProps) {
                   // account is only where the form happened to start, so the project's own is used.
                   onNext={() =>
                     setPaying({
-                      amount: form.amount,
-                      on: form.date,
-                      accountId: form.amount === null ? null : form.accountId,
+                      list,
+                      money: {
+                        amount: form.amount,
+                        on: form.date,
+                        accountId: form.amount === null ? null : form.accountId,
+                      },
                     })
                   }
                 />
@@ -85,8 +94,7 @@ export function LogForm({ open, item, onClose, onSave, onPaid }: LogFormProps) {
       />
       {paying && (
         <PayTicked
-          list={listFor(paying.accountId, paying.on)}
-          money={paying}
+          {...paying}
           picked={picked}
           onBack={() => setPaying(null)}
           onClose={() => setPaying(null)}
