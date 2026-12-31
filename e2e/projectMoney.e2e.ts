@@ -199,7 +199,7 @@ test('the math keys leave the amount open for the next number', async () => {
   await paid.getByRole('button', { name: 'Close' }).tap();
 });
 
-test('a long sum shows whole in the PAID dialog and a new project', async () => {
+test('a long sum shows whole in the PAID dialog, a new project and a new entry', async () => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Projects', exact: true }).tap();
   await page.getByRole('button', { name: /New project/ }).tap();
@@ -210,6 +210,9 @@ test('a long sum shows whole in the PAID dialog and a new project', async () => 
   await page.getByRole('button', { name: /^Kopi/ }).tap();
   await page.getByRole('button', { name: /^PAID/ }).tap();
   await showsWholeSums(sheet(/^Paid/).getByRole('textbox', { name: 'Share received' }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add without typing' }).tap();
+  await showsWholeSums(sheet('New entry').getByRole('textbox', { name: 'Amount' }));
 });
 
 test('the Inbox shows no old card while it checks for changes; without an answer it does', async () => {

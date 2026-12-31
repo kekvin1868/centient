@@ -103,7 +103,9 @@ export function useSumInput(
       {focused && touch && <MathKeys input={ref} />}
     </>
   );
-  return { input, below, text };
+  // The width (px) the text takes at its smallest, about 0.62em a character: a field beside something else moves to its
+  // own line when there is less.
+  return { input, below, text, least: Math.ceil(text.length * SMALLEST * 0.62) };
 }
 
 function MathKeys({ input }: { input: RefObject<HTMLInputElement | null> }) {
