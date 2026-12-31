@@ -111,6 +111,9 @@ function MathKeys({ input }: { input: RefObject<HTMLInputElement | null> }) {
             e.preventDefault();
             type(k);
           }}
+          // An iPhone (seen on iOS 27.3) still sends this after the press above was stopped, and left alone it moves
+          // the focus out of the field.
+          onMouseDown={e => e.preventDefault()}
           className="panel grid h-11 flex-1 place-items-center rounded-[3px] bg-raised text-[18px] font-bold text-ink active:opacity-70"
         >
           {k}

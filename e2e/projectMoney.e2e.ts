@@ -175,6 +175,29 @@ test('typed by hand: Received asks where it is from; its card later is the same 
   expect(await balance()).toBe(1_300_000);
 });
 
+test('the math keys leave the amount open for the next number', async () => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Projects', exact: true }).tap();
+  await page.getByRole('button', { name: /^Kopi/ }).tap();
+  await page.getByRole('button', { name: /^PAID/ }).tap();
+  const paid = sheet(/^Paid/);
+  const share = paid.getByRole('textbox', { name: 'Share received' });
+  await share.tap();
+  const typed = await share.inputValue();
+  await share.evaluate((el: HTMLInputElement) => el.setSelectionRange(99, 99));
+  const plus = paid.getByRole('button', { name: '+', exact: true });
+  // An iPhone sends this after the press was already stopped; left alone it moves the focus out of the field.
+  expect(
+    await plus.evaluate(el =>
+      el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })),
+    ),
+  ).toBe(false);
+  await plus.tap();
+  await page.keyboard.type('5000');
+  await expect(share).toHaveValue(`${typed}+5000`);
+  await paid.getByRole('button', { name: 'Close' }).tap();
+});
+
 test('the Inbox shows no old card while it checks for changes; without an answer it does', async () => {
   await arrive(250_000, 'From FAJAR', today);
   const inbox = await openInbox();
