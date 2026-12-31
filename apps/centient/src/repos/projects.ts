@@ -194,6 +194,25 @@ export function projectsRepo(db: D1Database) {
       return rows[0]?.id ?? null;
     },
 
+    /**
+     * The projects, closed ones included, that an account is part of: it pays into it, its first money came from it, or
+     * a payout landed there. A closed one counts, because taking its last payout back opens it again.
+     */
+    async using(ws: string, accountId: string) {
+      const rows = await all<{ name: string }>(
+        db,
+        `SELECT a.name FROM projects p JOIN accounts a ON a.id = p.account_id
+         WHERE p.workspace_id = ?1 AND a.deleted_at IS NULL AND (p.pays_into_id = ?2 OR p.from_id = ?2 OR EXISTS (
+           SELECT 1 FROM project_rounds r JOIN json_each(r.entry_ids) j JOIN transactions t ON t.group_id = j.value
+             JOIN entries e ON e.transaction_id = t.id
+           WHERE r.project_id = p.account_id AND t.deleted_at IS NULL AND e.account_id = ?2))
+         ORDER BY a.rowid`,
+        ws,
+        accountId,
+      );
+      return rows.map(r => r.name);
+    },
+
     /** Whether this account is already a project (a repeat of a create). */
     async has(ws: string, accountId: string) {
       const rows = await all<{ n: number }>(

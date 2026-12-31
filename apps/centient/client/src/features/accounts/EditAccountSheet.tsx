@@ -1,10 +1,10 @@
 // Edit an account: name, type, limit, statement and bill days (credit card / pay later), where new money goes, currency (only
-// before it has entries); hide it, or delete it with its entries.
+// before it has entries); hide it, or delete it with its entries (hide is offered when something still needs it).
 import { Block, BlockFooter, Button } from 'konsta/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Account } from '../../../../src/repos/accounts';
 import { ACCOUNT_KINDS, dayLabel, MONTH_DAYS } from '../../lib/format';
-import { attempt } from '../../lib/run';
+import { attempt, errorText } from '../../lib/run';
 import { active, catalog } from '../../lib/state';
 import { ConfirmSheet } from '../../ui/ConfirmSheet';
 import { AmountField } from '../../ui/AmountField';
@@ -35,7 +35,9 @@ export function EditAccountSheet({
     a?.statement_day ? String(a.statement_day) : null,
   );
   const [limit, setLimit] = useState<number | null>(a?.credit_limit ?? null);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  // The dialog over the sheet: delete it? Or, refused because something still needs it: hide it instead?
+  const [ask, setAsk] = useState<{ message: string; hide?: boolean } | null>(null);
+  const deleting = useRef(false);
   if (!a) return null;
   // Old names are saved for every account; only people tabs list them for now.
   const formerly =
@@ -66,22 +68,35 @@ export function EditAccountSheet({
       const page = (await queryClient.fetchInfiniteQuery(entryQueries.list({ account: a.id }, 200)))
         .pages[0];
       const n = page.items.length;
-      setConfirmDelete(
-        n === 0
-          ? `Delete ${a.name}? It has no entries.`
-          : `Delete ${a.name} and its ${page.nextCursor ? `${n}+` : n} entr${n === 1 ? 'y' : 'ies'}? Balances and Pockets update to match.`,
-      );
+      setAsk({
+        message:
+          n === 0
+            ? `Delete ${a.name}? It has no entries.`
+            : `Delete ${a.name} and its ${page.nextCursor ? `${n}+` : n} entr${n === 1 ? 'y' : 'ies'}? Balances and Pockets update to match.`,
+      });
     });
+  const hide = () => patch({ archived: true }, 'Hidden. Show it again in Settings.');
   const remove = async () => {
-    setConfirmDelete(null);
-    if (!(await persist(() => accountApi.remove(a.id)))) return;
+    if (deleting.current) return;
+    deleting.current = true;
+    const done = await persist(
+      () => accountApi.remove(a.id),
+      undefined,
+      (e: Error & { code?: string }) => {
+        const inUse = e.code === 'ACCOUNT_IN_USE';
+        setAsk(inUse ? { message: e.message, hide: true } : null);
+        if (!inUse) showToast(errorText(e));
+      },
+    );
+    deleting.current = false;
+    if (!done) return;
     onClose();
     showToast('Account deleted');
   };
 
   return (
     <>
-      <Sheet open={!confirmDelete} onClose={onClose} title={a.name}>
+      <Sheet open={!ask} onClose={onClose} title={a.name}>
         <Group>
           <InputRow label="Name" value={name} onInput={setName} />
           {formerly.length > 0 && (
@@ -149,14 +164,7 @@ export function EditAccountSheet({
           <Button large rounded disabled={Boolean(missing)} onClick={save}>
             {missing ?? 'Save'}
           </Button>
-          <Button
-            large
-            rounded
-            tonal
-            onClick={() =>
-              patch({ archived: true }, 'Hidden. Find it under Hidden to show it again.')
-            }
-          >
+          <Button large rounded tonal onClick={hide}>
             Hide this account
           </Button>
           <Button large rounded tonal className="k-color-brand-red" onClick={askDelete}>
@@ -165,11 +173,11 @@ export function EditAccountSheet({
         </Block>
       </Sheet>
       <ConfirmSheet
-        open={Boolean(confirmDelete)}
-        message={confirmDelete ?? ''}
-        confirmLabel="Delete account"
-        onCancel={() => setConfirmDelete(null)}
-        onConfirm={remove}
+        open={Boolean(ask)}
+        message={ask?.message ?? ''}
+        confirmLabel={ask?.hide ? `Hide ${a.name}` : 'Delete account'}
+        onCancel={() => setAsk(null)}
+        onConfirm={ask?.hide ? hide : remove}
       />
     </>
   );

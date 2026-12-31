@@ -677,9 +677,8 @@ export function createInboxService({
     },
 
     /**
-     * Undo an import: its items go, and so do the entries it created (linked entries were there before and stay).
-     * ponytail: created entries are removed as they are; one the owner has since turned into a split bill with
-     * Paid backs loses those links. Route it through ledger.remove if that ever happens.
+     * Undo an import: its items go, and so do the entries it created (linked entries were there before and stay). A
+     * created entry since turned into a split bill lets go of its Paid backs: that money did arrive, so it stays.
      */
     async undoImport(importId: string) {
       const imports = await repos.inbox.imports(ws);
@@ -690,7 +689,11 @@ export function createInboxService({
       const back = await unpay(repos, ws, entries);
       for (const batch of chunks(entries, LEDGER_BATCH))
         await repos.batch(batch.flatMap(id => repos.entries.removeStatements(ws, id)));
-      await repos.batch([...back, repos.inbox.removeImportStatement(ws, importId)]);
+      await repos.batch([
+        ...back,
+        repos.entries.unlinkBills(ws),
+        repos.inbox.removeImportStatement(ws, importId),
+      ]);
       return { removedEntries: entries.length };
     },
   };

@@ -175,6 +175,35 @@ test('typed by hand: Received asks where it is from; its card later is the same 
   expect(await balance()).toBe(1_300_000);
 });
 
+test('an account a project uses is not deleted but hidden, and PAID then goes somewhere you can see', async () => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Menu', exact: true }).tap();
+  await page.getByRole('option', { name: 'Accounts & pockets', exact: true }).tap();
+  await page
+    .getByRole('button', { name: /^Main Account/ })
+    .first()
+    .tap();
+  await sheet('Main Account').getByRole('button', { name: 'Delete account' }).tap();
+  await page.getByRole('dialog', { name: /^Delete Main Account and its/ }).waitFor();
+  await page.getByRole('button', { name: 'Delete account' }).last().tap();
+  const refused = sheet(
+    'Lele, Kopi and Sewa use Main Account. Hide Main Account instead, or delete the projects first.',
+  );
+  await expect(refused).toBeVisible();
+  expect(await balance()).toBe(1_300_000);
+  await refused.getByRole('button', { name: 'Hide Main Account' }).tap();
+  await expect(page.getByText('Hidden. Show it again in Settings.')).toBeVisible();
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Projects', exact: true }).tap();
+  await page.getByRole('button', { name: /^Kopi/ }).tap();
+  await page.getByRole('button', { name: 'PAID EARLY', exact: true }).tap();
+  const into = sheet(/^Paid early/).getByRole('combobox', { name: 'Into' });
+  await expect(into).not.toHaveValue(main);
+  await expect(into).not.toHaveValue('');
+  await page.request.patch(`/api/accounts/${main}`, { data: { archived: false } });
+});
+
 test('nothing runs: no question, on the card or in the form', async () => {
   const { items } = (await get('/projects')) as { items: { id: string }[] };
   for (const { id } of items)

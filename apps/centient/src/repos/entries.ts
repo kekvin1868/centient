@@ -61,6 +61,25 @@ type GroupRow = {
   version: number;
 };
 
+/**
+ * Drops every live Paid back's links to bills that are gone. The money stays: it did arrive, so the person's tab says
+ * you owe it (what `settle` in the ledger service calls RETURN). For a caller that batches it after deleting entries
+ * without asking about each one: a deleted account, an undone import.
+ */
+export function unlinkBills(db: D1Database, ws: string) {
+  const bills = "json_each(command, '$.bills') b WHERE json_extract(b.value, '$.entryId')";
+  const live = 'IN (SELECT id FROM entry_groups WHERE deleted_at IS NULL)';
+  return db
+    .prepare(
+      `UPDATE entry_groups SET version = version + 1, updated_at = datetime('now'), command = CASE
+        WHEN EXISTS (SELECT 1 FROM ${bills} ${live})
+        THEN json_set(command, '$.bills', (SELECT json_group_array(json(b.value)) FROM ${bills} ${live}))
+        ELSE json_remove(command, '$.bills') END
+      WHERE workspace_id = ? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM ${bills} NOT ${live})`,
+    )
+    .bind(ws);
+}
+
 export function entriesRepo(db: D1Database) {
   function txStatements(ws: string, groupId: string, t: NewTransaction): D1PreparedStatement[] {
     const id = uid();
@@ -265,6 +284,8 @@ export function entriesRepo(db: D1Database) {
       );
       return rows.map(r => ({ ...r, command: JSON.parse(r.command) as unknown }));
     },
+
+    unlinkBills: (ws: string) => unlinkBills(db, ws),
 
     /** A person's tab's split bills (live entries whose command has a split and moves money into or out of the tab). */
     async billsOf(ws: string, tabId: string) {

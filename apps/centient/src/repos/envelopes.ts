@@ -64,8 +64,8 @@ export function envelopesRepo(db: D1Database) {
     /**
      * Deletes a pocket into its account's Main pocket `main`, in one batch:
      * - each line in it moves to Main; a move between the two (it would be Main to Main) is deleted with its entry
-     * - saved commands, bills on a date and inbox payments that name it name Main instead
-     * - its budgets and category links go; the row is flagged and renamed (its name is free again)
+     * - saved commands and bills on a date that name it name Main instead
+     * - its budgets go; the row is flagged and renamed (its name is free again)
      * `at`: the time written as deleted_at (SQLite's datetime format, so it matches the entries it deletes).
      */
     async remove(ws: string, id: string, main: string, at: string) {
@@ -113,12 +113,6 @@ export function envelopesRepo(db: D1Database) {
             'UPDATE recurring SET envelope_id = ? WHERE workspace_id = ? AND envelope_id = ?',
           )
           .bind(main, ws, id),
-        db
-          .prepare(
-            'UPDATE inbox_items SET envelope_id = ? WHERE workspace_id = ? AND envelope_id = ?',
-          )
-          .bind(main, ws, id),
-        db.prepare('DELETE FROM envelope_categories WHERE envelope_id = ?').bind(id),
         db
           .prepare(
             'UPDATE budgets SET deleted_at = ? WHERE workspace_id = ? AND envelope_id = ? AND deleted_at IS NULL',

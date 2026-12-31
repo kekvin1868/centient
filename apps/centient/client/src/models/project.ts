@@ -127,6 +127,12 @@ export const payAccounts = (currency?: string) =>
       (!currency || a.currency_code === currency),
   );
 
+/** Where a project's next payout goes: the account it pays into, or your first one while that is hidden. */
+export const paysInto = (p: Pick<Project, 'currency' | 'paysIntoId'>) => {
+  const accounts = payAccounts(p.currency);
+  return (accounts.find(a => a.id === p.paysIntoId) ?? accounts[0])?.id ?? p.paysIntoId;
+};
+
 /** A day as the cards print it: "3 DEC". */
 export const dayShort = (d: string) => monthDay(d).toUpperCase();
 

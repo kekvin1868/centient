@@ -1,5 +1,6 @@
 // Accounts: where money is held (bank, e-wallet, card, IOU, ...). Each has a Main pocket.
 import { currencyRow } from './currencies';
+import { unlinkBills } from './entries';
 import { all, uid, updateStatement } from './sql';
 
 export type Account = {
@@ -164,7 +165,12 @@ export function accountsRepo(db: D1Database) {
       return out;
     },
 
-    /** Soft-deletes the account, every entry that touches it, its recurring bills and installment plans, and dismisses what waits for it in the Inbox; false when it is not in this workspace. */
+    /**
+     * Soft-deletes the account and everything that hangs on it: every entry that touches it, its pockets with their
+     * budgets, its recurring bills and installment plans, and what waits for it in the Inbox. What only names it lets
+     * go. False when it is not in this workspace. A new column that points at an account, a pocket or a category must
+     * be handled where those are deleted; test/deletes.test.ts fails until it is.
+     */
     async remove(ws: string, id: string, now: string) {
       // Whole entries go, so a split bill paid from this account disappears with its IOU half.
       // ponytail: the name gets a suffix because accounts keep UNIQUE (workspace_id, name); a partial
@@ -203,6 +209,30 @@ export function accountsRepo(db: D1Database) {
             "UPDATE inbox_items SET status = 'DISMISSED' WHERE workspace_id = ? AND account_id = ? AND status = 'REVIEW'",
           )
           .bind(ws, id),
+        // A top-up's other half is a payment of its own now.
+        db
+          .prepare(
+            `UPDATE inbox_items SET pair_id = NULL WHERE workspace_id = ? AND pair_id IN (
+            SELECT pair_id FROM inbox_items WHERE workspace_id = ? AND account_id = ?)`,
+          )
+          .bind(ws, ws, id),
+        db
+          .prepare(
+            `UPDATE budgets SET deleted_at = ? WHERE workspace_id = ? AND deleted_at IS NULL
+            AND envelope_id IN (SELECT id FROM envelopes WHERE account_id = ?)`,
+          )
+          .bind(now, ws, id),
+        db
+          .prepare(
+            'UPDATE envelopes SET deleted_at = ? WHERE workspace_id = ? AND account_id = ? AND deleted_at IS NULL',
+          )
+          .bind(now, ws, id),
+        db
+          .prepare(
+            'UPDATE auto_log_apps SET account_id = NULL WHERE workspace_id = ? AND account_id = ?',
+          )
+          .bind(ws, id),
+        unlinkBills(db, ws),
       ]);
       return acc.meta.changes > 0;
     },

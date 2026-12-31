@@ -5,7 +5,7 @@ import { Button } from 'konsta/react';
 import { useState } from 'react';
 import { formatMoney } from '../../lib/format';
 import { monthDay } from '../../models/dates';
-import { payAccounts, payoutTag, type ShownProject } from '../../models/project';
+import { payAccounts, payoutTag, paysInto, type ShownProject } from '../../models/project';
 import { DateRow, PickerRow } from '../../ui/Fields';
 import { keyStyle } from '../../ui/Key';
 import { Group } from '../../ui/List';
@@ -28,7 +28,7 @@ import { Plant, stageOf } from './Plant';
 /** A project to tick, with its colour (models/project `runningOn`). */
 export type Running = { p: ShownProject; look: string };
 
-const untouched = (p: ShownProject) => blankPay(p.paysIntoId);
+const untouched = (p: ShownProject) => blankPay(paysInto(p));
 
 /** Which projects are ticked, and what was typed for each: kept while you go back to change the ticks. */
 export function usePicked() {
@@ -314,7 +314,7 @@ function PaidMany({
   const cash = (n: number) => short(n, currency);
   const accounts = payAccounts(currency);
   const [on, setOn] = useState(money.on);
-  const [into, setInto] = useState(money.accountId ?? list[0].p.paysIntoId);
+  const [into, setInto] = useState(money.accountId ?? paysInto(list[0].p));
   const [open, setOpen] = useState<string | null>(null);
   const intoName = accounts.find(a => a.id === into)?.name ?? 'your account';
   const arrived = money.amount;
