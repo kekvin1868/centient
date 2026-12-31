@@ -201,6 +201,20 @@ test('an account a project uses is not deleted but hidden, and PAID then goes so
   const into = sheet(/^Paid early/).getByRole('combobox', { name: 'Into' });
   await expect(into).not.toHaveValue(main);
   await expect(into).not.toHaveValue('');
+  // The project's page and Home's payouts name the same account PAID does.
+  const instead = (await into.locator('option:checked').textContent())!;
+  await sheet(/^Paid early/)
+    .getByRole('button', { name: 'Close' })
+    .tap();
+  await expect(
+    page.getByText(`Pays into ${instead} while Main Account is hidden. Top up inside PAID.`),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Home', exact: true }).tap();
+  await page.getByRole('button', { name: /^Showing .*\. Change account$/ }).tap();
+  const one = sheet('Pick an account').getByRole('button', { name: new RegExp(`^${instead}`) });
+  await one.focus();
+  await one.press('Enter');
+  await expect(page.getByRole('button', { name: /^Payouts/ })).toContainText('From 3 projects');
   await page.request.patch(`/api/accounts/${main}`, { data: { archived: false } });
 });
 

@@ -23,6 +23,7 @@ import {
   isEarly,
   lookAt,
   monthlyOf,
+  paysInto,
   projectApi,
   sortProjects,
   type ShownProject,
@@ -142,6 +143,9 @@ function ProjectPage({ p, look, back }: { p: ShownProject; look: string; back: B
   const [dropping, setDropping] = useState<string | null>(null);
   const money = (n: number) => formatMoney(n, p.currency);
   const lastPaid = p.rounds.find(r => r.paidOn && !r.history);
+  const { accounts } = catalog.value;
+  // The same account PAID fills in: another one while its own is hidden.
+  const into = paysInto(p);
   return (
     <Page title={p.name} back={back}>
       <Hero
@@ -188,7 +192,11 @@ function ProjectPage({ p, look, back }: { p: ShownProject; look: string; back: B
               <Key label="TOP UP" disabled />
             </div>
             <p className="text-[14px] text-muted">
-              Pays into {nameOf(catalog.value.accounts, p.paysIntoId)}. Top up inside PAID.
+              Pays into {nameOf(accounts, into)}
+              {accounts.find(a => a.id === p.paysIntoId)?.archived_at &&
+                into !== p.paysIntoId &&
+                ` while ${nameOf(accounts, p.paysIntoId)} is hidden`}
+              . Top up inside PAID.
             </p>
           </>
         )}
