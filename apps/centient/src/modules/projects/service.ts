@@ -12,6 +12,7 @@ import {
   dueOf,
   expectedOf,
   lateDays,
+  nextStart,
   payoutOf,
   projectTotals,
 } from '../../domain/rounds';
@@ -21,6 +22,21 @@ import type { AccountsService } from '../accounts/service';
 import type { LedgerService } from '../ledger/service';
 
 type Mode = 'RECURRING' | 'FIXED';
+
+/** What PAID says about one project. `id` = the share entry's id made by the phone. */
+export type Payout = {
+  projectId: string;
+  id?: string;
+  paidOn: string;
+  share: number;
+  paysIntoId?: string;
+  allBack?: boolean;
+  topUp?: { amount: number; fromAccountId: string } | null;
+};
+
+/** Accounts a project can pay into: yours, not a person's tab, a project or a card. */
+export const canHold = (kind: string) =>
+  !['IOU', 'PROJECT', 'CREDIT_CARD', 'PAYLATER'].includes(kind);
 
 export function createProjectsService({
   ws,
@@ -32,10 +48,10 @@ export function createProjectsService({
 }: ServiceDeps & { ledger: LedgerService; accounts: AccountsService }) {
   const today = () => jakartaToday(now());
 
-  /** An account money can come from or go to: yours, not a person's tab, a project or a card. */
+  /** An account money can come from or go to (`canHold`). */
   async function ownAccount(id: string, what: string) {
     const a = (await catalog.load()).account(id).row;
-    if (['IOU', 'PROJECT', 'CREDIT_CARD', 'PAYLATER'].includes(a.kind) || a.archived_at)
+    if (!canHold(a.kind) || a.archived_at)
       throw new DomainError(
         'PROJECT_ACCOUNT',
         `${what} must be one of your bank, e-wallet or cash accounts`,
@@ -48,8 +64,8 @@ export function createProjectsService({
     if (d > today()) throw new DomainError('PROJECT_FUTURE', `${what} can't be after today`);
   }
 
-  async function load(projectId: string) {
-    const all = await repos.projects.list(ws);
+  type Listed = Awaited<ReturnType<typeof repos.projects.list>>;
+  function find(all: Listed, projectId: string) {
     const project = all.projects.find(p => p.account_id === projectId);
     if (!project) throw new DomainError('NOT_FOUND', 'Project not found');
     const rounds = all.rounds.filter(r => r.project_id === projectId);
@@ -57,6 +73,7 @@ export function createProjectsService({
     const withdrawal = open ? (all.withdrawals.find(w => w.round_id === open.id) ?? null) : null;
     return { project, rounds, open, withdrawal, withdrawals: all.withdrawals };
   }
+  const load = async (projectId: string) => find(await repos.projects.list(ws), projectId);
 
   const returns = async () => {
     const c = (await catalog.load()).categoryByName(RETURNS_CATEGORY);
@@ -67,6 +84,110 @@ export function createProjectsService({
       );
     return c;
   };
+
+  /**
+   * The writes of PAID, for one project or several paid by one transfer, for a caller that batches them with its own
+   * (the Inbox marks its card in the same write). Each ends its open round with its share. Money asked back this round
+   * (or everything, for a fixed project or a withdraw of it all) comes back too; a top up goes in for the next round:
+   * the share as income in Returns, each money move a transfer, the round paid and the next one started (or the project
+   * closed). `allBack` ends a project that would keep going: everything comes back with this share, on any day.
+   * `inboxId` = the card the money came in with.
+   */
+  async function payoutStatements(list: Payout[], inboxId?: string) {
+    if (new Set(list.map(i => i.projectId)).size < list.length)
+      throw new DomainError('VALIDATION', 'A project can be paid once at a time');
+    const all = await repos.projects.list(ws);
+    const cmds: Command[] = [];
+    const ids: (string | undefined)[] = [];
+    const add = (cmd: Command, id?: string) => {
+      cmds.push(cmd);
+      ids.push(id);
+    };
+    const plans = [];
+    for (const i of list) {
+      const { project, open, withdrawal } = find(all, i.projectId);
+      const name = project.name;
+      if (!open || project.closed_on) throw new DomainError('PROJECT_CLOSED', `${name} is closed`);
+      checkDay(i.paidOn, 'The payout day');
+      if (i.paidOn < open.starts_on)
+        throw new DomainError(
+          'ROUND_NOT_STARTED',
+          `The payout is before this round of ${name} started`,
+        );
+      const into = await ownAccount(i.paysIntoId ?? project.pays_into_id, 'Pays into');
+      const topFrom = i.topUp ? await ownAccount(i.topUp.fromAccountId, 'Top up from') : null;
+      for (const a of [into, topFrom])
+        if (a && a.currency_code !== project.currency_code)
+          throw new DomainError('PROJECT_CURRENCY', `${a.name} is not in ${project.currency_code}`);
+      const out = payoutOf({
+        principal: open.principal,
+        rateBp: project.rate_bp,
+        mode: i.allBack ? 'FIXED' : project.mode,
+        share: i.share,
+        withdraw: withdrawal?.amount,
+        topUp: i.topUp?.amount,
+      });
+      const first = cmds.length;
+      if (i.share > 0)
+        add(
+          {
+            type: 'INCOME',
+            accountId: into.id,
+            categoryId: (await returns()).id,
+            amount: i.share,
+            date: i.paidOn,
+            merchant: name,
+            note: `Share · ${name}`,
+          },
+          i.id,
+        );
+      if (out.back > 0)
+        add({
+          type: 'TRANSFER',
+          fromAccountId: i.projectId,
+          toAccountId: into.id,
+          amount: out.back,
+          date: i.paidOn,
+          note: out.closes ? `${name} closed` : `Withdraw · ${name}`,
+        });
+      if (topFrom && out.topUp > 0)
+        add({
+          type: 'TRANSFER',
+          fromAccountId: topFrom.id,
+          toAccountId: i.projectId,
+          amount: out.topUp,
+          date: i.paidOn,
+          note: `Top up · ${name}`,
+        });
+      const next = out.closes
+        ? null
+        : {
+            starts_on: nextStart(i.paidOn, dueOf(open.starts_on, project.round_days)),
+            principal: out.next,
+            expected: out.nextExpected,
+          };
+      plans.push({ open, next, on: i.paidOn, share: i.share, entries: [first, cmds.length] });
+    }
+    const made = await ledger.recordStatements(cmds, ids);
+    const payouts = plans.map(p => ({
+      entryIds: made.ids.slice(p.entries[0], p.entries[1]),
+      closes: !p.next,
+    }));
+    return {
+      payouts,
+      stmts: [
+        ...made.stmts,
+        ...plans.flatMap((p, n) =>
+          repos.projects.paidStatements(
+            ws,
+            p.open,
+            { on: p.on, share: p.share, entryIds: payouts[n].entryIds, inboxId },
+            p.next,
+          ),
+        ),
+      ],
+    };
+  }
 
   return {
     /** Every project with its rounds, the open one worked out for today, and totals per currency. */
@@ -188,93 +309,13 @@ export function createProjectsService({
       return id;
     },
 
-    /**
-     * PAID: ends the open round with its share. Money asked back this round (or everything, for a fixed project
-     * or a withdraw of it all) comes back too; a top up goes in for the next round. All in one write: the share
-     * as income in Returns, each money move a transfer, the round paid and the next one started (or the project
-     * closed). `allBack` ends a project that would keep going: everything comes back with this share, on any day.
-     * `id` = the share entry's id made by the phone.
-     */
-    async paid(
-      projectId: string,
-      i: {
-        id?: string;
-        paidOn: string;
-        share: number;
-        paysIntoId?: string;
-        allBack?: boolean;
-        topUp?: { amount: number; fromAccountId: string } | null;
-      },
-    ) {
-      const { project, open, withdrawal } = await load(projectId);
-      if (!open || project.closed_on)
-        throw new DomainError('PROJECT_CLOSED', 'This project is closed');
-      checkDay(i.paidOn, 'The payout day');
-      if (i.paidOn < open.starts_on)
-        throw new DomainError('ROUND_NOT_STARTED', 'The payout is before this round started');
-      const into = await ownAccount(i.paysIntoId ?? project.pays_into_id, 'Pays into');
-      const topFrom = i.topUp ? await ownAccount(i.topUp.fromAccountId, 'Top up from') : null;
-      for (const a of [into, topFrom])
-        if (a && a.currency_code !== project.currency_code)
-          throw new DomainError('PROJECT_CURRENCY', `${a.name} is not in ${project.currency_code}`);
-      const out = payoutOf({
-        principal: open.principal,
-        rateBp: project.rate_bp,
-        mode: i.allBack ? 'FIXED' : project.mode,
-        share: i.share,
-        withdraw: withdrawal?.amount,
-        topUp: i.topUp?.amount,
-      });
-      const name = project.name;
-      const cmds: Command[] = [];
-      const ids: (string | undefined)[] = [];
-      if (i.share > 0) {
-        cmds.push({
-          type: 'INCOME',
-          accountId: into.id,
-          categoryId: (await returns()).id,
-          amount: i.share,
-          date: i.paidOn,
-          merchant: name,
-          note: `Share · ${name}`,
-        });
-        ids.push(i.id);
-      }
-      if (out.back > 0) {
-        cmds.push({
-          type: 'TRANSFER',
-          fromAccountId: projectId,
-          toAccountId: into.id,
-          amount: out.back,
-          date: i.paidOn,
-          note: out.closes ? `${name} closed` : `Withdraw · ${name}`,
-        });
-        ids.push(undefined);
-      }
-      if (topFrom && out.topUp > 0) {
-        cmds.push({
-          type: 'TRANSFER',
-          fromAccountId: topFrom.id,
-          toAccountId: projectId,
-          amount: out.topUp,
-          date: i.paidOn,
-          note: `Top up · ${name}`,
-        });
-        ids.push(undefined);
-      }
-      const { ids: entryIds, stmts } = await ledger.recordStatements(cmds, ids);
-      await repos.batch([
-        ...stmts,
-        ...repos.projects.paidStatements(
-          ws,
-          open,
-          { on: i.paidOn, share: i.share, entryIds },
-          out.closes
-            ? null
-            : { starts_on: i.paidOn, principal: out.next, expected: out.nextExpected },
-        ),
-      ]);
-      return { entryIds, closes: out.closes };
+    payoutStatements,
+
+    /** PAID for one project (see `payoutStatements`). */
+    async paid(projectId: string, i: Omit<Payout, 'projectId'>) {
+      const { payouts, stmts } = await payoutStatements([{ ...i, projectId }]);
+      await repos.batch(stmts);
+      return payouts[0];
     },
 
     /**

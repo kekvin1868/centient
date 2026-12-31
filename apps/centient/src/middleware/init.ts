@@ -96,6 +96,7 @@ export function createServices(o: {
   const base = { ws: o.ws, now: o.now, repos: o.repos, catalog: createCatalog(o.ws, o.repos) };
   const ledger = createLedgerService(base);
   const accounts = createAccountsService(base);
+  const projects = createProjectsService({ ...base, ledger, accounts });
   return {
     ledger,
     accounts,
@@ -106,8 +107,8 @@ export function createServices(o: {
     quickadd: createQuickaddService({ ...base, ledger }),
     installments: createInstallmentsService({ ...base, ledger }),
     recurring: createRecurringService({ ...base, ledger }),
-    projects: createProjectsService({ ...base, ledger, accounts }),
-    inbox: createInboxService({ ...base, ledger, accounts }),
+    projects,
+    inbox: createInboxService({ ...base, ledger, accounts, projects }),
     workspace: createWorkspaceService({ ...base, ledger, fetch: o.fetch, userId: o.user.id }),
     push: createPushService({ userId: o.user.id, repos: o.repos, sender: o.sender ?? null }),
     phone: createPhoneService({

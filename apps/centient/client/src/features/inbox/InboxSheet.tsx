@@ -1,5 +1,5 @@
 // The Inbox (a sheet): payments your phone, an import or a photo brought in, waiting for your OK. Review them one by one,
-// or add every one that matches no saved entry at once. Those that arrived since it was last opened are marked New. The
+// or add every one with nothing to check (no match, not from a project) at once. Those that arrived since it was last opened are marked New. The
 // latest imports are listed with Undo.
 import autoAnimate from '@formkit/auto-animate';
 import { useQuery } from '@tanstack/react-query';
@@ -28,11 +28,14 @@ export function InboxSheet({
   open,
   onClose,
   onEdit,
+  onProject,
 }: {
   open: boolean;
   onClose: () => void;
   /** Open a payment in the entry form (the screen composes that form). */
   onEdit: (item: InboxItem) => void;
+  /** The payment came from a project: the screen composes the projects to tick. */
+  onProject: (item: InboxItem) => void;
 }) {
   const { data } = useQuery({ ...inboxQueries.list(), enabled: open });
   const [undoing, setUndoing] = useState<InboxImport | null>(null);
@@ -78,8 +81,8 @@ export function InboxSheet({
               {data.addable > 0 && (
                 <Button large rounded className="mt-3" onClick={addAll}>
                   {data.capped
-                    ? 'Add all without a match'
-                    : `Add all ${data.addable} without a match`}
+                    ? 'Add all with nothing to check'
+                    : `Add ${data.addable === 1 ? 'the 1' : `all ${data.addable}`} with nothing to check`}
                 </Button>
               )}
             </Block>
@@ -97,6 +100,7 @@ export function InboxSheet({
                     item={card.item}
                     fresh={isNew(card.item)}
                     onEdit={onEdit}
+                    onProject={onProject}
                   />
                 ),
               )}

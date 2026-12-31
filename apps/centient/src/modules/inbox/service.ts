@@ -12,15 +12,17 @@ import {
   readPayment,
 } from '../../domain/banner';
 import { addDays, jakartaToday, realDay } from '../../domain/cycle';
-import { suggestDuplicates } from '../../domain/inbox';
+import { PAYOUT_DAYS, payoutTwins, suggestDuplicates } from '../../domain/inbox';
 import { DomainError } from '../../domain/ledger';
 import { readReceipt } from '../../domain/receipt';
 import { money } from '../../domain/reminders';
 import type { Snapshot } from '../../lib/catalog';
 import type { Command } from '../../lib/schemas';
 import type { AutoLogApp, InboxItem, WaitingBanner } from '../../repos/inbox';
+import type { PayoutRow } from '../../repos/projects';
 import type { AccountsService } from '../accounts/service';
 import type { LedgerService } from '../ledger/service';
+import { canHold, type Payout, type ProjectsService } from '../projects/service';
 import { unpay } from '../recurring/advance';
 
 type Row = {
@@ -44,13 +46,22 @@ export const MISS_DAYS = 7;
 const DAY_MS = 86_400_000;
 /** A moment as SQLite writes datetime('now'): `YYYY-MM-DD HH:MM:SS`, UTC. */
 export const sqlTime = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+type Stored = InboxItem & { suggested: string | null };
+type Reviewed = Stored & {
+  /** Payouts already marked PAID that this money looks like (several = one transfer for several projects). */
+  payouts: PayoutRow[];
+  /** A running project could have paid this: its card asks "Normal income" or "From a project". */
+  payable: boolean;
+};
 /**
  * What "Add all" takes: a payment with nothing missing that looks like no saved entry. A top-up's paired banners
- * wait for Yes / No: added one by one they would count as spending and income.
+ * wait for Yes / No: added one by one they would count as spending and income. Money a project may have paid waits
+ * for its answer too: added as income, its round would stay open and pay a second time.
  */
-type Reviewed = InboxItem & { suggested: string | null };
 const addable = (i: Reviewed) =>
   !i.suggested &&
+  !i.payouts.length &&
+  !i.payable &&
   !i.pair_id &&
   i.kind === 'TRANSACTION' &&
   i.amount !== null &&
@@ -67,8 +78,59 @@ export function createInboxService({
   catalog,
   ledger,
   accounts,
-}: ServiceDeps & { ledger: LedgerService; accounts: AccountsService }) {
-  async function reviewable(id: string): Promise<Reviewed> {
+  projects,
+}: ServiceDeps & {
+  ledger: LedgerService;
+  accounts: AccountsService;
+  projects: ProjectsService;
+}) {
+  /**
+   * Money that came in, held next to the projects: which could have paid it, and which payouts already marked PAID it
+   * looks like. Worked out on every read, so PAID tapped after the card came counts too.
+   */
+  async function besideProjects(items: Stored[]): Promise<Reviewed[]> {
+    const days = items
+      .filter(i => i.kind === 'TRANSACTION' && !i.pair_id && (i.amount ?? 0) > 0)
+      .map(i => i.occurred_at)
+      .sort();
+    if (!days.length) return items.map(i => ({ ...i, payouts: [], payable: false }));
+    const [c, all, logged] = await Promise.all([
+      catalog.load(),
+      repos.projects.list(ws),
+      repos.projects.payouts(
+        ws,
+        addDays(days[0], -PAYOUT_DAYS),
+        addDays(days.at(-1)!, PAYOUT_DAYS),
+      ),
+    ]);
+    const open = all.projects.flatMap(p => {
+      const round = all.rounds.find(r => r.project_id === p.account_id && !r.paid_on);
+      return round && !p.closed_on ? [{ currency: p.currency_code, from: round.starts_on }] : [];
+    });
+    // A payout is offered to one card only, like a saved entry.
+    const taken = new Set<string>();
+    return items.map(i => {
+      if (i.kind !== 'TRANSACTION' || i.pair_id || i.amount === null || i.amount <= 0)
+        return { ...i, payouts: [], payable: false };
+      const payouts = i.suggested
+        ? []
+        : payoutTwins(
+            { accountId: i.account_id, amount: i.amount, date: i.occurred_at },
+            logged
+              .filter(p => !taken.has(p.round_id))
+              .map(p => ({ ...p, accountId: p.account_id })),
+          );
+      for (const p of payouts) taken.add(p.round_id);
+      const account = c.accounts.find(a => a.id === i.account_id);
+      const payable =
+        !!account &&
+        canHold(account.kind) &&
+        open.some(o => o.currency === account.currency_code && o.from <= i.occurred_at);
+      return { ...i, payouts, payable };
+    });
+  }
+
+  async function reviewable(id: string): Promise<Stored> {
     const item = await repos.inbox.get(ws, id);
     if (!item) throw new DomainError('NOT_FOUND', 'Not in the Inbox');
     if (item.status !== 'REVIEW') throw new DomainError('INBOX_DONE', 'Already reviewed');
@@ -180,6 +242,12 @@ export function createInboxService({
       seq: i.seq,
       /** The saved entry this one looks like, if it is still there. */
       suggested: i.suggested ? { entryId: i.suggested_entry_id!, date, merchant } : null,
+      /** The payouts already marked PAID it looks like: whose, and the day. */
+      payouts: i.payouts.length
+        ? { date: i.payouts[0].day, projects: i.payouts.map(p => p.project) }
+        : null,
+      /** A running project could have paid this. */
+      payable: i.payable,
     };
   };
 
@@ -496,7 +564,7 @@ export function createInboxService({
         repos.inbox.count(ws),
         repos.inbox.imports(ws),
       ]);
-      const items = rows.slice(0, REVIEW_LIMIT);
+      const items = await besideProjects(rows.slice(0, REVIEW_LIMIT));
       return {
         ...waiting,
         capped: rows.length > REVIEW_LIMIT,
@@ -552,10 +620,37 @@ export function createInboxService({
       await repos.inbox.updateStatement(ws, id, { status: 'SAVED' }).run();
     },
 
-    /** Link: the item is the entry that was suggested; nothing new is saved. */
+    /**
+     * "From a project": the money is the payout of one project, or of several paid by one transfer. Every payout and
+     * the item's mark are one write. No entry id is kept on the item: the entries belong to the projects, so undoing
+     * an import leaves them (Take back on the project's page undoes a payout).
+     */
+    async paid(id: string, payouts: Payout[]) {
+      const item = await reviewable(id);
+      if (item.kind !== 'TRANSACTION')
+        throw new DomainError('INBOX_BALANCE', 'A balance check is not a payout');
+      const { stmts } = await projects.payoutStatements(payouts, item.id);
+      await repos.batch([...stmts, repos.inbox.updateStatement(ws, item.id, { status: 'SAVED' })]);
+    },
+
+    /** Link: the item is what was suggested, an entry or payouts already marked PAID; nothing new is saved. */
     async link(id: string) {
       const item = await reviewable(id);
-      if (!item.suggested) throw new DomainError('NO_SUGGESTION', 'Nothing to link this to');
+      if (!item.suggested) {
+        // Read with the rest of the list: a payout is offered to one card only.
+        const items = await besideProjects(await repos.inbox.review(ws, { limit: REVIEW_LIMIT }));
+        const payouts = items.find(i => i.id === id)?.payouts ?? [];
+        if (!payouts.length) throw new DomainError('NO_SUGGESTION', 'Nothing to link this to');
+        await repos.batch([
+          repos.projects.claimStatement(
+            ws,
+            payouts.map(p => p.round_id),
+            id,
+          ),
+          repos.inbox.updateStatement(ws, id, { status: 'SAVED' }),
+        ]);
+        return;
+      }
       await repos.inbox
         .updateStatement(ws, id, { status: 'SAVED', entry_id: item.suggested_entry_id })
         .run();
@@ -573,9 +668,9 @@ export function createInboxService({
       let added = 0;
       // The list is capped, so keep going until nothing unmatched is left.
       for (;;) {
-        const items = (await repos.inbox.review(ws, { importId, limit: REVIEW_LIMIT })).filter(
-          addable,
-        );
+        const items = (
+          await besideProjects(await repos.inbox.review(ws, { importId, limit: REVIEW_LIMIT }))
+        ).filter(addable);
         if (!items.length) return added;
         added += await addItems(items);
       }

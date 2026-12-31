@@ -16,19 +16,20 @@ import {
   expectedOf,
   lateDays,
   nextProjectName,
+  nextStart,
   payoutOf,
   projectTotals,
 } from '../../../src/domain/rounds';
 import { outbox, outboxItems, type OutboxItem, type ProjectOp } from './outbox';
 
-export { bpOf, dueOf, expectedOf, nextProjectName, payoutOf };
+export { bpOf, dueOf, expectedOf, nextProjectName, nextStart, payoutOf };
 
 type List = Res<typeof client.api.projects.$get>;
 export type Project = List['items'][number];
 export type Round = Project['rounds'][number];
 export type ProjectTotals = List['totals'][number];
 export type NewProject = Req<typeof client.api.projects.$post>['json'];
-type Paid = Req<(typeof client.api.projects)[':id']['paid']['$post']>['json'];
+export type Paid = Req<(typeof client.api.projects)[':id']['paid']['$post']>['json'];
 type Patch = Req<(typeof client.api.projects)[':id']['$patch']>['json'];
 type History = Req<(typeof client.api.projects)[':id']['history']['$post']>['json'];
 const one = client.api.projects[':id'];
@@ -132,6 +133,15 @@ export const dayShort = (d: string) => monthDay(d).toUpperCase();
 /** A payout on `on` comes before the round is due. */
 export const isEarly = (r: { dueOn: string }, on = jakartaToday()) => on < r.dueOn;
 
+/** How a payout on `on` stands against the round's due day, as its tag says it. */
+export function payoutTag(r: { dueOn: string }, on: string) {
+  const early = daysBetween(on, r.dueOn);
+  const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
+  if (early > 0) return { text: `${days(early)} early`, tone: 'plain' as const };
+  if (early < 0) return { text: `${days(-early)} late`, tone: 'warn' as const };
+  return { text: 'On time', tone: 'ok' as const };
+}
+
 /** The words for a round's state on its tag: "5 DAYS LEFT", "DUE TODAY", "2 DAYS LATE". */
 export function roundChip(p: Project, today = jakartaToday()) {
   const r = p.current;
@@ -152,13 +162,24 @@ export function roundChip(p: Project, today = jakartaToday()) {
 export const lookAt = (place: number) => `proj-${Math.max(0, place) % 5}`;
 
 /** Open projects first (late first, then by due day), closed ones after. */
-export function sortProjects(items: Project[]) {
+export function sortProjects<P extends Project>(items: P[]) {
   const open = items.filter(p => p.current);
   open.sort(
     (a, b) =>
       b.current!.lateDays - a.current!.lateDays || a.current!.dueOn.localeCompare(b.current!.dueOn),
   );
   return { open, closed: items.filter(p => !p.current) };
+}
+
+/**
+ * The projects money that came in on a day could be from: running, in that currency, their round already started.
+ * Each with its colour (`lookAt`), in the order of the Projects tab.
+ */
+export function runningOn(items: ShownProject[], currency: string, on: string) {
+  const { open } = sortProjects(items);
+  return open
+    .filter(p => p.currency === currency && p.current!.startsOn <= on)
+    .map(p => ({ p, look: lookAt(items.indexOf(p)) }));
 }
 
 /** The average days in a month: 365 / 12. */
@@ -260,7 +281,9 @@ function apply(items: ShownProject[], op: ProjectOp, today: string): ShownProjec
       share: j.share,
       withdrawn: r.withdrawal?.amount ?? null,
     };
-    const next = out.closes ? null : roundOn(p, r.no + 1, j.paidOn, out.next, today);
+    const next = out.closes
+      ? null
+      : roundOn(p, r.no + 1, nextStart(j.paidOn, r.dueOn), out.next, today);
     const month = today.slice(0, 7);
     return {
       ...p,

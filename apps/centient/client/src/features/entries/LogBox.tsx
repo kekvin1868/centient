@@ -4,7 +4,14 @@
 import { useLimitGate } from './limitGate';
 import { parseQuickAdd, resolveSums } from '@centient/quickadd';
 import { ArrowCounterClockwise, KeyReturn, PencilSimple, Question } from '../../ui/icons';
-import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useDeferredValue,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+} from 'react';
 import { buzz } from '../../lib/motion';
 import { attempt } from '../../lib/run';
 import {
@@ -25,23 +32,20 @@ import { PocketPicker } from './PocketPicker';
 import { entryApi } from '../../models/entry';
 import { lazySheet } from '../../ui/onDemand';
 
-// The review sheet (with the whole entry form) and the guide are downloaded after Home's first paint.
-const LogGuideSheet = lazySheet(() => import('./LogGuideSheet').then(m => m.LogGuideSheet));
-const LogSheet = lazySheet(() =>
-  import('./LogSheet').then(
-    m =>
-      function OpenLog(p: {
-        open: boolean;
-        item: LogItem | null;
-        onClose: () => void;
-        onSave: (i: LogItem) => unknown;
-      }) {
-        return <m.LogSheet item={p.item} onClose={p.onClose} onSave={p.onSave} />;
-      },
-  ),
-);
+/** The full form for one card, as the screen composes it (screens/LogForm). */
+export type LogFormProps = {
+  open: boolean;
+  item: LogItem | null;
+  onClose: () => void;
+  onSave: (i: LogItem) => unknown;
+  /** The money was logged as a project's payout instead: the card is done. */
+  onPaid: (i: LogItem) => void;
+};
 
-export function LogBox() {
+// Downloaded after Home's first paint, like the form itself.
+const LogGuideSheet = lazySheet(() => import('./LogGuideSheet').then(m => m.LogGuideSheet));
+
+export function LogBox({ Form }: { Form: ComponentType<LogFormProps> }) {
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -379,12 +383,16 @@ export function LogBox() {
         ))}
       </div>
       <LogGuideSheet open={guide} onClose={() => setGuide(false)} />
-      <LogSheet
+      <Form
         key={sheet?.key ?? 'none'}
         open={Boolean(sheet)}
         item={sheet}
         onClose={() => setSheet(null)}
         onSave={logChecked}
+        onPaid={i => {
+          setSheet(null);
+          remove(i);
+        }}
       />
     </section>
   );

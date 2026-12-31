@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { monthlyOf, roundChip, sortProjects, type Project } from './project';
+import {
+  monthlyOf,
+  payoutTag,
+  roundChip,
+  runningOn,
+  sortProjects,
+  type Project,
+  type ShownProject,
+} from './project';
 
 type Cur = Partial<NonNullable<Project['current']>>;
 const project = (o: { id?: string; closedOn?: string; current?: Cur | null } = {}) =>
@@ -33,6 +41,35 @@ describe('project cards', () => {
     ]);
     expect(open.map(p => p.id)).toEqual(['late', 'sooner', 'later']);
     expect(closed.map(p => p.id)).toEqual(['gone']);
+  });
+});
+
+describe('which projects money that came in could be from', () => {
+  it('running, in its currency, with their round started; late first, each in its own colour', () => {
+    const p = (id: string, currency: string, current: Cur | null) =>
+      ({ ...project({ id, current }), currency }) as ShownProject;
+    const list = runningOn(
+      [
+        p('on time', 'IDR', { startsOn: '2026-11-24', dueOn: '2026-12-08' }),
+        p('dollars', 'USD', { startsOn: '2026-11-24', dueOn: '2026-12-08' }),
+        p('closed', 'IDR', null),
+        p('new', 'IDR', { startsOn: '2026-12-09', dueOn: '2026-12-23' }),
+        p('late', 'IDR', { startsOn: '2026-11-21', dueOn: '2026-12-05', lateDays: 3 }),
+      ],
+      'IDR',
+      '2026-12-08',
+    );
+    expect(list.map(x => [x.p.id, x.look])).toEqual([
+      ['late', 'proj-4'],
+      ['on time', 'proj-0'],
+    ]);
+  });
+
+  it('says how the day stands against the due day', () => {
+    const on = (day: string) => payoutTag({ dueOn: '2026-12-08' }, day).text;
+    expect(on('2026-12-04')).toBe('4 days early');
+    expect(on('2026-12-08')).toBe('On time');
+    expect(on('2026-12-09')).toBe('1 day late');
   });
 });
 

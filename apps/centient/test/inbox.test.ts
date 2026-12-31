@@ -1,7 +1,7 @@
 // The Inbox: the duplicate rule, a CSV import, reviewing (add, link, dismiss, add all) and undoing an import;
 // services and D1 repos against SQLite with the real migrations.
 import { describe, expect, it } from 'vitest';
-import { suggestDuplicates } from '../src/domain/inbox';
+import { payoutTwins, suggestDuplicates } from '../src/domain/inbox';
 import { world } from './world';
 
 const at = (day: string) => Date.parse(`${day}T03:00:00Z`);
@@ -56,6 +56,40 @@ describe('the duplicate rule', () => {
     expect(
       suggestDuplicates([p('2026-11-12'), p('2026-11-12')], [line('one', '2026-11-12')]),
     ).toEqual(['one', null]);
+  });
+});
+
+describe('money that looks like payouts already marked PAID', () => {
+  const paid = (id: string, amount: number, day = '2026-11-12', accountId = 'bca') => ({
+    id,
+    amount,
+    day,
+    accountId,
+  });
+  const twins = (
+    amount: number,
+    list: ReturnType<typeof paid>[],
+    accountId: string | null = 'bca',
+  ) => payoutTwins({ accountId, amount, date: '2026-11-12' }, list).map(p => p.id);
+
+  it('adds up several payouts, into the same account, a few days either side', () => {
+    const three = [paid('1', 200_000), paid('2', 150_000), paid('3', 250_000)];
+    expect(twins(600_000, three)).toEqual(['1', '2', '3']);
+    expect(twins(400_000, three)).toEqual(['2', '3']);
+    expect(twins(640_000, three)).toEqual([]);
+    expect(twins(600_000, three, 'ovo')).toEqual([]);
+    expect(twins(600_000, three, null)).toHaveLength(3);
+    expect(twins(200_000, [paid('late', 200_000, '2026-11-15')])).toEqual(['late']);
+    expect(twins(200_000, [paid('far', 200_000, '2026-11-16')])).toEqual([]);
+  });
+
+  it('takes the fewest that fit, then the nearest day', () => {
+    expect(twins(300_000, [paid('1', 100_000), paid('2', 200_000), paid('3', 300_000)])).toEqual([
+      '3',
+    ]);
+    expect(twins(200_000, [paid('far', 200_000, '2026-11-10'), paid('near', 200_000)])).toEqual([
+      'near',
+    ]);
   });
 });
 
@@ -373,5 +407,155 @@ describe('capture from a photo', () => {
     await t.svc().inbox.add(id);
     expect(await t.balance()).toBe(4_900_000);
     expect((await t.svc().inbox.list()).waiting).toBe(0);
+  });
+});
+
+describe('money in from a project', () => {
+  /** Three projects running since 29 Oct (due 12 Nov, today): 5% of 4jt, 3jt and 5jt = 200rb, 150rb and 250rb. */
+  async function running() {
+    const t = await workspace();
+    const make = (name: string, amount: number, o: object = {}) =>
+      t.svc().projects.create({
+        name,
+        amount,
+        fromAccountId: null,
+        ratePct: 5,
+        roundDays: 14,
+        mode: 'RECURRING',
+        paysIntoId: t.bca,
+        startedOn: '2026-10-29',
+        ...o,
+      });
+    const ids = [
+      await make('Lele', 4_000_000),
+      await make('Kopi', 3_000_000),
+      await make('Sewa', 5_000_000),
+    ];
+    const cards = async () => (await t.svc().inbox.list()).items;
+    const arrive = async (...rows: ReturnType<typeof t.row>[]) => {
+      await t.svc().inbox.importRows(rows);
+      return cards();
+    };
+    const project = async (id: string) =>
+      (await t.svc().projects.list()).items.find(p => p.id === id)!;
+    const pay = (projectId: string, share: number, o: object = {}) => ({
+      projectId,
+      share,
+      paidOn: '2026-11-12',
+      paysIntoId: t.bca,
+      ...o,
+    });
+    return { ...t, make, ids, cards, arrive, project, pay };
+  }
+
+  it('one transfer pays three projects and the card, in one write', async () => {
+    const t = await running();
+    const [card] = await t.arrive(t.row('2026-11-12', 640_000, 'Budi'));
+    expect(card).toMatchObject({ payable: true, suggested: null, payouts: null });
+    const [lele, kopi, sewa] = t.ids;
+    await t
+      .svc()
+      .inbox.paid(card.id, [
+        t.pay(lele, 200_000),
+        t.pay(kopi, 150_000, { topUp: { amount: 1_000_000, fromAccountId: t.bca } }),
+        t.pay(sewa, 290_000),
+      ]);
+    expect(await t.cards()).toEqual([]);
+    expect(await t.balance()).toBe(5_000_000 + 640_000 - 1_000_000);
+    expect((await t.project(lele)).current).toMatchObject({ no: 2, startsOn: '2026-11-12' });
+    expect((await t.project(kopi)).current).toMatchObject({ principal: 4_000_000 });
+    expect((await t.project(sewa)).earned).toBe(290_000);
+    await expect(t.svc().inbox.paid(card.id, [t.pay(lele, 1)])).rejects.toThrow('Already reviewed');
+    // Each project can still take its own payout back.
+    await t.svc().projects.unpaid(sewa);
+    expect((await t.project(lele)).earned).toBe(200_000);
+    expect(await t.balance()).toBe(5_000_000 + 350_000 - 1_000_000);
+  });
+
+  it('writes nothing when one of them is refused', async () => {
+    const t = await running();
+    const [card] = await t.arrive(t.row('2026-11-12', 350_000));
+    const young = await t.make('Baru', 1_000_000, { startedOn: '2026-11-12' });
+    const early = t.pay(young, 150_000, { paidOn: '2026-11-11' });
+    await expect(t.svc().inbox.paid(card.id, [t.pay(t.ids[0], 200_000), early])).rejects.toThrow(
+      'before this round of Baru',
+    );
+    await expect(
+      t.svc().inbox.paid(card.id, [t.pay(t.ids[0], 200_000), t.pay(t.ids[0], 150_000)]),
+    ).rejects.toThrow('once at a time');
+    expect((await t.project(t.ids[0])).earned).toBe(0);
+    expect(await t.cards()).toHaveLength(1);
+  });
+
+  it('PAID by hand first, one or three: the card says it is already logged, whichever came first', async () => {
+    const t = await running();
+    // The card is there before PAID is tapped.
+    const [before] = await t.arrive(t.row('2026-11-11', 600_000, 'Budi'));
+    expect(before.payouts).toBeNull();
+    for (const [n, share] of [200_000, 150_000, 250_000].entries())
+      await t.svc().projects.paid(t.ids[n], { paidOn: '2026-11-12', share });
+    const [card] = await t.cards();
+    expect(card.payouts).toEqual({ date: '2026-11-12', projects: ['Lele', 'Kopi', 'Sewa'] });
+    expect((await t.svc().inbox.list()).addable).toBe(0);
+    await t.svc().inbox.link(card.id);
+    expect(await t.cards()).toEqual([]);
+    expect(await t.balance()).toBe(5_600_000);
+    // That money is spoken for: the same amount again is new money.
+    const [again] = await t.arrive(t.row('2026-11-12', 600_000, 'Budi'));
+    expect(again.payouts).toBeNull();
+    await expect(t.svc().inbox.link(again.id)).rejects.toThrow('Nothing to link');
+  });
+
+  it('a share with money back is compared whole, and equal payouts go to one card each', async () => {
+    const t = await running();
+    await t.svc().projects.withdraw(t.ids[0], { amount: 1_000_000 });
+    await t.svc().projects.paid(t.ids[0], { paidOn: '2026-11-12', share: 200_000 });
+    const items = await t.arrive(
+      t.row('2026-11-12', 1_200_000, 'Budi'),
+      t.row('2026-11-12', 200_000, 'Ani'),
+      t.row('2026-11-12', 1_200_000, 'Caca'),
+    );
+    expect(items.map(i => i.payouts?.projects ?? null)).toEqual([['Lele'], null, null]);
+  });
+
+  it('asks only for money a running project could have paid, and Add all leaves that to you', async () => {
+    const t = await running();
+    const card = (
+      await t.svc().accounts.create({
+        name: 'Card',
+        kind: 'CREDIT_CARD',
+        creditLimit: 1,
+        statementDay: 20,
+        dueDay: 5,
+      })
+    ).id;
+    const items = await t.arrive(
+      t.row('2026-10-20', 90_000, 'Before any round'),
+      t.row('2026-11-11', -25_000, 'Kopi'),
+      t.row('2026-11-11', 70_000, 'Refund', { accountId: card }),
+      t.row('2026-11-12', 80_000, 'Budi'),
+    );
+    expect(items.map(i => i.payable)).toEqual([false, false, false, true]);
+    expect((await t.svc().inbox.list()).addable).toBe(3);
+    expect(await t.svc().inbox.addAll()).toBe(3);
+    const [left] = await t.cards();
+    expect(left.merchant).toBe('Budi');
+    // "Normal income" is Add, as before.
+    await t.svc().inbox.add(left.id);
+    expect(await t.cards()).toEqual([]);
+  });
+
+  it('undoing an import leaves the payouts: they are taken back on the project', async () => {
+    const t = await running();
+    const [card] = await t.arrive(t.row('2026-11-12', 200_000));
+    await t.svc().inbox.paid(card.id, [t.pay(t.ids[0], 200_000)]);
+    const { imports } = await t.svc().inbox.list();
+    expect(await t.svc().inbox.undoImport(imports[0].id)).toEqual({ removedEntries: 0 });
+    expect((await t.project(t.ids[0])).earned).toBe(200_000);
+    // The payout lets go of the card that went, so the same file brought in again finds it already logged.
+    const [again] = await t.arrive(t.row('2026-11-12', 200_000));
+    expect(again.payouts).toEqual({ date: '2026-11-12', projects: ['Lele'] });
+    await t.svc().inbox.link(again.id);
+    expect(await t.balance()).toBe(5_200_000);
   });
 });

@@ -218,17 +218,23 @@ export function inboxRepo(db: D1Database) {
         .bind(ws, pairId);
     },
 
-    /** Live account lines between two days: what an incoming payment is compared with to spot a duplicate. */
+    /**
+     * Live account lines between two days: what an incoming payment is compared with to spot a duplicate. Money a
+     * project's payout brought in is left out: it is compared whole (repos/projects `payouts`), not line by line.
+     */
     lines(ws: string, from: string, to: string) {
       return all<{ entry_id: string; account_id: string; amount: number; day: string }>(
         db,
         `SELECT t.group_id AS entry_id, e.account_id, e.amount, substr(t.occurred_at, 1, 10) AS day
         FROM entries e JOIN transactions t ON t.id = e.transaction_id
         WHERE t.workspace_id = ? AND t.deleted_at IS NULL AND t.group_id IS NOT NULL
-          AND substr(t.occurred_at, 1, 10) BETWEEN ? AND ?`,
+          AND substr(t.occurred_at, 1, 10) BETWEEN ? AND ?
+          AND NOT (e.amount > 0 AND t.group_id IN (
+            SELECT j.value FROM project_rounds r JOIN json_each(r.entry_ids) j WHERE r.workspace_id = ?))`,
         ws,
         from,
         to,
+        ws,
       );
     },
 

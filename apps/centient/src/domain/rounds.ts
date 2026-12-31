@@ -1,6 +1,6 @@
 // Projects (slice-earnings): the maths of a round. Pure, shared with the web app. A round starts on a day, is due
 // `roundDays` later, and expects `rate` of the money in it. A payout (on any day, early or late) ends it; a
-// recurring project's next round starts on the payout day, so dates follow the real payouts.
+// recurring project's next round starts on the payout day when that is early, on the due day when the money comes late.
 import { addDays } from './cycle';
 import { daysBetween } from './forecast';
 
@@ -45,6 +45,12 @@ export function projectTotals(
 
 /** The day a round starting on `startsOn` is due. */
 export const dueOf = (startsOn: string, roundDays: number) => addDays(startsOn, roundDays);
+
+/**
+ * The day the next round starts. Paid early: that day. On time or late: the due day, so money that arrives late never
+ * moves the project's dates.
+ */
+export const nextStart = (paidOn: string, dueOn: string) => (paidOn < dueOn ? paidOn : dueOn);
 
 /** Which day of the round `today` is (1 = the start day), capped at the round's length. */
 export const dayOf = (startsOn: string, roundDays: number, today: string) =>

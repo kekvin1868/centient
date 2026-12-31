@@ -20,6 +20,7 @@ const Payouts = onDemand(() => import('../features/projects/Payouts').then(m => 
 
 // Sheets a tap opens are downloaded then, not with Home (its first paint has a size budget).
 const Inbox = lazySheet(() => import('./Inbox').then(m => m.Inbox));
+const LogForm = lazySheet(() => import('./LogForm').then(m => m.LogForm));
 const AccountPicker = lazySheet(() =>
   import('../features/accounts/AccountPicker').then(m => m.AccountPicker),
 );
@@ -59,7 +60,7 @@ export function Home({
       </div>
       <Headline onGoMoney={onGoMoney} />
       <ReturnDue onGo={onGoMoney} />
-      <LogBox />
+      <LogBox Form={LogForm} />
       <NotSent onOpen={setOpen} />
       <PhotoButton onCaptured={() => setInbox(true)} />
       <ComingUp onOpen={onGoBills} />

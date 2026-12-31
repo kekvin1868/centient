@@ -7,6 +7,7 @@ import {
   expectedOf,
   lateDays,
   nextProjectName,
+  nextStart,
   payoutOf,
 } from '../src/domain/rounds';
 import { migrationsSql, testD1 } from './d1shim';
@@ -49,6 +50,12 @@ describe('round maths', () => {
     expect(lateDays('2026-11-24', '2026-11-23')).toBe(0);
     expect(lateDays('2026-11-24', '2026-11-26')).toBe(2);
     expect(expectedOf(4_000_000, 375)).toBe(150_000);
+  });
+
+  it('starts the next round on the payout day when early, on the due day when on time or late', () => {
+    expect(nextStart('2026-11-20', '2026-11-24')).toBe('2026-11-20');
+    expect(nextStart('2026-11-24', '2026-11-24')).toBe('2026-11-24');
+    expect(nextStart('2026-11-27', '2026-11-24')).toBe('2026-11-24');
   });
 
   it('pays a withdraw back with the share on the full amount; all of it or a fixed project closes', () => {
@@ -149,6 +156,19 @@ describe('projects', () => {
     });
     t.clock.now = at('2026-12-07');
     expect((await t.project(id)).current!.lateDays).toBe(3);
+  });
+
+  it('keeps the dates when the money comes late: the next round starts on the due day', async () => {
+    const t = await workspace('2026-11-27');
+    const id = await t.make();
+    await t.svc().projects.paid(id, { paidOn: '2026-11-27', share: 250_000 });
+    const p = await t.project(id);
+    expect(p.rounds[1]).toMatchObject({ paidOn: '2026-11-27', share: 250_000 });
+    expect(p.current).toMatchObject({ startsOn: '2026-11-24', dueOn: '2026-12-08' });
+    // Taken back and paid early instead: from the payout day, as before.
+    await t.svc().projects.unpaid(id);
+    await t.svc().projects.paid(id, { paidOn: '2026-11-20', share: 250_000 });
+    expect((await t.project(id)).current!.startsOn).toBe('2026-11-20');
   });
 
   it('tops up inside PAID for the next round', async () => {

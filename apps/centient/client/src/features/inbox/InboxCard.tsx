@@ -1,6 +1,7 @@
 // One item waiting in the Inbox. A payment shows what it is, the category it will get and the saved entry it
 // looks like (if any): Add (a new entry), Same one (it is that entry; nothing new), Edit (open it in the entry
-// form first) or Dismiss. A photo that could not be read fully can only be edited. A payment with no account (an app
+// form first) or Dismiss. Money a running project could have paid asks which it is: "Normal income" (Add) or "From a
+// project" (the screen opens the projects to tick). A photo that could not be read fully can only be edited. A payment with no account (an app
 // Centient couldn't tell, a photo) asks for it on the card. A balance check (a photo of a "Saldo" screen) asks which
 // account and sets that account's balance.
 import { useRef, useState } from 'react';
@@ -13,16 +14,24 @@ import { Key } from '../../ui/Key';
 import { Tag } from '../../ui/Tag';
 import { Callout, CardShell, PickRow } from './CardShell';
 
+const and = new Intl.ListFormat('en');
+/** "on 12 Nov", "today". */
+const onDay = (day: string, today: string) => {
+  const label = dayLabel(day, today);
+  return /\d/.test(label) ? `on ${label}` : label.toLowerCase();
+};
 const select = 'min-w-0 flex-1 bg-transparent text-right font-semibold text-ink';
 
 export function InboxCard({
   item,
   fresh,
   onEdit,
+  onProject,
 }: {
   item: InboxItem;
   fresh?: boolean;
   onEdit: (i: InboxItem) => void;
+  onProject: (i: InboxItem) => void;
 }) {
   const cat = catalog.value;
   const today = me.value?.today ?? '';
@@ -49,31 +58,45 @@ export function InboxCard({
     return persist(() => inboxApi.add(item.id));
   };
 
-  // The suggested twin makes "Same one" the likely answer; otherwise Add is.
+  // What it looks like makes "Same one" the likely answer; otherwise Add is, or which of the two kinds of income.
+  const logged = item.suggested ?? item.payouts;
+  const asksProject = item.payable && complete;
   const keys = [
-    item.suggested && (
-      <Key
-        key="same"
-        label="Same one"
-        main
-        aria={`${name} is the entry already logged`}
-        onClick={() => persist(() => inboxApi.link(item.id), inboxOnly)}
-      />
+    logged && (
+      <span key="same" className={`flex ${asksProject ? 'col-span-2' : ''}`}>
+        <Key
+          label="Same one"
+          main
+          aria={`${name} is the entry already logged`}
+          onClick={() => persist(() => inboxApi.link(item.id), inboxOnly)}
+        />
+      </span>
     ),
     complete && (
       <Key
         key="add"
-        label={balance ? 'Set balance' : item.suggested ? 'Add anyway' : 'Add'}
-        main={!item.suggested}
-        aria={`Add ${name}`}
+        label={
+          balance ? 'Set balance' : asksProject ? 'Normal income' : logged ? 'Add anyway' : 'Add'
+        }
+        main={!logged}
+        aria={asksProject ? `Add ${name} as normal income` : `Add ${name}`}
         onClick={add}
+      />
+    ),
+    asksProject && (
+      <Key
+        key="project"
+        label="From a project"
+        main={!logged}
+        aria={`${name} is from a project`}
+        onClick={() => onProject(item)}
       />
     ),
     !balance && (
       <Key
         key="edit"
         label="Edit"
-        main={!complete && !item.suggested}
+        main={!complete && !logged}
         aria={`Edit ${name}`}
         onClick={() => onEdit({ ...item, categoryId })}
       />
@@ -148,8 +171,14 @@ export function InboxCard({
       )}
       {item.suggested && (
         <Callout tag={<Tag tone="warn">Match?</Tag>}>
-          Looks like {titleCase(item.suggested.merchant) || 'an entry'} on{' '}
-          {dayLabel(item.suggested.date, today)}, already logged.
+          Looks like {titleCase(item.suggested.merchant) || 'an entry'}{' '}
+          {onDay(item.suggested.date, today)}, already logged.
+        </Callout>
+      )}
+      {item.payouts && (
+        <Callout tag={<Tag tone="warn">Match?</Tag>}>
+          Looks like the payout of {and.format(item.payouts.projects)}{' '}
+          {onDay(item.payouts.date, today)}, already logged.
         </Callout>
       )}
       {!balance && !complete && (
