@@ -175,6 +175,57 @@ test('typed by hand: Received asks where it is from; its card later is the same 
   expect(await balance()).toBe(1_300_000);
 });
 
+test('the Inbox shows no old card while it checks for changes; without an answer it does', async () => {
+  await arrive(250_000, 'From FAJAR', today);
+  const inbox = await openInbox();
+  const normal = inbox.getByRole('button', { name: 'Add From FAJAR as normal income' });
+  const same = inbox.getByRole('button', { name: 'From FAJAR is the entry already logged' });
+  const loading = inbox.getByText('Loading…');
+  const reopen = async () => {
+    await page.getByRole('button', { name: /^Inbox/ }).tap();
+    await expect(inbox).toBeVisible();
+  };
+  const close = async () => {
+    await inbox.getByRole('button', { name: 'Close' }).tap();
+    await expect(inbox).toBeHidden();
+  };
+  await expect(normal).toBeVisible();
+  await expect(same).toHaveCount(0);
+  await close();
+
+  // PAID by hand: the card just seen is now "Same one".
+  await page.getByRole('button', { name: 'Projects', exact: true }).tap();
+  await page.getByRole('button', { name: /^Sewa/ }).tap();
+  await page.getByRole('button', { name: /^PAID/ }).tap();
+  await sheet(/^Paid/).getByRole('button', { name: 'PAID', exact: true }).tap();
+  await expect(sheet(/^Paid/)).toBeHidden();
+  await sent(page);
+  await page.getByRole('button', { name: 'Home', exact: true }).tap();
+
+  await page.context().setOffline(true);
+  await reopen();
+  await expect(normal).toBeVisible();
+  await close();
+
+  await page.route('**/api/inbox', async route => {
+    await new Promise(r => setTimeout(r, 1500));
+    await route.continue();
+  });
+  await page.context().setOffline(false);
+  await reopen();
+  await expect(loading).toBeVisible();
+  await expect(normal).toHaveCount(0);
+  await expect(same).toBeVisible();
+  await expect(loading).toHaveCount(0);
+  await close();
+  // Just checked: there at once.
+  await reopen();
+  await expect(same).toBeVisible({ timeout: 1000 });
+  await same.tap();
+  await expect(inbox.getByText('Nothing is waiting.')).toBeVisible();
+  await page.unrouteAll({ behavior: 'wait' });
+});
+
 test('an account a project uses is not deleted but hidden, and PAID then goes somewhere you can see', async () => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Menu', exact: true }).tap();
@@ -190,7 +241,7 @@ test('an account a project uses is not deleted but hidden, and PAID then goes so
     'Lele, Kopi and Sewa use Main Account. Hide Main Account instead, or delete the projects first.',
   );
   await expect(refused).toBeVisible();
-  expect(await balance()).toBe(1_300_000);
+  expect(await balance()).toBe(1_550_000);
   await refused.getByRole('button', { name: 'Hide Main Account' }).tap();
   await expect(page.getByText('Hidden. Show it again in Settings.')).toBeVisible();
 

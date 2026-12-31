@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { retroList } from '../../lib/motion';
 import {
   inboxApi,
+  inboxListIsOld,
   inboxQueries,
   inboxSeen,
   type InboxImport,
@@ -37,20 +38,32 @@ export function InboxSheet({
   /** The payment came from a project: the screen composes the projects to tick. */
   onProject: (item: InboxItem) => void;
 }) {
-  const { data } = useQuery({ ...inboxQueries.list(), enabled: open });
+  const {
+    data: list,
+    isFetching,
+    failureCount,
+  } = useQuery({ ...inboxQueries.list(), enabled: open });
   const [undoing, setUndoing] = useState<InboxImport | null>(null);
   // What was seen before this opening: the cards above it are new for as long as the sheet is open. Showing them is what
   // marks them seen (Home's tray calms down).
   const before = useRef(0);
   const wasOpen = useRef(false);
-  if (open && !wasOpen.current) before.current = inboxSeen.peek();
+  // An old list waits for its refresh: a payout marked PAID since then puts "Same one" where "Normal income" was, right
+  // under the finger. With no signal, or when the refresh fails, the old list is still shown.
+  const checking = useRef(false);
+  if (open && !wasOpen.current) {
+    before.current = inboxSeen.peek();
+    checking.current = inboxListIsOld();
+  }
   wasOpen.current = open;
+  if (!isFetching || failureCount) checking.current = false;
+  const data = checking.current ? undefined : list;
   useEffect(() => {
     if (open && data) inboxSeen.value = Math.max(inboxSeen.peek(), data.newest);
   }, [open, data?.newest]);
   const isNew = (i: InboxItem) => i.seq > before.current;
   // Cards added, moved or dismissed collapse out like the entry list's rows; attached each time the sheet draws the list.
-  const list = useCallback((el: HTMLUListElement | null) => {
+  const cards = useCallback((el: HTMLUListElement | null) => {
     if (el) autoAnimate(el, retroList);
   }, []);
   const addAll = async () => {
@@ -64,6 +77,7 @@ export function InboxSheet({
   return (
     <>
       <Sheet open={open && !undoing} onClose={onClose} title="Inbox">
+        {!data && isFetching && <p className="px-4 py-6 text-muted">Loading…</p>}
         {data && (
           <>
             <Block>
@@ -86,7 +100,7 @@ export function InboxSheet({
                 </Button>
               )}
             </Block>
-            <ul ref={list} className="flex flex-col gap-2 px-4" aria-label="Waiting for review">
+            <ul ref={cards} className="flex flex-col gap-2 px-4" aria-label="Waiting for review">
               {cardsOf(data.items).map(card =>
                 'move' in card ? (
                   <MoveCard

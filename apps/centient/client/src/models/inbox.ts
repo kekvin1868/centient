@@ -5,6 +5,7 @@ import { effect, signal } from '@preact/signals-react';
 import { queryOptions } from '@tanstack/react-query';
 import { load, save } from '../lib/storage';
 import { call, client, type Req, type Res } from './api';
+import { queryClient } from './query';
 
 type List = Res<typeof client.api.inbox.$get>;
 /**
@@ -60,6 +61,13 @@ export const inboxQueries = {
       queryFn: () => call(client.api.inbox.apps.$get()),
     }),
 };
+
+/** Something was saved since the list was loaded, or a minute went by (the phone adds payments on its own). */
+export const inboxListIsOld = () =>
+  queryClient
+    .getQueryCache()
+    .find({ queryKey: inboxQueries.list().queryKey })
+    ?.isStaleByTime(60_000) ?? true;
 
 export const inboxApi = {
   import: (rows: ImportRow[]) => call(client.api.inbox.import.$post({ json: { rows } })),
