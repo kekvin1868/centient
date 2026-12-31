@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { sent } from './sent';
+import { showsWholeSums } from './whole';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -1275,6 +1276,7 @@ test('a Paid back over two bills: divide with HP bars, people under each bill, d
   sheet = page.getByRole('dialog', { name: /^Divide/ });
   await expect(sheet.getByRole('textbox', { name: 'Amount for Kulkas' })).toHaveValue('150.000');
   await expect(sheet.getByRole('textbox', { name: 'Amount for Pizza' })).toHaveValue('40.000');
+  await showsWholeSums(sheet.getByRole('textbox', { name: 'Amount for Kulkas' }));
   // Moving money off Kulkas leaves it in the pool and blocks Save until placed.
   await sheet.getByRole('textbox', { name: 'Amount for Kulkas' }).fill('100000');
   await expect(sheet.getByRole('button', { name: 'Save' })).toBeDisabled();

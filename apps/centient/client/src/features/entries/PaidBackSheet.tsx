@@ -265,7 +265,7 @@ function BarRow({
   currency: string;
   onChange: (v: number) => void;
 }) {
-  const { input, below } = useSumInput(b.amount, currency, m => onChange(m ?? 0));
+  const { input, below, least } = useSumInput(b.amount, currency, m => onChange(m ?? 0));
   const full = b.amount === b.left;
   const name = titleCase(b.title);
   return (
@@ -276,13 +276,15 @@ function BarRow({
         {full && <KeyChip state="PAID" />}
       </div>
       <HpBar value={b.amount} max={b.left} onChange={onChange} label={name} size="big" />
-      <div className="mt-2 flex items-baseline gap-1 text-[15px]">
+      <div className="mt-2 flex flex-wrap items-baseline gap-1 text-[15px]">
         <input
-          className="num w-28 rounded-md border border-edge bg-raised-2 px-2 py-1 font-bold outline-none"
+          className="num max-w-full rounded-md border border-edge bg-raised-2 px-2 py-1 text-[calc(16px*var(--fit,1))] font-bold outline-none"
           aria-label={`Amount for ${name}`}
           {...input}
+          // Wider for a long sum; what is left of the bill then moves under it.
+          style={{ width: Math.max(112, least + 24) }}
         />
-        <span className="num text-muted">/ {formatMoney(b.left, currency)}</span>
+        <span className="num shrink-0 text-muted">/ {formatMoney(b.left, currency)}</span>
       </div>
       {below}
     </li>
