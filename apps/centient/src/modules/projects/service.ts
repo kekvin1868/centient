@@ -12,6 +12,7 @@ import {
   dueOf,
   expectedOf,
   lateDays,
+  nextStart,
   payoutOf,
   projectTotals,
 } from '../../domain/rounds';
@@ -271,7 +272,11 @@ export function createProjectsService({
           { on: i.paidOn, share: i.share, entryIds },
           out.closes
             ? null
-            : { starts_on: i.paidOn, principal: out.next, expected: out.nextExpected },
+            : {
+                starts_on: nextStart(i.paidOn, dueOf(open.starts_on, project.round_days)),
+                principal: out.next,
+                expected: out.nextExpected,
+              },
         ),
       ]);
       return { entryIds, closes: out.closes };

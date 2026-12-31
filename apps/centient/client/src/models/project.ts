@@ -16,12 +16,13 @@ import {
   expectedOf,
   lateDays,
   nextProjectName,
+  nextStart,
   payoutOf,
   projectTotals,
 } from '../../../src/domain/rounds';
 import { outbox, outboxItems, type OutboxItem, type ProjectOp } from './outbox';
 
-export { bpOf, dueOf, expectedOf, nextProjectName, payoutOf };
+export { bpOf, dueOf, expectedOf, nextProjectName, nextStart, payoutOf };
 
 type List = Res<typeof client.api.projects.$get>;
 export type Project = List['items'][number];
@@ -260,7 +261,9 @@ function apply(items: ShownProject[], op: ProjectOp, today: string): ShownProjec
       share: j.share,
       withdrawn: r.withdrawal?.amount ?? null,
     };
-    const next = out.closes ? null : roundOn(p, r.no + 1, j.paidOn, out.next, today);
+    const next = out.closes
+      ? null
+      : roundOn(p, r.no + 1, nextStart(j.paidOn, r.dueOn), out.next, today);
     const month = today.slice(0, 7);
     return {
       ...p,

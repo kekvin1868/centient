@@ -11,6 +11,7 @@ import {
   dayShort,
   dueOf,
   isEarly,
+  nextStart,
   payAccounts,
   payoutOf,
   projectQueue,
@@ -120,6 +121,7 @@ export function PaidSheet({
             ? 'Enter the top up'
             : null;
 
+  const starts = nextStart(on, r.dueOn);
   const early = isEarly(r, on);
   const daysEarly = daysBetween(on, r.dueOn);
   // A fixed project, or a withdraw of it all, ends anyway: nothing to choose.
@@ -181,7 +183,7 @@ export function PaidSheet({
           title={
             out.closes
               ? '② CLOSES'
-              : `② NEXT ROUND · ${dayShort(on)} → ${dayShort(dueOf(on, p.roundDays))}`
+              : `② NEXT ROUND · ${dayShort(starts)} → ${dayShort(dueOf(starts, p.roundDays))}`
           }
           tag={out.closes ? undefined : 'NEW'}
         >
