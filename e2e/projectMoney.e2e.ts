@@ -230,11 +230,21 @@ test('the Inbox shows no old card while it checks for changes; without an answer
   await expect(normal).toBeVisible();
   await close();
 
+  // A signal so weak that no answer comes: the old card is back after a few seconds.
+  await page.route('**/api/inbox', () => {});
+  await page.context().setOffline(false);
+  await reopen();
+  await expect(loading).toBeVisible();
+  await expect(normal).toHaveCount(0);
+  await expect(normal).toBeVisible({ timeout: 6000 });
+  await expect(loading).toHaveCount(0);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.goto('/'); // drops the request nothing answered
+
   await page.route('**/api/inbox', async route => {
     await new Promise(r => setTimeout(r, 1500));
     await route.continue();
   });
-  await page.context().setOffline(false);
   await reopen();
   await expect(loading).toBeVisible();
   await expect(normal).toHaveCount(0);

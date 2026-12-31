@@ -25,6 +25,9 @@ import { WinButton } from '../../ui/WinButton';
 import { InboxCard } from './InboxCard';
 import { cardsOf, MoveCard } from './MoveCard';
 
+/** How long an old list waits for its refresh (ms): on a very weak signal it can take long to fail. */
+const LONGEST_WAIT = 4000;
+
 export function InboxSheet({
   open,
   onClose,
@@ -49,14 +52,23 @@ export function InboxSheet({
   const before = useRef(0);
   const wasOpen = useRef(false);
   // An old list waits for its refresh: a payout marked PAID since then puts "Same one" where "Normal income" was, right
-  // under the finger. With no signal, or when the refresh fails, the old list is still shown.
+  // under the finger. With no signal, when the refresh fails or takes too long, the old list is still shown.
   const checking = useRef(false);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const timer = setTimeout(() => setSlow(true), LONGEST_WAIT);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [open]);
   if (open && !wasOpen.current) {
     before.current = inboxSeen.peek();
     checking.current = inboxListIsOld();
   }
   wasOpen.current = open;
-  if (!isFetching || failureCount) checking.current = false;
+  if (!isFetching || failureCount || slow) checking.current = false;
   const data = checking.current ? undefined : list;
   useEffect(() => {
     if (open && data) inboxSeen.value = Math.max(inboxSeen.peek(), data.newest);
