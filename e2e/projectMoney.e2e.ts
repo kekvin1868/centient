@@ -1,6 +1,7 @@
 // End to end: money in from a project. A transfer in the Inbox is the payout of three projects (the shares have to add
-// up; late money keeps the project's dates), or of one (the PAID dialog, filled in). Skips the first run through the API
-// and resets at the end. The server's clock is real, so dates are relative to today.
+// up; late money keeps the project's dates), or of one (the PAID dialog, filled in); a payout already marked PAID by
+// hand is recognised when its card arrives; the Received form asks the same question. Skips the first run through the
+// API and resets at the end. The server's clock is real, so dates are relative to today.
 import { expect, test, type Page } from '@playwright/test';
 import { sent } from './sent';
 
@@ -148,7 +149,33 @@ test('one project: the PAID dialog, filled in with what arrived', async () => {
   expect((await project('Lele')).current.startsOn).toBe(today);
 });
 
-test('nothing runs: no question', async () => {
+test('typed by hand: Received asks where it is from; its card later is the same one', async () => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add without typing' }).tap();
+  const form = sheet('New entry');
+  await expect(form.getByRole('radio', { name: 'From a project' })).toHaveCount(0);
+  await form.getByRole('radio', { name: 'Received' }).tap();
+  await expect(form.getByRole('radio', { name: 'Normal income' })).toBeChecked();
+  await form.getByRole('radio', { name: 'From a project' }).tap();
+  for (const name of [/Lele/, /Sewa/]) await form.getByRole('checkbox', { name }).tap();
+  await form.getByRole('button', { name: 'Next' }).tap();
+  const paid = sheet('Paid · 2 projects');
+  // No amount typed: what the shares come to together. Lele started today, so it is paid on its first day.
+  await expect(paid.getByText('Rp450.000')).toBeVisible();
+  await paid.getByRole('button', { name: 'PAID', exact: true }).tap();
+  await expect(paid).toBeHidden();
+  await expect(form).toBeHidden();
+  await expect.poll(balance).toBe(1_300_000);
+
+  await arrive(450_000, 'From CACA', today);
+  const inbox = await openInbox();
+  await expect(inbox.getByText(/Looks like the payout of Lele and Sewa today,/i)).toBeVisible();
+  await inbox.getByRole('button', { name: 'From CACA is the entry already logged' }).tap();
+  await expect(inbox.getByText('Nothing is waiting.')).toBeVisible();
+  expect(await balance()).toBe(1_300_000);
+});
+
+test('nothing runs: no question, on the card or in the form', async () => {
   const { items } = (await get('/projects')) as { items: { id: string }[] };
   for (const { id } of items)
     await page.request.delete(`/api/projects/${id}`, { data: { toAccountId: null } });
@@ -156,4 +183,9 @@ test('nothing runs: no question', async () => {
   const inbox = await openInbox();
   await expect(inbox.getByRole('button', { name: 'Add From DEDI', exact: true })).toBeVisible();
   await expect(inbox.getByRole('button', { name: /is from a project/ })).toHaveCount(0);
+  await inbox.getByRole('button', { name: 'Close' }).tap();
+  await page.getByRole('button', { name: 'Add without typing' }).tap();
+  await sheet('New entry').getByRole('radio', { name: 'Received' }).tap();
+  await expect(sheet('New entry').getByText('THANK YOU')).toBeVisible();
+  await expect(sheet('New entry').getByRole('radio', { name: 'From a project' })).toHaveCount(0);
 });

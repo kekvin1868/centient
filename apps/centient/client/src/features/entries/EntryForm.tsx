@@ -56,12 +56,18 @@ export function EntryForm({
   onChange,
   lockType,
   before,
+  choice,
+  instead,
 }: {
   form: Form;
   onChange: (f: Form) => void;
   lockType?: boolean;
   /** Editing: the entry as saved, already in its account's balance (the limit line counts it back). */
   before?: Before;
+  /** Asked right under the type switch. */
+  choice?: ReactNode;
+  /** Takes the receipt's place. */
+  instead?: ReactNode;
 }) {
   const { data: balances } = useBalances();
   const today = me.value?.today ?? form.date;
@@ -125,7 +131,7 @@ export function EntryForm({
   // My Pot, split: the big number is what the bill cost me; the whole bill is the small line it is typed on.
   const split = form.type === 'EXPENSE' && !form.pot && (form.split ?? 1) > 1;
 
-  return (
+  const top = (
     <>
       {form.type !== 'ALLOCATE' && !lockType && (
         <Segmented
@@ -144,6 +150,19 @@ export function EntryForm({
           }
         />
       )}
+      {choice}
+    </>
+  );
+  if (instead)
+    return (
+      <>
+        {top}
+        {instead}
+      </>
+    );
+  return (
+    <>
+      {top}
       <Receipt stamp={lockType ? 'EDITING' : undefined}>
         <div className="grid gap-0.5 text-center text-[12px] tracking-[0.06em] text-[var(--paper-faint)]">
           <strong className="text-[14px] tracking-[0.3em] text-[var(--paper-ink)]">CENTIENT</strong>
