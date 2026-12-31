@@ -73,17 +73,11 @@ function Amount({
   currency: string;
   onChange: (v: number | null) => void;
 }) {
-  const { input, below, text } = useSumInput(value, currency, onChange, true);
+  const { input, below } = useSumInput(value, currency, onChange, true);
   return (
     <label className="panel mx-4 block rounded-md bg-raised px-3 pb-2 pt-2.5 focus-within:outline-2 focus-within:outline-ink">
       <span className="text-[15px] font-bold">{label}</span>
-      {/* A long amount shrinks to fit, like BigMoney; 0.62em is about one digit. */}
-      <span
-        className="money-big flex items-baseline gap-1.5"
-        style={{
-          fontSize: `min(38px, calc((min(100vw, 640px) - 80px) / ${(text.length + 2) * 0.62}))`,
-        }}
-      >
+      <span className="money-big flex items-baseline gap-1.5 text-[calc(38px*var(--fit,1))]">
         <span className="text-[0.55em]">{currency === 'IDR' ? 'Rp' : currency}</span>
         <input
           className="num w-full min-w-0 bg-transparent outline-none placeholder:text-muted placeholder:opacity-100"

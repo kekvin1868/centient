@@ -199,9 +199,14 @@ test('the math keys leave the amount open for the next number', async () => {
   await paid.getByRole('button', { name: 'Close' }).tap();
 });
 
-test('a long sum shows whole in the PAID dialog', async () => {
+test('a long sum shows whole in the PAID dialog and a new project', async () => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Projects', exact: true }).tap();
+  await page.getByRole('button', { name: /New project/ }).tap();
+  const form = sheet('New project');
+  await form.getByRole('button', { name: /ALREADY RUNNING/ }).tap();
+  await showsWholeSums(form.getByRole('textbox', { name: 'Money in it now' }));
+  await form.getByRole('button', { name: 'Close' }).tap();
   await page.getByRole('button', { name: /^Kopi/ }).tap();
   await page.getByRole('button', { name: /^PAID/ }).tap();
   await showsWholeSums(sheet(/^Paid/).getByRole('textbox', { name: 'Share received' }));
