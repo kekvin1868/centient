@@ -283,6 +283,15 @@ test('an account a project uses is not deleted but hidden, and PAID then goes so
   await expect(
     page.getByText(`Pays into ${instead} while Main Account is hidden. Top up inside PAID.`),
   ).toBeVisible();
+  // Its terms still name the hidden account, and saving something else leaves it.
+  await page.getByRole('button', { name: /^Edit terms/ }).tap();
+  const edit = sheet('Edit project');
+  await expect(edit.getByRole('combobox', { name: 'Pays into' })).toHaveValue(main);
+  await expect(edit.getByText('Main Account (hidden)').first()).toBeVisible();
+  await edit.getByRole('radio', { name: '3%' }).tap();
+  await edit.getByRole('button', { name: 'SAVE' }).tap();
+  await expect(edit).toBeHidden();
+  await expect(page.getByText(`Pays into ${instead} while Main Account is hidden.`)).toBeVisible();
   await page.getByRole('button', { name: 'Home', exact: true }).tap();
   await page.getByRole('button', { name: /^Showing .*\. Change account$/ }).tap();
   const one = sheet('Pick an account').getByRole('button', { name: new RegExp(`^${instead}`) });

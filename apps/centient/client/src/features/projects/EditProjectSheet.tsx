@@ -4,6 +4,7 @@
 import { Block, Button } from 'konsta/react';
 import { useState } from 'react';
 import { errorText } from '../../lib/run';
+import { catalog } from '../../lib/state';
 import { persist } from '../../models/query';
 import { projectApi, type Project } from '../../models/project';
 import { Sheet } from '../../ui/Sheet';
@@ -33,7 +34,12 @@ export function EditProjectSheet({
   });
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
   const saving = state === 'saving';
-  const accounts = useAccountOptions(p.currency);
+  const shown = useAccountOptions(p.currency);
+  // Its own account stays in the list while hidden: "Pick one" would say the project has none.
+  const own = catalog.value.accounts.find(a => a.id === p.paysIntoId && a.archived_at);
+  const accounts = own
+    ? [...shown, { value: own.id, label: `${own.name} (hidden)`, kind: own.kind }]
+    : shown;
   const { ratePct, roundDays } = termsOf(form);
   const name = form.name.trim() || p.name;
   const error =
