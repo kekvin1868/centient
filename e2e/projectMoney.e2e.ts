@@ -95,6 +95,7 @@ test('one transfer for three projects: PAID waits until the shares add up', asyn
 
   // Typed shares survive going back for the third.
   let paid = sheet('Paid · 2 projects');
+  await showsWholeSums(paid.getByRole('textbox', { name: 'Share from Sewa' }));
   await paid.getByRole('textbox', { name: 'Share from Sewa' }).fill('260000');
   await paid.getByRole('button', { name: 'Change projects' }).tap();
   await rows.nth(2).tap();
