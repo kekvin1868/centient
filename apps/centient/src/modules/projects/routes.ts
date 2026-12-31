@@ -9,6 +9,16 @@ const days = z.number().int().min(1).max(366);
 const mode = z.enum(['RECURRING', 'FIXED']);
 const share = z.number().int().min(0);
 
+/** PAID for one project; the Inbox sends several of these for one transfer. */
+export const payout = z.object({
+  id: id.optional(),
+  paidOn: day,
+  share,
+  paysIntoId: id.optional(),
+  allBack: z.boolean().optional(),
+  topUp: z.object({ amount: money, fromAccountId: id }).nullish(),
+});
+
 export const projectsRoutes = new Hono<AppEnv>()
   .get('/', async c => c.json(await c.var.services.projects.list()))
 
@@ -54,19 +64,8 @@ export const projectsRoutes = new Hono<AppEnv>()
     return c.json({ ok: true });
   })
 
-  .post(
-    '/:id/paid',
-    json(
-      z.object({
-        id: id.optional(),
-        paidOn: day,
-        share,
-        paysIntoId: id.optional(),
-        allBack: z.boolean().optional(),
-        topUp: z.object({ amount: money, fromAccountId: id }).nullish(),
-      }),
-    ),
-    async c => c.json(await c.var.services.projects.paid(c.req.param('id'), c.req.valid('json'))),
+  .post('/:id/paid', json(payout), async c =>
+    c.json(await c.var.services.projects.paid(c.req.param('id'), c.req.valid('json'))),
   )
 
   .delete('/:id/paid', async c => {

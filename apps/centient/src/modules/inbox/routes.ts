@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { AppEnv } from '../../context';
 import { BANNER_APPS } from '../../domain/banner';
 import { command, day, id, json, text } from '../../lib/schemas';
+import { payout } from '../projects/routes';
 
 const row = z.object({
   date: day,
@@ -103,6 +104,23 @@ export const inboxRoutes = new Hono<AppEnv>()
     await c.var.services.inbox.add(c.req.param('id'), c.req.valid('json').command);
     return c.json({ ok: true });
   })
+
+  // "From a project": the money is the payout of these projects (15 = at most 45 entries, one ledger batch).
+  .post(
+    '/:id/paid',
+    json(
+      z.object({
+        payouts: z
+          .array(payout.extend({ projectId: id }))
+          .min(1)
+          .max(15),
+      }),
+    ),
+    async c => {
+      await c.var.services.inbox.paid(c.req.param('id'), c.req.valid('json').payouts);
+      return c.json({ ok: true });
+    },
+  )
 
   .post('/:id/link', async c => {
     await c.var.services.inbox.link(c.req.param('id'));

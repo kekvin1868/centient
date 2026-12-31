@@ -27,6 +27,14 @@ export type RoundRow = {
   entry_ids: string | null;
   history: number;
 };
+/** A payout as the money that landed in one account: a project's share and any money back, together. */
+export type PayoutRow = {
+  round_id: string;
+  project: string;
+  account_id: string;
+  amount: number;
+  day: string;
+};
 export type WithdrawalRow = {
   id: string;
   round_id: string;
@@ -109,6 +117,37 @@ export function projectsRepo(db: D1Database) {
          GROUP BY a.currency_code HAVING SUM(r.share) > 0`,
         month,
         ws,
+      );
+    },
+
+    /**
+     * Payouts paid between two days that no Inbox card has claimed: what each brought into an account of yours (its
+     * top up went the other way and is left out). What money coming in is compared with to spot a double.
+     */
+    payouts(ws: string, from: string, to: string) {
+      return all<PayoutRow>(
+        db,
+        `SELECT r.id AS round_id, replace(a.name, ' (deleted ' || a.id || ')', '') AS project, e.account_id,
+                SUM(e.amount) AS amount, r.paid_on AS day
+         FROM project_rounds r JOIN accounts a ON a.id = r.project_id JOIN json_each(r.entry_ids) j
+           JOIN transactions t ON t.group_id = j.value JOIN entries e ON e.transaction_id = t.id
+         WHERE r.workspace_id = ? AND r.inbox_id IS NULL AND r.paid_on BETWEEN ? AND ?
+           AND t.deleted_at IS NULL AND e.amount > 0 AND e.account_id <> r.project_id
+         GROUP BY r.id, e.account_id ORDER BY r.paid_on, a.rowid`,
+        ws,
+        from,
+        to,
+      );
+    },
+
+    /** Marks these payouts as the money one Inbox card brought in. */
+    claimStatement(ws: string, roundIds: string[], inboxId: string) {
+      return s(
+        `UPDATE project_rounds SET inbox_id = ?
+         WHERE workspace_id = ? AND id IN (SELECT value FROM json_each(?))`,
+        inboxId,
+        ws,
+        JSON.stringify(roundIds),
       );
     },
 
@@ -215,15 +254,16 @@ export function projectsRepo(db: D1Database) {
     paidStatements(
       ws: string,
       round: RoundRow,
-      paid: { on: string; share: number; entryIds: string[] },
+      paid: { on: string; share: number; entryIds: string[]; inboxId?: string },
       next: NewRound | null,
     ) {
       return [
         s(
-          'UPDATE project_rounds SET paid_on = ?, share = ?, entry_ids = ? WHERE id = ? AND workspace_id = ?',
+          'UPDATE project_rounds SET paid_on = ?, share = ?, entry_ids = ?, inbox_id = ? WHERE id = ? AND workspace_id = ?',
           paid.on,
           paid.share,
           JSON.stringify(paid.entryIds),
+          paid.inboxId ?? null,
           round.id,
           ws,
         ),
@@ -245,7 +285,7 @@ export function projectsRepo(db: D1Database) {
           ? [s('DELETE FROM project_rounds WHERE id = ? AND workspace_id = ?', opened.id, ws)]
           : []),
         s(
-          'UPDATE project_rounds SET paid_on = NULL, share = NULL, entry_ids = NULL WHERE id = ? AND workspace_id = ?',
+          'UPDATE project_rounds SET paid_on = NULL, share = NULL, entry_ids = NULL, inbox_id = NULL WHERE id = ? AND workspace_id = ?',
           paid.id,
           ws,
         ),

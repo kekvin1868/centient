@@ -1,0 +1,159 @@
+// End to end: money in from a project. A transfer in the Inbox is the payout of three projects (the shares have to add
+// up; late money keeps the project's dates), or of one (the PAID dialog, filled in). Skips the first run through the API
+// and resets at the end. The server's clock is real, so dates are relative to today.
+import { expect, test, type Page } from '@playwright/test';
+import { sent } from './sent';
+
+test.describe.configure({ mode: 'serial' });
+
+let page: Page;
+let main: string;
+const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+const daysAgo = (n: number) => new Date(Date.parse(today) - n * 864e5).toISOString().slice(0, 10);
+/** "24 Nov", as the app writes a day. */
+const day = (d: string) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+const sheet = (name: string | RegExp) => page.getByRole('dialog', { name });
+const post = async (path: string, data: unknown) => {
+  const r = await page.request.post(`/api${path}`, { data });
+  expect(r.ok(), await r.text()).toBe(true);
+  return r.json();
+};
+const get = async (path: string) => (await page.request.get(`/api${path}`)).json();
+const balance = async () => {
+  await sent(page);
+  const { accounts } = (await get('/balances')) as {
+    accounts: { name: string; balance: number }[];
+  };
+  return accounts.find(a => a.name === 'Main Account')!.balance;
+};
+const project = async (name: string) =>
+  (
+    (await get('/projects')) as {
+      items: { name: string; earned: number; current: { startsOn: string; dueOn: string } }[];
+    }
+  ).items.find(p => p.name === name)!;
+const arrive = (amount: number, note: string, date = daysAgo(1)) =>
+  post('/inbox/import', {
+    rows: [{ accountId: main, date, amount, currency: 'IDR', note }],
+  });
+const openInbox = async () => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Inbox/ }).tap();
+  return sheet('Inbox');
+};
+
+test.beforeAll(async ({ browser }) => {
+  page = await browser.newPage();
+  await page.request.patch('/api/workspace', { data: { onboarded: true } });
+  const { accounts } = (await get('/catalog')) as { accounts: { id: string; name: string }[] };
+  main = accounts.find(a => a.name === 'Main Account')!.id;
+  await post(`/accounts/${main}/balance`, { actual: 1_000_000 });
+  // Shares of 200.000 (due yesterday), 150.000 (due in 3 days) and 250.000 (3 days late yesterday).
+  for (const [name, amount, ratePct, started] of [
+    ['Lele', 5_000_000, 4, 15],
+    ['Kopi', 3_000_000, 5, 11],
+    ['Sewa', 5_000_000, 5, 18],
+  ] as const)
+    await post('/projects', {
+      name,
+      amount,
+      ratePct,
+      fromAccountId: null,
+      roundDays: 14,
+      mode: 'RECURRING',
+      paysIntoId: main,
+      startedOn: daysAgo(started),
+    });
+});
+test.afterAll(async () => {
+  await page.request.post('/api/workspace/reset');
+  await page.close();
+});
+
+test('one transfer for three projects: PAID waits until the shares add up', async () => {
+  await arrive(640_000, 'From BUDI');
+  const inbox = await openInbox();
+  await expect(inbox.getByText(/^Add all/)).toHaveCount(0);
+  await inbox.getByRole('button', { name: 'From BUDI is from a project' }).tap();
+
+  const pick = sheet('From which project?');
+  await expect(pick.getByText('+Rp640.000')).toBeVisible();
+  await expect(pick.getByRole('button', { name: 'Tick a project' })).toBeDisabled();
+  const rows = pick.getByRole('checkbox');
+  await expect(rows).toHaveText([/Sewa.*3 days late/, /Lele.*On time/, /Kopi.*4 days early/]);
+  await rows.nth(0).tap();
+  await rows.nth(1).tap();
+  await expect(pick.getByText('2 ticked, should pay')).toBeVisible();
+  await pick.getByRole('button', { name: 'Next' }).tap();
+
+  // Typed shares survive going back for the third.
+  let paid = sheet('Paid · 2 projects');
+  await paid.getByRole('textbox', { name: 'Share from Sewa' }).fill('260000');
+  await paid.getByRole('button', { name: 'Change projects' }).tap();
+  await rows.nth(2).tap();
+  await pick.getByRole('button', { name: 'Next' }).tap();
+  paid = sheet('Paid · 3 projects');
+  await expect(paid.getByRole('textbox', { name: 'Share from Sewa' })).toHaveValue('260.000');
+  await expect(paid.getByText('30.000 left', { exact: true })).toBeVisible();
+  await expect(paid.getByRole('button', { name: 'PAID', exact: true })).toBeDisabled();
+  await paid.getByRole('textbox', { name: 'Share from Kopi' }).fill('200000');
+  await expect(paid.getByText('20.000 over', { exact: true })).toBeVisible();
+  await paid.getByRole('button', { name: 'Take the 20.000 too much off Kopi' }).tap();
+  await expect(paid.getByText('Adds up ✓')).toBeVisible();
+
+  // Late money: the next round starts on the due day; early: the day it came.
+  await expect(
+    paid.getByRole('button', { name: `Next ${day(daysAgo(4))} → ${day(daysAgo(-10))}` }),
+  ).toBeVisible();
+  await paid
+    .getByRole('button', { name: `Next ${day(daysAgo(1))}` })
+    .last()
+    .tap();
+  await paid.getByRole('radio', { name: '+1jt' }).tap();
+  await expect(paid.getByText('Top up 1.000.000')).toBeVisible();
+  await paid.getByRole('button', { name: 'PAID', exact: true }).tap();
+  await expect(paid).toBeHidden();
+  await expect(inbox.getByText('Nothing is waiting.')).toBeVisible();
+
+  expect(await balance()).toBe(1_000_000 + 640_000 - 1_000_000);
+  expect(await project('Sewa')).toMatchObject({
+    earned: 260_000,
+    current: { startsOn: daysAgo(4), dueOn: daysAgo(-10) },
+  });
+  expect((await project('Kopi')).current.startsOn).toBe(daysAgo(1));
+});
+
+test('one project: the PAID dialog, filled in with what arrived', async () => {
+  await arrive(210_000, 'From ANI', today);
+  const inbox = await openInbox();
+  await inbox.getByRole('button', { name: 'From ANI is from a project' }).tap();
+  const pick = sheet('From which project?');
+  await pick.getByRole('checkbox', { name: /Lele/ }).tap();
+  await pick.getByRole('button', { name: 'Next' }).tap();
+  const paid = sheet('Paid early · Lele · Round 2');
+  const share = paid.getByRole('textbox', { name: 'Share received' });
+  await expect(share).toHaveValue('210.000');
+  await share.fill('200000');
+  await expect(paid.getByText('10.000 left', { exact: true })).toBeVisible();
+  await share.fill('210000');
+  await expect(paid.getByText('10.000 left', { exact: true })).toHaveCount(0);
+  await paid.getByRole('button', { name: 'PAID', exact: true }).tap();
+  await expect(inbox.getByText('Nothing is waiting.')).toBeVisible();
+  expect(await balance()).toBe(850_000);
+  expect((await project('Lele')).current.startsOn).toBe(today);
+});
+
+test('nothing runs: no question', async () => {
+  const { items } = (await get('/projects')) as { items: { id: string }[] };
+  for (const { id } of items)
+    await page.request.delete(`/api/projects/${id}`, { data: { toAccountId: null } });
+  await arrive(75_000, 'From DEDI', today);
+  const inbox = await openInbox();
+  await expect(inbox.getByRole('button', { name: 'Add From DEDI', exact: true })).toBeVisible();
+  await expect(inbox.getByRole('button', { name: /is from a project/ })).toHaveCount(0);
+});

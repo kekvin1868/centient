@@ -90,7 +90,7 @@ test('review: link the duplicate, dismiss one, add the rest at once', async () =
   await expect(inbox.getByText('3 waiting for your OK.')).toBeVisible();
   await inbox.getByRole('button', { name: 'Dismiss BIAYA ADM' }).tap();
   await inbox.getByLabel('Category for NASI PADANG').selectOption({ label: 'Food & Drink' });
-  await inbox.getByRole('button', { name: 'Add all 2 without a match' }).tap();
+  await inbox.getByRole('button', { name: 'Add all 2 with nothing to check' }).tap();
 
   await expect(inbox.getByText('Nothing is waiting.')).toBeVisible();
   await expect(inbox.getByText('4 rows · 2 added · 0 waiting')).toBeVisible();

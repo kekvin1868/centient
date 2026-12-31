@@ -7,12 +7,16 @@ import { load, save } from '../lib/storage';
 import { call, client, type Req, type Res } from './api';
 
 type List = Res<typeof client.api.inbox.$get>;
-/** One payment waiting for review; `suggested` is a saved entry it looks like. */
+/**
+ * One payment waiting for review; `suggested` is a saved entry it looks like, `payouts` the projects already marked
+ * PAID it looks like, `payable` = a running project could have paid it.
+ */
 export type InboxItem = List['items'][number];
 export type InboxImport = List['imports'][number];
 export type ImportRow = Req<typeof client.api.inbox.import.$post>['json']['rows'][number];
 type Capture = Req<typeof client.api.inbox.capture.$post>['json'];
 type AddBody = Req<(typeof client.api.inbox)[':id']['add']['$post']>['json'];
+type Paid = Req<(typeof client.api.inbox)[':id']['paid']['$post']>['json']['payouts'];
 type Patch = Req<(typeof client.api.inbox)[':id']['$patch']>['json'];
 const one = client.api.inbox[':id'];
 /** An app payments are caught from (its `app` as the server keeps it, see `appName`) and where they go. */
@@ -66,14 +70,25 @@ export const inboxApi = {
   /** The payment becomes a new entry (`command`: the entry as corrected in the form); a balance check sets the balance. */
   add: (id: string, command?: AddBody['command']) =>
     call(one.add.$post({ param: { id }, json: { command } })),
-  /** The payment is the entry that was suggested; nothing new is saved. */
+  /**
+   * "From a project": the payment is the payout of these projects, all in one save. The ticket is the first share's id,
+   * made once per dialog, so a double tap or a lost answer saves once.
+   */
+  paid: (id: string, payouts: Paid) =>
+    call(
+      one.paid.$post(
+        { param: { id }, json: { payouts } },
+        { headers: { 'Idempotency-Key': `inbox-paid:${payouts[0].id}` } },
+      ),
+    ),
+  /** The payment is what was suggested (an entry, or payouts already marked PAID); nothing new is saved. */
   link: (id: string) => call(one.link.$post({ param: { id } })),
   dismiss: (id: string) => call(one.dismiss.$post({ param: { id } })),
   /** A top-up's banners (bank out, e-wallet in, its fee) become one transfer and the fee. */
   move: (id: string) => call(one.move.$post({ param: { id } })),
   /** "No, 2 payments": the top-up's banners wait as cards of their own. */
   unpair: (id: string) => call(one.unpair.$post({ param: { id } })),
-  /** Every waiting payment without a suggested entry becomes an entry. */
+  /** Every waiting payment with nothing to ask (no match, no project that could have paid it) becomes an entry. */
   addAll: () => call(client.api.inbox['add-all'].$post({ json: {} })),
   /** Adds an app to the list, or changes where its payments go. */
   saveApp: (a: AutoLogApp) => call(client.api.inbox.apps.$put({ json: a })),
