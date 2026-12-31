@@ -175,7 +175,7 @@ test('typed by hand: Received asks where it is from; its card later is the same 
   expect(await balance()).toBe(1_300_000);
 });
 
-test('an account a project uses is not deleted but hidden', async () => {
+test('an account a project uses is not deleted but hidden, and PAID then goes somewhere you can see', async () => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Menu', exact: true }).tap();
   await page.getByRole('option', { name: 'Accounts & pockets', exact: true }).tap();
@@ -193,6 +193,14 @@ test('an account a project uses is not deleted but hidden', async () => {
   expect(await balance()).toBe(1_300_000);
   await refused.getByRole('button', { name: 'Hide Main Account' }).tap();
   await expect(page.getByText('Hidden. Find it under Hidden')).toBeVisible();
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Projects', exact: true }).tap();
+  await page.getByRole('button', { name: /^Kopi/ }).tap();
+  await page.getByRole('button', { name: 'PAID EARLY', exact: true }).tap();
+  const into = sheet(/^Paid early/).getByRole('combobox', { name: 'Into' });
+  await expect(into).not.toHaveValue(main);
+  await expect(into).not.toHaveValue('');
   await page.request.patch(`/api/accounts/${main}`, { data: { archived: false } });
 });
 

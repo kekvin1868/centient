@@ -10,6 +10,7 @@ import {
   dayShort,
   isEarly,
   payAccounts,
+  paysInto,
   payoutTag,
   projectQueue,
   type ShownProject,
@@ -56,7 +57,7 @@ export function PaidSheet({
   const accounts = payAccounts(p.currency);
   const arrived = money?.amount ?? null;
   const [on, setOn] = useState(money?.on ?? jakartaToday());
-  const [into, setInto] = useState(money?.accountId ?? p.paysIntoId);
+  const [into, setInto] = useState(money?.accountId ?? paysInto(p));
   const [pay, setPay] = useState(() => blankPay(into));
   const change = (c: Partial<typeof pay>) => setPay(old => ({ ...old, ...c }));
   const out = workOut(p, pay, on, arrived);
