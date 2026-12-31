@@ -57,7 +57,7 @@ export function PaidSheet({
   const accounts = payAccounts(p.currency);
   const arrived = money?.amount ?? null;
   const [on, setOn] = useState(money?.on ?? jakartaToday());
-  const [into, setInto] = useState(money?.accountId ?? paysInto(p));
+  const [into, setInto] = useState(paysInto(p, money?.accountId));
   const [pay, setPay] = useState(() => blankPay(into));
   const change = (c: Partial<typeof pay>) => setPay(old => ({ ...old, ...c }));
   const out = workOut(p, pay, on, arrived);

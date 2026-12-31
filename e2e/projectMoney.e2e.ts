@@ -320,6 +320,23 @@ test('dollars typed by hand ask it too, before an amount is in', async () => {
   expect((await project('Tuna')).earned).toBe(2_000);
 });
 
+test('a card for an account hidden since then is paid into one you can see', async () => {
+  const { id } = await post('/accounts', { name: 'Spare', kind: 'BANK' });
+  await post('/inbox/import', {
+    rows: [{ accountId: id, date: today, amount: 200_000, currency: 'IDR', note: 'From GITA' }],
+  });
+  await page.request.patch(`/api/accounts/${id}`, { data: { archived: true } });
+  const inbox = await openInbox();
+  await inbox.getByRole('button', { name: 'From GITA is from a project' }).tap();
+  const pick = sheet('From which project?');
+  await pick.getByRole('checkbox', { name: /Lele/ }).tap();
+  await pick.getByRole('button', { name: 'Next' }).tap();
+  const paid = sheet(/^Paid/);
+  await expect(paid.getByRole('combobox', { name: 'Into' })).toHaveValue(main);
+  await paid.getByRole('button', { name: 'PAID', exact: true }).tap();
+  await expect(inbox.getByText('Nothing is waiting.')).toBeVisible();
+});
+
 test('nothing runs: no question, on the card or in the form', async () => {
   const { items } = (await get('/projects')) as { items: { id: string }[] };
   for (const { id } of items)

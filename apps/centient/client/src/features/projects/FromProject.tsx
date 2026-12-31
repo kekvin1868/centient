@@ -314,7 +314,7 @@ function PaidMany({
   const cash = (n: number) => short(n, currency);
   const accounts = payAccounts(currency);
   const [on, setOn] = useState(money.on);
-  const [into, setInto] = useState(money.accountId ?? paysInto(list[0].p));
+  const [into, setInto] = useState(paysInto(list[0].p, money.accountId));
   const [open, setOpen] = useState<string | null>(null);
   const intoName = accounts.find(a => a.id === into)?.name ?? 'your account';
   const arrived = money.amount;
